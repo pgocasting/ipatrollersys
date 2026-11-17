@@ -50,7 +50,15 @@ import {
   Calendar,
   ChevronDown,
   Eye,
-  Image as ImageIcon
+  Image as ImageIcon,
+  PawPrint,
+  Trash2,
+  Shirt,
+  Construction,
+  CigaretteOff,
+  LightbulbOff,
+  Wine,
+  Beer
 } from "lucide-react";
 
 const MONTH_NAMES = [
@@ -155,6 +163,14 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
     return 'Q4';
   });
   const [topBarangayYear, setTopBarangayYear] = useState(new Date().getFullYear());
+
+  // Concern by Municipality Infographic Modal state
+  const [showConcernModal, setShowConcernModal] = useState(false);
+  const [selectedConcernMunicipality, setSelectedConcernMunicipality] = useState("all");
+  const [concernModalData, setConcernModalData] = useState(null);
+  const [isLoadingConcernModal, setIsLoadingConcernModal] = useState(false);
+  const [isExportingConcernImage, setIsExportingConcernImage] = useState(false);
+  const concernPosterRef = React.useRef(null);
 
   // Municipalities by district mapping (matching I-Patroller structure)
   const municipalitiesByDistrict = {
@@ -2646,6 +2662,586 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
     }
   };
 
+  // The 8 official concern types strictly matching the Bataan infographic poster
+  const OFFICIAL_POSTER_CONCERNS = [
+    {
+      key: 'stray_animals',
+      tagalogLabel: 'Mga ligaw na hayop',
+      Icon: PawPrint,
+      match: (norm) => norm.includes('stray') || norm.includes('aso') || norm.includes('hayop') || norm.includes('dog')
+    },
+    {
+      key: 'garbage',
+      tagalogLabel: 'Problema sa basura',
+      Icon: Trash2,
+      match: (norm) => norm.includes('garbage') || norm.includes('basura') || norm.includes('waste')
+    },
+    {
+      key: 'half_naked',
+      tagalogLabel: 'Hindi maayos na pananamit sa pampublikong lugar',
+      Icon: Shirt,
+      match: (norm) => norm.includes('half naked') || norm.includes('pananamit') || norm.includes('damit') || norm.includes('naked')
+    },
+    {
+      key: 'road_obstruction',
+      tagalogLabel: 'Road obstruction',
+      Icon: Construction,
+      match: (norm) => norm.includes('obstruction') || norm.includes('harang') || norm.includes('road')
+    },
+    {
+      key: 'smoking',
+      tagalogLabel: 'Paninigarilyo sa pampublikong lugar',
+      Icon: CigaretteOff,
+      match: (norm) => norm.includes('smoking') || norm.includes('sigarilyo') || norm.includes('yosi')
+    },
+    {
+      key: 'busted_lights',
+      tagalogLabel: 'Sirang ilaw sa kalsada',
+      Icon: LightbulbOff,
+      match: (norm) => norm.includes('light') || norm.includes('ilaw') || norm.includes('busted')
+    },
+    {
+      key: 'curfew',
+      tagalogLabel: 'Paglabag sa curfew',
+      Icon: Clock,
+      match: (norm) => norm.includes('curfew')
+    },
+    {
+      key: 'alcohol',
+      tagalogLabel: 'Pag-inom ng alak sa pampublikong lugar',
+      Icon: Wine,
+      match: (norm) => norm.includes('alcohol') || norm.includes('alak') || norm.includes('inuman') || norm.includes('drink') || norm.includes('beverage')
+    }
+  ];
+
+  const matchPosterConcern = (concernType = '') => {
+    const norm = String(concernType).trim().toLowerCase();
+    return OFFICIAL_POSTER_CONCERNS.find(cat => cat.match(norm)) || null;
+  };
+
+  // Open the Concern by Municipality Infographic Modal
+  const openConcernModal = async () => {
+    setIsLoadingConcernModal(true);
+    try {
+      const allMunicipalities = Object.values(municipalitiesByDistrict).flat();
+      const monthsInRange = getMonthsInRange(fromMonth, fromYear, toMonth, toYear);
+      const isMultiMonth = !(fromMonth === toMonth && fromYear === toYear);
+      const periodLabel = isMultiMonth
+        ? `${months[fromMonth]} ${fromYear} - ${months[toMonth]} ${toYear}`
+        : `${months[fromMonth]} ${fromYear}`;
+
+      const allMonthMunicipalityPairs = monthsInRange.flatMap(({ month, year }) =>
+        allMunicipalities.map(municipality => ({ month, year, municipality }))
+      );
+
+      const results = await Promise.allSettled(
+        allMonthMunicipalityPairs.map(({ month, year, municipality }) => {
+          const monthYear = `${months[month]}_${year}`;
+          return fetchMunicipalWeeklyReport(db, municipality, monthYear).then(res => ({
+            municipality,
+            month,
+            year,
+            success: res.success && !!res.data,
+            weeklyReportData: (res.data && res.data.weeklyReportData) ? res.data.weeklyReportData : {}
+          }));
+        })
+      );
+
+      const munConcernMap = {};
+      const globalConcernMap = {};
+
+      results.forEach(result => {
+        if (result.status !== 'fulfilled' || !result.value.success) return;
+        const { municipality, weeklyReportData } = result.value;
+
+        if (!munConcernMap[municipality]) munConcernMap[municipality] = {};
+
+        Object.values(weeklyReportData).forEach(dateEntries => {
+          if (!Array.isArray(dateEntries)) return;
+          dateEntries.forEach(entry => {
+            if (!entry || !entry.concernType) return;
+            // STRICTLY FILTER TO THE 8 OFFICIAL CONCERNS
+            const matched = matchPosterConcern(entry.concernType);
+            if (!matched) return;
+
+            const key = matched.key;
+            const hasAction = entry.actionTaken && entry.actionTaken.trim() !== '';
+
+            // Per municipality
+            if (!munConcernMap[municipality][key]) munConcernMap[municipality][key] = { total: 0, actionTaken: 0 };
+            munConcernMap[municipality][key].total++;
+            if (hasAction) munConcernMap[municipality][key].actionTaken++;
+
+            // Global
+            if (!globalConcernMap[key]) globalConcernMap[key] = { total: 0, actionTaken: 0 };
+            globalConcernMap[key].total++;
+            if (hasAction) globalConcernMap[key].actionTaken++;
+          });
+        });
+      });
+
+      setConcernModalData({
+        allMunicipalities,
+        munConcernMap,
+        globalConcernMap,
+        periodLabel,
+        isMultiMonth,
+        fromMonth,
+        fromYear,
+        toMonth,
+        toYear
+      });
+      setSelectedConcernMunicipality("all");
+      setShowConcernModal(true);
+    } catch (err) {
+      console.error("Error opening concern modal:", err);
+      alert("Error loading concern data. Please check the console for details.");
+    } finally {
+      setIsLoadingConcernModal(false);
+    }
+  };
+
+  // Export concern poster directly as an image (PNG)
+  const exportConcernPosterToImage = async () => {
+    if (!concernPosterRef.current || isExportingConcernImage) return;
+    setIsExportingConcernImage(true);
+    try {
+      await new Promise(r => setTimeout(r, 150));
+      const dataUrl = await htmlToImage.toPng(concernPosterRef.current, {
+        quality: 1.0,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff'
+      });
+      const munSlug = selectedConcernMunicipality === 'all' ? 'Bataan' : selectedConcernMunicipality.replace(/\s+/g, '_');
+      const periodSlug = (concernModalData?.periodLabel || 'Report').replace(/[\s,-]+/g, '_');
+      const link = document.createElement('a');
+      link.download = `Mga_Karaniwang_Reklamo_${munSlug}_${periodSlug}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (err) {
+      console.error("Error exporting concern poster:", err);
+      alert("Could not export image. Please try again.");
+    } finally {
+      setIsExportingConcernImage(false);
+    }
+  };
+
+  // Generate Concern Per Municipality Report (supports single month or date range)
+  const generateConcernPerMunicipalityReport = async () => {
+    if (isGeneratingCommandCenterReport) return;
+    setIsGeneratingCommandCenterReport(true);
+    try {
+      const allMunicipalities = Object.values(municipalitiesByDistrict).flat();
+      const monthsInRange = getMonthsInRange(fromMonth, fromYear, toMonth, toYear);
+      const isMultiMonth = !(fromMonth === toMonth && fromYear === toYear);
+      const reportPeriod = isMultiMonth
+        ? `${months[fromMonth]} ${fromYear} - ${months[toMonth]} ${toYear}`
+        : `${months[fromMonth]} ${fromYear}`;
+
+      // Load data for ALL months in range, ALL municipalities, in full parallel
+      const allMonthMunicipalityPairs = monthsInRange.flatMap(({ month, year }) =>
+        allMunicipalities.map(municipality => ({ month, year, municipality }))
+      );
+
+      const results = await Promise.allSettled(
+        allMonthMunicipalityPairs.map(({ month, year, municipality }) => {
+          const monthYear = `${months[month]}_${year}`;
+          return fetchMunicipalWeeklyReport(db, municipality, monthYear).then(res => ({
+            municipality,
+            month,
+            year,
+            success: res.success && !!res.data,
+            weeklyReportData: (res.data && res.data.weeklyReportData) ? res.data.weeklyReportData : {}
+          }));
+        })
+      );
+
+      // Aggregate concern counts per municipality across all months
+      // munConcernMap[municipality][concernType] = { total, actionTaken }
+      const munConcernMap = {};
+      // Also track per-month breakdown: munMonthMap[municipality][monthLabel][concernType] = { total, actionTaken }
+      const munMonthMap = {};
+
+      results.forEach(result => {
+        if (result.status !== 'fulfilled' || !result.value.success) return;
+        const { municipality, month, year, weeklyReportData } = result.value;
+        const monthLabel = `${months[month]} ${year}`;
+
+        if (!munConcernMap[municipality]) munConcernMap[municipality] = {};
+        if (!munMonthMap[municipality]) munMonthMap[municipality] = {};
+        if (!munMonthMap[municipality][monthLabel]) munMonthMap[municipality][monthLabel] = {};
+
+        Object.values(weeklyReportData).forEach(dateEntries => {
+          if (!Array.isArray(dateEntries)) return;
+          dateEntries.forEach(entry => {
+            if (!entry || !entry.concernType) return;
+            // STRICTLY ONLY THE 8 SPECIFIED CONCERNS
+            const matched = matchPosterConcern(entry.concernType);
+            if (!matched) return;
+            const ct = matched.tagalogLabel;
+            const hasAction = entry.actionTaken && entry.actionTaken.trim() !== '';
+
+            // Overall map
+            if (!munConcernMap[municipality][ct]) munConcernMap[municipality][ct] = { total: 0, actionTaken: 0 };
+            munConcernMap[municipality][ct].total++;
+            if (hasAction) munConcernMap[municipality][ct].actionTaken++;
+
+            // Month breakdown map
+            if (!munMonthMap[municipality][monthLabel][ct]) munMonthMap[municipality][monthLabel][ct] = { total: 0, actionTaken: 0 };
+            munMonthMap[municipality][monthLabel][ct].total++;
+            if (hasAction) munMonthMap[municipality][monthLabel][ct].actionTaken++;
+          });
+        });
+      });
+
+      // Remove municipalities with no data
+      Object.keys(munConcernMap).forEach(mun => {
+        if (Object.keys(munConcernMap[mun]).length === 0) delete munConcernMap[mun];
+      });
+
+      const paperConfig = getPaperConfig(paperSize);
+      const pdfDoc = new jsPDF('p', 'mm', paperConfig.format);
+      const pageWidth = pdfDoc.internal.pageSize.getWidth();
+      const centerX = pageWidth / 2;
+
+      // ============ PAGE 1: COVER PAGE ============
+      pdfDoc.setFillColor(16, 185, 129);
+      pdfDoc.rect(0, 0, pageWidth, 50, 'F');
+      pdfDoc.setFontSize(24);
+      pdfDoc.setFont('helvetica', 'bold');
+      pdfDoc.setTextColor(255, 255, 255);
+      pdfDoc.text('Concern Per Municipality Report', centerX, 22, { align: 'center' });
+      pdfDoc.setFontSize(12);
+      pdfDoc.setFont('helvetica', 'normal');
+      pdfDoc.text(reportPeriod, centerX, 36, { align: 'center' });
+      pdfDoc.setTextColor(0, 0, 0);
+
+      let currentY = 65;
+
+      // Report info table
+      pdfDoc.setFontSize(14);
+      pdfDoc.setFont('helvetica', 'bold');
+      pdfDoc.text('Report Information', centerX, currentY, { align: 'center' });
+      currentY += 8;
+
+      const reportInfoData = [
+        ['Generated Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })],
+        ['Report Period', reportPeriod],
+        ['Report Type', isMultiMonth ? 'Multi-Month Concern Report' : 'Monthly Concern Report'],
+        ['Months Covered', monthsInRange.length.toString()],
+        ['Municipalities with Data', Object.keys(munConcernMap).length.toString()],
+        ['Paper Size', paperConfig.name],
+      ];
+      autoTable(pdfDoc, {
+        body: reportInfoData,
+        startY: currentY,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 3, lineColor: [200, 200, 200], lineWidth: 0.3 },
+        columnStyles: {
+          0: { cellWidth: 55, fontStyle: 'bold', fillColor: [240, 253, 244], halign: 'left' },
+          1: { cellWidth: 'auto', halign: 'left' }
+        },
+        margin: { left: paperConfig.margin, right: paperConfig.margin }
+      });
+      currentY = pdfDoc.lastAutoTable.finalY + 12;
+
+      // Overview stats table
+      pdfDoc.setFontSize(14);
+      pdfDoc.setFont('helvetica', 'bold');
+      pdfDoc.text('Overview Statistics', centerX, currentY, { align: 'center' });
+      currentY += 8;
+
+      const allConcernTypesGlobal = [...new Set(
+        Object.values(munConcernMap).flatMap(c => Object.keys(c))
+      )].sort();
+      const grandTotalConcerns = Object.values(munConcernMap).reduce((s, concerns) =>
+        s + Object.values(concerns).reduce((ss, c) => ss + c.total, 0), 0);
+      const grandTotalActions = Object.values(munConcernMap).reduce((s, concerns) =>
+        s + Object.values(concerns).reduce((ss, c) => ss + c.actionTaken, 0), 0);
+
+      const overviewData = [
+        ['Total Municipalities Reporting', Object.keys(munConcernMap).length.toString()],
+        ['Total Concern Types Found', allConcernTypesGlobal.length.toString()],
+        ['Total Concern Entries', grandTotalConcerns.toString()],
+        ['Total Action Taken', grandTotalActions.toString()],
+        ['Reporting Period', reportPeriod],
+      ];
+      autoTable(pdfDoc, {
+        body: overviewData,
+        startY: currentY,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 3, lineColor: [200, 200, 200], lineWidth: 0.3 },
+        columnStyles: {
+          0: { cellWidth: 55, fontStyle: 'bold', fillColor: [240, 253, 244], halign: 'left' },
+          1: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold', textColor: [16, 185, 129] }
+        },
+        margin: { left: paperConfig.margin, right: paperConfig.margin }
+      });
+      currentY = pdfDoc.lastAutoTable.finalY + 10;
+
+      pdfDoc.setFontSize(9);
+      pdfDoc.setFont('helvetica', 'italic');
+      pdfDoc.setTextColor(100, 100, 100);
+      pdfDoc.text('Detailed concern breakdown per municipality follows on the next pages.', centerX, currentY, { align: 'center' });
+      pdfDoc.setTextColor(0, 0, 0);
+
+      // ============ PAGE 2: CONSOLIDATED SUMMARY TABLE ============
+      pdfDoc.addPage();
+      currentY = 20;
+
+      pdfDoc.setFillColor(16, 185, 129);
+      pdfDoc.rect(paperConfig.margin, currentY, pageWidth - paperConfig.margin * 2, 14, 'F');
+      pdfDoc.setFontSize(13);
+      pdfDoc.setFont('helvetica', 'bold');
+      pdfDoc.setTextColor(255, 255, 255);
+      pdfDoc.text('Consolidated Summary — All Municipalities', centerX, currentY + 10, { align: 'center' });
+      pdfDoc.setTextColor(0, 0, 0);
+      currentY += 20;
+
+      // Matrix table: rows = municipalities, cols = concern types
+      const summaryHead = [['Municipality', ...allConcernTypesGlobal, 'TOTAL']];
+      const summaryBody = allMunicipalities
+        .filter(mun => munConcernMap[mun])
+        .map(mun => {
+          const concerns = munConcernMap[mun];
+          const total = Object.values(concerns).reduce((s, c) => s + c.total, 0);
+          return [mun, ...allConcernTypesGlobal.map(ct => (concerns[ct] ? concerns[ct].total : 0).toString()), total.toString()];
+        });
+
+      const colTotals = allConcernTypesGlobal.map(ct =>
+        Object.values(munConcernMap).reduce((s, concerns) => s + (concerns[ct] ? concerns[ct].total : 0), 0)
+      );
+      const grandTotal = colTotals.reduce((s, v) => s + v, 0);
+      summaryBody.push(['TOTAL', ...colTotals.map(String), grandTotal.toString()]);
+
+      autoTable(pdfDoc, {
+        head: summaryHead,
+        body: summaryBody,
+        startY: currentY,
+        styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak', lineColor: [200, 200, 200], lineWidth: 0.3, halign: 'center' },
+        headStyles: { fillColor: [16, 185, 129], fontStyle: 'bold', textColor: [255, 255, 255], fontSize: 7, halign: 'center', cellPadding: 3 },
+        columnStyles: { 0: { cellWidth: 25, halign: 'left', fontStyle: 'bold' } },
+        margin: { left: paperConfig.margin, right: paperConfig.margin },
+        theme: 'striped',
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        didParseCell: function (data) {
+          const isLastRow = data.row.index === summaryBody.length - 1;
+          const isLastCol = data.column.index === summaryHead[0].length - 1;
+          if (isLastRow || isLastCol) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [200, 240, 220];
+            data.cell.styles.textColor = [0, 100, 0];
+          }
+        }
+      });
+      currentY = pdfDoc.lastAutoTable.finalY + 14;
+
+      // ============ DETAIL PAGES: one district section → municipalities ============
+      pdfDoc.addPage();
+      currentY = 20;
+
+      Object.entries(municipalitiesByDistrict).forEach(([district, districtMunis]) => {
+        const munWithData = districtMunis.filter(mun => munConcernMap[mun]);
+        if (munWithData.length === 0) return;
+
+        // District header banner
+        if (currentY > paperConfig.height - 70) { pdfDoc.addPage(); currentY = 20; }
+
+        pdfDoc.setFillColor(16, 185, 129);
+        pdfDoc.rect(paperConfig.margin, currentY, pageWidth - paperConfig.margin * 2, 16, 'F');
+        pdfDoc.setFontSize(14);
+        pdfDoc.setFont('helvetica', 'bold');
+        pdfDoc.setTextColor(255, 255, 255);
+        pdfDoc.text(district, centerX, currentY + 11, { align: 'center' });
+        pdfDoc.setTextColor(0, 0, 0);
+
+        // District stats inline
+        const districtTotal = munWithData.reduce((s, mun) =>
+          s + Object.values(munConcernMap[mun]).reduce((ss, c) => ss + c.total, 0), 0);
+        pdfDoc.setFontSize(8);
+        pdfDoc.setFont('helvetica', 'italic');
+        pdfDoc.setTextColor(255, 255, 255);
+        pdfDoc.text(`${munWithData.length} Municipalities | ${districtTotal} Total Concerns`, pageWidth - paperConfig.margin - 2, currentY + 11, { align: 'right' });
+        pdfDoc.setTextColor(0, 0, 0);
+        currentY += 22;
+
+        munWithData.forEach((municipality) => {
+          const concerns = munConcernMap[municipality];
+
+          // Sort concern types by count descending
+          const sortedConcerns = Object.entries(concerns).sort((a, b) => b[1].total - a[1].total);
+          const munTotal = sortedConcerns.reduce((s, [, c]) => s + c.total, 0);
+          const munActions = sortedConcerns.reduce((s, [, c]) => s + c.actionTaken, 0);
+
+          // Build table rows
+          const detailRows = sortedConcerns.map(([ct, data]) => [
+            ct,
+            data.total.toString(),
+            data.actionTaken.toString(),
+            data.total > 0 ? `${Math.round((data.actionTaken / data.total) * 100)}%` : '0%'
+          ]);
+          detailRows.push(['TOTAL', munTotal.toString(), munActions.toString(),
+            munTotal > 0 ? `${Math.round((munActions / munTotal) * 100)}%` : '0%'
+          ]);
+
+          const spaceNeeded = 30 + detailRows.length * 8;
+          if (currentY + spaceNeeded > paperConfig.height - 20) { pdfDoc.addPage(); currentY = 20; }
+
+          // Municipality header box
+          pdfDoc.setFillColor(34, 139, 34);
+          pdfDoc.rect(paperConfig.margin + 3, currentY, pageWidth - paperConfig.margin * 2 - 6, 12, 'F');
+          pdfDoc.setFontSize(11);
+          pdfDoc.setFont('helvetica', 'bold');
+          pdfDoc.setTextColor(255, 255, 255);
+          pdfDoc.text(municipality, paperConfig.margin + 8, currentY + 8.5);
+          // Municipality totals right-aligned
+          pdfDoc.setFontSize(8);
+          pdfDoc.setFont('helvetica', 'normal');
+          pdfDoc.text(`${sortedConcerns.length} concern type(s) | ${munTotal} entries | ${munActions} actions taken`, pageWidth - paperConfig.margin - 5, currentY + 8.5, { align: 'right' });
+          pdfDoc.setTextColor(0, 0, 0);
+          currentY += 15;
+
+          const tableWidth = pageWidth - (paperConfig.margin + 3) * 2;
+          autoTable(pdfDoc, {
+            head: [['Concern Type', 'Total', 'Action Taken', 'Action %']],
+            body: detailRows,
+            startY: currentY,
+            styles: {
+              fontSize: 9,
+              cellPadding: 3,
+              lineColor: [200, 200, 200],
+              lineWidth: 0.3,
+              overflow: 'linebreak'
+            },
+            headStyles: {
+              fillColor: [70, 130, 180],
+              fontStyle: 'bold',
+              textColor: [255, 255, 255],
+              halign: 'center',
+              fontSize: 9,
+              cellPadding: 4
+            },
+            columnStyles: {
+              0: { cellWidth: tableWidth * 0.55, halign: 'left' },
+              1: { cellWidth: tableWidth * 0.14, halign: 'center' },
+              2: { cellWidth: tableWidth * 0.17, halign: 'center' },
+              3: { cellWidth: tableWidth * 0.14, halign: 'center' }
+            },
+            margin: { left: paperConfig.margin + 3, right: paperConfig.margin + 3 },
+            theme: 'striped',
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            didParseCell: function (data) {
+              if (data.row.index === detailRows.length - 1) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [200, 240, 220];
+                data.cell.styles.textColor = [0, 100, 0];
+                data.cell.styles.fontSize = 9;
+              }
+            }
+          });
+          currentY = pdfDoc.lastAutoTable.finalY + 8;
+
+          // If multi-month: show monthly breakdown per municipality
+          if (isMultiMonth && munMonthMap[municipality]) {
+            const munMonths = monthsInRange
+              .map(({ month, year }) => `${months[month]} ${year}`)
+              .filter(ml => munMonthMap[municipality][ml] && Object.keys(munMonthMap[municipality][ml]).length > 0);
+
+            if (munMonths.length > 0) {
+              if (currentY + 20 > paperConfig.height - 20) { pdfDoc.addPage(); currentY = 20; }
+              pdfDoc.setFontSize(8);
+              pdfDoc.setFont('helvetica', 'bold');
+              pdfDoc.setTextColor(70, 130, 180);
+              pdfDoc.text(`Monthly Breakdown — ${municipality}`, paperConfig.margin + 5, currentY);
+              pdfDoc.setTextColor(0, 0, 0);
+              currentY += 5;
+
+              // All concern types for this municipality
+              const munConcernTypes = [...new Set(
+                munMonths.flatMap(ml => Object.keys(munMonthMap[municipality][ml]))
+              )].sort();
+
+              const breakdownHead = [['Month', ...munConcernTypes, 'TOTAL']];
+              const breakdownBody = munMonths.map(ml => {
+                const monthConcerns = munMonthMap[municipality][ml];
+                const monthTotal = Object.values(monthConcerns).reduce((s, c) => s + c.total, 0);
+                return [ml, ...munConcernTypes.map(ct => (monthConcerns[ct] ? monthConcerns[ct].total : 0).toString()), monthTotal.toString()];
+              });
+              // Monthly totals row
+              const monthColTotals = munConcernTypes.map(ct =>
+                munMonths.reduce((s, ml) => s + (munMonthMap[municipality][ml][ct] ? munMonthMap[municipality][ml][ct].total : 0), 0)
+              );
+              const monthGrandTotal = monthColTotals.reduce((s, v) => s + v, 0);
+              breakdownBody.push(['TOTAL', ...monthColTotals.map(String), monthGrandTotal.toString()]);
+
+              const spaceForBreakdown = 15 + breakdownBody.length * 8;
+              if (currentY + spaceForBreakdown > paperConfig.height - 20) { pdfDoc.addPage(); currentY = 20; }
+
+              autoTable(pdfDoc, {
+                head: breakdownHead,
+                body: breakdownBody,
+                startY: currentY,
+                styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak', lineColor: [200, 200, 200], lineWidth: 0.3, halign: 'center' },
+                headStyles: { fillColor: [100, 149, 237], fontStyle: 'bold', textColor: [255, 255, 255], fontSize: 7, halign: 'center' },
+                columnStyles: { 0: { cellWidth: 25, halign: 'left', fontStyle: 'bold', fontSize: 7 } },
+                margin: { left: paperConfig.margin + 5, right: paperConfig.margin + 5 },
+                theme: 'striped',
+                alternateRowStyles: { fillColor: [245, 248, 255] },
+                didParseCell: function (data) {
+                  const isLastRow = data.row.index === breakdownBody.length - 1;
+                  const isLastCol = data.column.index === breakdownHead[0].length - 1;
+                  if (isLastRow || isLastCol) {
+                    data.cell.styles.fontStyle = 'bold';
+                    data.cell.styles.fillColor = [200, 240, 220];
+                  }
+                }
+              });
+              currentY = pdfDoc.lastAutoTable.finalY + 10;
+            }
+          }
+
+          currentY += 4;
+        });
+
+        currentY += 8;
+      });
+
+      // No data case
+      if (Object.keys(munConcernMap).length === 0) {
+        pdfDoc.setPage(2);
+        pdfDoc.setFontSize(12);
+        pdfDoc.setFont('helvetica', 'normal');
+        pdfDoc.setTextColor(150, 150, 150);
+        pdfDoc.text('No concern data available for the selected period.', centerX, 120, { align: 'center' });
+        pdfDoc.setFontSize(10);
+        pdfDoc.text('Please ensure data has been entered in the Command Center module.', centerX, 135, { align: 'center' });
+        pdfDoc.setTextColor(0, 0, 0);
+      }
+
+      // Page numbers on all pages
+      const pageCount = pdfDoc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        pdfDoc.setPage(i);
+        pdfDoc.setFontSize(8);
+        pdfDoc.setFont('helvetica', 'normal');
+        pdfDoc.setTextColor(120, 120, 120);
+        pdfDoc.text(`Page ${i} of ${pageCount}`, paperConfig.margin, pdfDoc.internal.pageSize.height - 8);
+        pdfDoc.text(`Concern Per Municipality Report — ${reportPeriod}`, centerX, pdfDoc.internal.pageSize.height - 8, { align: 'center' });
+        pdfDoc.setTextColor(0, 0, 0);
+      }
+
+      const fileLabel = isMultiMonth
+        ? `${months[fromMonth]}_${fromYear}-${months[toMonth]}_${toYear}`
+        : `${months[fromMonth]}_${fromYear}`;
+      pdfDoc.save(`concern-per-municipality-${fileLabel}.pdf`);
+    } catch (error) {
+      console.error('Error generating Concern Per Municipality Report:', error);
+      alert('Error generating report. Please check the console for details.');
+    } finally {
+      setIsGeneratingCommandCenterReport(false);
+    }
+  };
+
   // Load and prepare quarterly data for preview
   const loadQuarterlyReportData = async () => {
     setIsLoadingCommandCenter(true);
@@ -4325,6 +4921,12 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
               },
               format: "Modal",
               priority: "high"
+            },
+            {
+              name: "Concern by Municipality",
+              action: openConcernModal,
+              format: "Modal",
+              priority: "high"
             }
           ],
           formats: ["PDF", "Modal"],
@@ -4659,7 +5261,7 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                                 <Button
                                   key={actionIndex}
                                   onClick={async () => {
-                                    if ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report" || actionItem.name === "Top Barangay") && section.id === "commandcenter") {
+                                    if ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report" || actionItem.name === "Top Barangay" || actionItem.name === "Concern by Municipality") && section.id === "commandcenter") {
                                       // Handle Command Center report generation with its own loading state
                                       await actionItem.action();
                                     } else {
@@ -4671,14 +5273,14 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                                       }
                                     }
                                   }}
-                                  disabled={isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay)}
+                                  disabled={isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)}
                                   size="sm"
-                                  className="bg-black hover:bg-gray-800 text-white border border-black hover:border-gray-800 transition-all duration-200 px-3 py-2 text-xs font-medium w-[140px] h-8"
+                                  className="bg-black hover:bg-gray-800 text-white border border-black hover:border-gray-800 transition-all duration-200 px-3 py-2 text-xs font-medium min-w-[140px] h-8 whitespace-nowrap"
                                 >
-                                  {(isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay)) ? (
+                                  {(isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)) ? (
                                     <>
                                       <div className="animate-spin rounded-full h-3 w-3 border-b border-white mr-1"></div>
-                                      <span>{isLoadingCommandCenter ? 'Loading...' : 'Gen...'}</span>
+                                      <span>{isLoadingConcernModal ? 'Loading...' : isLoadingCommandCenter ? 'Loading...' : 'Gen...'}</span>
                                     </>
                                   ) : (
                                     <>
@@ -4688,6 +5290,8 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                                         <BarChart3 className="w-3 h-3 mr-1" />
                                       ) : actionItem.name === "Top Barangay" ? (
                                         <MapPin className="w-3 h-3 mr-1" />
+                                      ) : actionItem.name === "Concern by Municipality" ? (
+                                        <BarChart3 className="w-3 h-3 mr-1" />
                                       ) : actionItem.name === "Daily Summary" ? (
                                         <Calendar className="w-3 h-3 mr-1" />
                                       ) : actionItem.name === "Preview Report" ? (
@@ -6413,6 +7017,218 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Concern by Municipality Infographic Modal */}
+        {showConcernModal && concernModalData && (() => {
+          const isAll = selectedConcernMunicipality === 'all';
+          const rawConcernsMap = isAll
+            ? (concernModalData.globalConcernMap || {})
+            : (concernModalData.munConcernMap[selectedConcernMunicipality] || {});
+
+          // Strictly map the 8 official concerns and sort descending by total count
+          const sortedConcerns = OFFICIAL_POSTER_CONCERNS.map(cat => {
+            const data = rawConcernsMap[cat.key] || { total: 0, actionTaken: 0 };
+            return {
+              key: cat.key,
+              tagalogLabel: cat.tagalogLabel,
+              Icon: cat.Icon,
+              total: data.total || 0,
+              actionTaken: data.actionTaken || 0
+            };
+          }).sort((a, b) => b.total - a.total);
+
+          const maxCount = Math.max(...sortedConcerns.map(c => c.total), 1);
+          const totalConcerns = sortedConcerns.reduce((s, c) => s + c.total, 0);
+
+          const displayLocation = isAll
+            ? 'Lalawigan ng Bataan'
+            : selectedConcernMunicipality;
+
+          return (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4 overflow-y-auto">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-auto my-auto max-h-[95vh] flex flex-col overflow-hidden border border-gray-200">
+                
+                {/* Modal Top Bar (Controls) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-slate-900 text-white border-b border-slate-800 flex-shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 bg-blue-600/30 border border-blue-500/40 rounded-lg text-blue-400">
+                      <BarChart3 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm sm:text-base leading-tight">Mga Karaniwang Reklamo</h3>
+                      <p className="text-xs text-slate-400">
+                        {concernModalData.periodLabel} • {totalConcerns.toLocaleString()} Naitalang Reklamo
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Municipality Selector & Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-slate-300 font-medium hidden sm:inline">Munisipyo:</span>
+                      <Select
+                        value={selectedConcernMunicipality}
+                        onValueChange={setSelectedConcernMunicipality}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-slate-800 border-slate-700 text-white w-[190px] focus:ring-blue-500">
+                          <SelectValue placeholder="Pumili ng Munisipyo" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-72 bg-slate-900 border-slate-700 text-white">
+                          <SelectItem value="all" className="font-semibold text-blue-400">
+                            Lahat (Lalawigan ng Bataan)
+                          </SelectItem>
+                          <Separator className="my-1 bg-slate-700" />
+                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400">1st District</div>
+                          {municipalitiesByDistrict["1ST DISTRICT"].map(m => (
+                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                          ))}
+                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400 mt-1">2nd District</div>
+                          {municipalitiesByDistrict["2ND DISTRICT"].map(m => (
+                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                          ))}
+                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400 mt-1">3rd District</div>
+                          {municipalitiesByDistrict["3RD DISTRICT"].map(m => (
+                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Download Image Button */}
+                    <Button
+                      size="sm"
+                      onClick={exportConcernPosterToImage}
+                      disabled={isExportingConcernImage}
+                      className="h-8 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5"
+                    >
+                      {isExportingConcernImage ? (
+                        <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      <span>Download Image</span>
+                    </Button>
+
+                    {/* Export PDF Button */}
+                    <Button
+                      size="sm"
+                      onClick={() => generateConcernPerMunicipalityReport(selectedConcernMunicipality)}
+                      className="h-8 px-2.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-medium flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Export PDF</span>
+                    </Button>
+
+                    {/* Close Button */}
+                    <button
+                      onClick={() => setShowConcernModal(false)}
+                      className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ml-1"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Modal Scrollable Body */}
+                <div className="overflow-y-auto flex-1 p-3 sm:p-6 bg-slate-100 flex justify-center">
+                  
+                  {/* Poster Card (The exact style of user's photo!) */}
+                  <div
+                    ref={concernPosterRef}
+                    id="concern-poster-canvas"
+                    className="w-full max-w-2xl bg-[#ebf7f5] rounded-xl shadow-lg border border-[#c7eae4] overflow-hidden flex flex-col relative"
+                    style={{ minHeight: '680px' }}
+                  >
+                    {/* Top Decorative accent */}
+                    <div className="h-2 w-full bg-gradient-to-r from-blue-700 via-blue-500 to-emerald-500"></div>
+
+                    {/* Poster Header */}
+                    <div className="text-center pt-8 pb-5 px-6">
+                      <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#13327d] tracking-normal uppercase font-sans">
+                        MGA KARANIWANG REKLAMO
+                      </h1>
+                      <p className="text-lg sm:text-2xl font-bold text-[#1a3882] mt-1 font-sans">
+                        ({isAll ? concernModalData.periodLabel : `${selectedConcernMunicipality} • ${concernModalData.periodLabel}`})
+                      </p>
+                    </div>
+
+                    {/* Chart Container */}
+                    <div className="flex-1 px-4 sm:px-8 py-3">
+                      {sortedConcerns.length === 0 ? (
+                        <div className="py-24 text-center text-slate-400">
+                          <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-30 text-blue-900" />
+                          <p className="text-base font-semibold text-slate-600">Walang naitalang reklamo</p>
+                          <p className="text-xs text-slate-500 mt-1">
+                            Walang naipasok na datos para sa {displayLocation} sa napiling petsa ({concernModalData.periodLabel}).
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="relative space-y-3.5 sm:space-y-4 py-2">
+                          
+                          {/* Vertical background gridlines (like in the photo) */}
+                          <div className="absolute inset-y-0 left-[42%] right-10 pointer-events-none flex justify-between">
+                            <div className="w-px h-full bg-blue-200/50"></div>
+                            <div className="w-px h-full bg-blue-200/50"></div>
+                            <div className="w-px h-full bg-blue-200/50"></div>
+                            <div className="w-px h-full bg-blue-200/50"></div>
+                            <div className="w-px h-full bg-blue-200/50"></div>
+                          </div>
+
+                          {/* Concern rows */}
+                          {sortedConcerns.map((item, idx) => {
+                            const { tagalogLabel, Icon } = item;
+                            const widthPercent = Math.max(6, Math.min(88, Math.round((item.total / maxCount) * 85)));
+
+                            return (
+                              <div key={idx} className="relative z-10 flex items-center">
+                                
+                                {/* Left Side: Icon & Filipino Label (~42% width) */}
+                                <div className="w-[42%] flex items-center gap-2.5 sm:gap-3 pr-3">
+                                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600/15 text-blue-700 flex items-center justify-center shrink-0 border border-blue-400/30">
+                                    <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                                  </div>
+                                  <span className="text-xs sm:text-sm font-bold text-[#142952] leading-tight line-clamp-2">
+                                    {tagalogLabel}
+                                  </span>
+                                </div>
+
+                                {/* Right Side: Blue Bar & Count (~58% width) */}
+                                <div className="w-[58%] flex items-center">
+                                  {item.total > 0 ? (
+                                    <div
+                                      className="bg-[#2257d4] hover:bg-[#1d4bb8] h-6 sm:h-7 rounded-r-md transition-all duration-300 shadow-sm"
+                                      style={{ width: `${widthPercent}%` }}
+                                      title={`${item.total} complaints (${item.actionTaken} actions taken)`}
+                                    ></div>
+                                  ) : (
+                                    <div className="h-6 sm:h-7 w-1 bg-slate-300/40 rounded-r-md"></div>
+                                  )}
+                                  <span className="text-sm sm:text-base font-black text-[#0c224a] ml-2 sm:ml-3 font-mono shrink-0">
+                                    {item.total.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Bottom Advisory Box (like in the photo) */}
+                    <div className="mx-4 sm:mx-8 mb-6 mt-4 bg-[#0c2356] text-white rounded-xl p-3.5 sm:p-4 text-center shadow-sm">
+                      <p className="text-[11px] sm:text-[13px] font-medium leading-relaxed tracking-wide">
+                        Pinapayuhan ang publiko na maging responsable sa alagang hayop, pagpaparada ng sasakyan at pagtatapon ng basura.
+                        Sumunod sa mga umiiral na ordinansa laban sa paninigarilyo, hindi angkop na pananamit, paglabag sa curfew at iba pa.
+                      </p>
+                    </div>
+
+                  </div>
                 </div>
 
               </div>
