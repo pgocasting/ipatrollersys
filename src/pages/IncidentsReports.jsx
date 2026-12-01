@@ -144,7 +144,8 @@ import {
   ClipboardPaste,
   WandSparkles
 } from "lucide-react";
-import { parseViberReport } from '../utils/viberReportParser';
+import { parseViberReport, detectIncidentType, suggestIncidentType } from '../utils/viberReportParser';
+import { Combobox } from '../components/ui/combobox';
 // Enhanced Tailwind utility classes for black and white theme
 const enhancedClasses = {
   // Black and white gradient backgrounds
@@ -478,6 +479,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   // Paste-from-Viber helper for the Add Incident form
   const [viberText, setViberText] = useState("");
   const [viberFilled, setViberFilled] = useState(null); // { labels: string[], unlabeled: boolean }
+  // true while Department was filled automatically (auto-detect / Viber paste), false once the user picks or types one
+  const deptAutoRef = useRef(true);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
@@ -1176,6 +1179,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
   // Function to handle incident type change with "Other" formatting
   const handleIncidentTypeChange = (incidentType) => {
+    // Chosen by the user → stop auto-detecting (clearing the box turns auto-detect back on)
+    deptAutoRef.current = !incidentType;
     let finalIncidentType = incidentType;
     // Format "Other" type with description from "What" field
     if (incidentType === "Other" && newIncident.description) {
@@ -1228,6 +1233,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       return;
     }
 
+    if (fields.incidentType) deptAutoRef.current = true;
     setNewIncident((prev) => {
       const next = { ...prev, ...fields };
       // Keep the existing "Other (description)" formatting rule
@@ -1276,6 +1282,12 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         finalIncidentType = "Other";
         console.log('🔄 Clearing Other type description');
       }
+    }
+    // Auto-detect the department from "What" while it hasn't been chosen manually
+    if (!newIncident.incidentType) deptAutoRef.current = true;
+    if (deptAutoRef.current && !finalIncidentType.startsWith("Other")) {
+      const detected = detectIncidentType(description, "", incidentTypes);
+      finalIncidentType = detected && detected !== "Other" ? detected : "";
     }
     setNewIncident({
       ...newIncident,
@@ -4590,22 +4602,19 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="incidentType">Department *</Label>
-                  <Select value={newIncident.incidentType} onValueChange={handleIncidentTypeChange}>
-                    <SelectTrigger id="incidentType" name="incidentType" className="w-full">
-                      <SelectValue placeholder="Select Incident Type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {incidentTypes.map((type, index) => (
-                        <SelectItem key={index} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Combobox
+                    id="incidentType"
+                    name="incidentType"
+                    value={newIncident.incidentType}
+                    onChange={handleIncidentTypeChange}
+                    options={incidentTypes}
+                    placeholder="Select or type a department"
+                    suggestion={suggestIncidentType(newIncident.description, incidentTypes)}
+                  />
                   {newIncident.incidentType && newIncident.incidentType.startsWith("Other (") && (
-                    <p className="flex items-center gap-1 text-xs text-primary">
-                      <CheckCircle className="size-3.5" />
-                      Formatted as: {newIncident.incidentType}
+                    <p className="flex items-start gap-1 text-xs text-primary" title={newIncident.incidentType}>
+                      <CheckCircle className="mt-px size-3.5 shrink-0" />
+                      <span className="line-clamp-2">Saved as: {newIncident.incidentType}</span>
                     </p>
                   )}
                 </div>

@@ -9,6 +9,18 @@
 
 export const CHANGELOG = [
   {
+    version: "3.2.2",
+    date: "2026-12-01",
+    title: "Smarter Department field and Viber paste",
+    changes: [
+      { type: "new", text: "Incidents: Department is now a searchable dropdown — click to pick, type to filter, or type your own department." },
+      { type: "new", text: "Department is detected automatically from the \"What\" field and shown as a Suggested option (e.g. a wanted-person arrest for carnapping suggests Carnapping)." },
+      { type: "improved", text: "Paste from Viber fills Action taken even when the report has no ACTION TAKEN section, using the last paragraph of HOW (e.g. \"…under the custody of…\")." },
+      { type: "improved", text: "Long \"Other (…)\" departments now show inside the box instead of a blank dropdown." },
+      { type: "fixed", text: "Viber messages copied with paragraph breaks keep their paragraphs, so the signature and action paragraph are separated correctly." },
+    ],
+  },
+  {
     version: "3.2.1",
     date: "2026-12-01",
     title: "Paste from Viber fixes",

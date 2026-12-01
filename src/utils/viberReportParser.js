@@ -125,6 +125,22 @@ export function detectActionType(text) {
  * Best-effort department / incident type from the WHAT text (falls back to the full message).
  * Only returns a value that exists in `incidentTypes`.
  */
+/**
+ * Department to SUGGEST in the dropdown. Same as detectIncidentType, but for warrant /
+ * wanted-person operations (which are filed as "Other") it looks for the actual crime,
+ * e.g. "Arrest of Most Wanted Person … for the crime of Carnapping" → "Carnapping".
+ */
+export function suggestIncidentType(whatText, incidentTypes = []) {
+  const detected = detectIncidentType(whatText, "", incidentTypes);
+  if (detected && detected !== "Other") return detected;
+  const withoutWarrantWords = String(whatText || "").replace(
+    /\b(most\s+wanted|wanted\s+persons?|warrants?\s+of\s+arrest|service\s+of\s+(a\s+)?warrant|oplan\s+galugad|manhunt)\b/gi,
+    " "
+  );
+  const crime = detectIncidentType(withoutWarrantWords, "", incidentTypes);
+  return crime && crime !== "Other" ? crime : "";
+}
+
 export function detectIncidentType(whatText, fullText = "", incidentTypes = []) {
   const pick = (...names) => names.find((n) => !incidentTypes.length || incidentTypes.includes(n)) || "";
   const classify = (text) => {
@@ -211,7 +227,8 @@ export function parseViberReport(text, { incidentTypes = [], actionTypes = [] } 
   // Unicode line/paragraph separators (U+2028/U+2029) instead of "\n" — without this the
   // whole message is read as one line and no labels are found.
   const raw = String(text || "")
-    .replace(/\r\n?|[\u2028\u2029\u0085\u000B\u000C]/g, "\n")
+    .replace(/\u2029/g, "\n\n") // paragraph separator = blank line between paragraphs
+    .replace(/\r\n?|[\u2028\u0085\u000B\u000C]/g, "\n")
     .replace(/[\u00A0\u2007\u202F]/g, " "); // non-breaking spaces -> normal spaces
   let lines = raw.split("\n");
 
@@ -279,6 +296,19 @@ export function parseViberReport(text, { incidentTypes = [], actionTypes = [] } 
     // HOW and ACTION TAKEN go to their own fields, exactly as pasted
     if (get("how")) fields.how = get("how");
     if (get("action")) fields.actionDescription = get("action");
+
+    // No "ACTION TAKEN:" section? Many reports end HOW with what was done, e.g.
+    // "The accused are presently under the custody of Balanga CPS for documentation and
+    // proper disposition." Move that final paragraph to Action taken so the field isn't empty.
+    if (!fields.actionDescription && fields.how) {
+      const paragraphs = fields.how.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+      const last = paragraphs[paragraphs.length - 1];
+      const ACTION_RE = /\b(custody|turned\s+over|brought\s+to|detained|filed|filing|referred|endorsed|inquest|disposition|documentation|released|confiscated|seized|impounded|issued\s+(a\s+)?(citation|ticket|warning)|cited|apprehended)\b/i;
+      if (paragraphs.length >= 2 && ACTION_RE.test(last)) {
+        fields.actionDescription = last;
+        fields.how = paragraphs.slice(0, -1).join("\n\n");
+      }
+    }
     if (getLine("assigned")) fields.assignedOfficer = getLine("assigned");
     if (get("other")) fields.followUpNotes = get("other");
     if (signature) {
