@@ -142,7 +142,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
   }
 
   return (
-    <div className="flex h-screen w-full bg-white dark:bg-slate-950">
+    <div className="flex h-screen w-full bg-canvas dark:bg-slate-950">
       {/* Mobile Sidebar using Sheet */}
       <Sheet open={sidebarOpen} onOpenChange={closeSidebar}>
         <SheetTrigger asChild>
@@ -187,7 +187,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-auto bg-white dark:bg-slate-900">
+      <main className="flex-1 min-w-0 overflow-auto bg-canvas dark:bg-slate-900">
         <div className="h-full">
           {children}
         </div>
@@ -199,7 +199,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
           type="mobile-trigger"
           variant="outline"
           size="icon"
-          className="bg-white shadow-md border-gray-200 text-black hover:bg-gray-50"
+          className="bg-white/90 backdrop-blur shadow-lg shadow-slate-900/10 border-slate-200 text-slate-800 hover:bg-white rounded-xl"
           onToggle={openSidebar}
           showTooltip={false}
         />

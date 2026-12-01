@@ -1,10 +1,18 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
 import { Label } from "../components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Progress } from "../components/ui/progress";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, Toolbar, SectionTitle, EmptyState } from "../components/app";
+import { tone } from "../components/app/tones";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
 import '../styles/ipatroller-mobile.css';
@@ -72,9 +80,60 @@ import {
   Eye,
   Loader2,
   Info,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Car,
+  CheckCircle2
 } from "lucide-react";
 
+
+const MONTH_OPTIONS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+].map((m, idx) => ({ value: idx, label: m }));
+
+const TOP_PERFORMERS_YEAR_OPTIONS = [2024, 2025, 2026, 2027, 2028, 2029, 2030].map((yr) => ({ value: yr, label: String(yr) }));
+
+const buildYearOptions = (start, end) =>
+  Array.from({ length: end - start + 1 }, (_, i) => start + i).map((year) => ({ value: year, label: String(year) }));
+
+// Shared header style for the multi-line Criteria table columns
+const CRITERIA_HEAD = "h-auto whitespace-normal py-3 align-top text-center text-[11px] normal-case tracking-normal leading-tight text-slate-600";
+
+// Map the daily status text to a semantic tone
+const PATROL_STATUS_TONES = { Active: "emerald", Warning: "amber", Inactive: "rose", "No Entry": "slate" };
+
+function PatrolStatusBadge({ status }) {
+  return (
+    <ToneBadge tone={PATROL_STATUS_TONES[status] || "slate"} className="px-1.5 py-0 text-[10px]">
+      {status}
+    </ToneBadge>
+  );
+}
+
+// Small tinted icon tile used in dialog headers
+function IconTile({ icon: Icon, tone: toneName = "blue" }) {
+  return (
+    <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(toneName).icon)}>
+      <Icon className="size-5" />
+    </div>
+  );
+}
+
+// Numeric shadcn Select (values are numbers, never empty strings)
+function SimpleSelect({ id, value, onChange, options, disabled, className, ariaLabel }) {
+  return (
+    <Select value={String(value)} onValueChange={(v) => onChange(parseInt(v))} disabled={disabled}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={String(o.value)}>{o.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   const [patrolData, setPatrolData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -2683,171 +2742,161 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
           display: none !important;
         }
       `}</style>
-      <div className="h-full flex flex-col overflow-hidden">
+      <div className="flex h-full flex-col overflow-hidden">
         {/* Header */}
-        <div className="ipatroller-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 w-full px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 py-3 border-b border-slate-200">
-          <div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">I-Patroller Management</h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-2">
-              {new Date(selectedYear, selectedMonth).toLocaleDateString(
-                "en-US",
-                { month: "long", year: "numeric" },
-              )} • Patrol Activity Dashboard
-            </p>
-            {false && (
-              <div className="flex items-center gap-2 mt-2">
-                <div className={`w-2 h-2 rounded-full ${firestoreStatus === 'connected' ? 'bg-green-500' :
-                  firestoreStatus === 'connecting' ? 'bg-yellow-500' :
-                    firestoreStatus === 'error' ? 'bg-red-500' : 'bg-gray-500'
-                  }`}></div>
-                <span className="text-xs font-medium text-gray-600">
-                  {firestoreStatus === 'connected' ? 'Firestore Connected' :
-                    firestoreStatus === 'connecting' ? 'Connecting to Firestore...' :
-                      firestoreStatus === 'error' ? 'Firestore Error - Using Local' :
-                        'Offline Mode - Local Storage'}
-                </span>
-                {firestoreStatus === 'error' && (
-                  <Button
-                    onClick={loadPatrolDataFromFirestore}
-                    size="sm"
-                    variant="outline"
-                    className="ml-2 h-6 px-2 text-xs"
+        <PageHeader
+          icon={Car}
+          eyebrow={
+            <>
+              <ToneBadge tone="blue" icon={Shield}>Patrol operations</ToneBadge>
+              <span className="text-xs text-muted-foreground">{filteredData.length} municipalities</span>
+              {false && (
+                <div className="flex items-center gap-2">
+                  <Dot
+                    tone={firestoreStatus === 'connected' ? 'emerald' :
+                      firestoreStatus === 'connecting' ? 'amber' :
+                        firestoreStatus === 'error' ? 'rose' : 'slate'}
+                    className="text-xs font-medium text-slate-600"
                   >
-                    <Wifi className="w-3 h-3 mr-1" />
-                    Retry
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="w-full sm:w-auto sm:ml-auto">
-            <button
-              onClick={() => syncToFirestore()}
-              disabled={loading}
-              className="flex items-center justify-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 bg-green-600 text-white hover:bg-green-700 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none w-full sm:w-auto"
-            >
-              <Save className="w-4 h-4" />
-              Save Data
-            </button>
-          </div>
-        </div>
+                    {firestoreStatus === 'connected' ? 'Firestore Connected' :
+                      firestoreStatus === 'connecting' ? 'Connecting to Firestore...' :
+                        firestoreStatus === 'error' ? 'Firestore Error - Using Local' :
+                          'Offline Mode - Local Storage'}
+                  </Dot>
+                  {firestoreStatus === 'error' && (
+                    <Button
+                      onClick={loadPatrolDataFromFirestore}
+                      size="xs"
+                      variant="outline"
+                    >
+                      <Wifi />
+                      Retry
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          }
+          title="I-Patroller Management"
+          description={`${new Date(selectedYear, selectedMonth).toLocaleDateString(
+            "en-US",
+            { month: "long", year: "numeric" },
+          )} • Patrol activity dashboard`}
+          actions={
+            <>
+              <Button variant="outline" onClick={() => setShowTopPerformersModal(true)}>
+                <Target />
+                Top performers
+              </Button>
+              <Button onClick={() => syncToFirestore()} disabled={loading}>
+                <Save />
+                Save data
+              </Button>
+            </>
+          }
+        >
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+              <TabsTrigger value="daily" className="flex-none gap-2 px-3 py-1.5">
+                <Calendar />
+                Daily counts
+              </TabsTrigger>
+              <TabsTrigger value="criteria" className="flex-none gap-2 px-3 py-1.5">
+                <CheckCircle />
+                Criteria
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </PageHeader>
 
-        <div className="w-full px-4 sm:px-6 lg:px-8 flex-1 overflow-y-auto min-h-0 pb-6 mt-4">
+        <PageBody className="space-y-4">
+          {/* Filters, legend and export */}
+          <Toolbar>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {/* Month/Year Filter - visible on all tabs */}
+              <div className="flex items-center gap-2">
+                <SimpleSelect
+                  ariaLabel="Month"
+                  value={selectedMonth}
+                  onChange={setSelectedMonth}
+                  options={MONTH_OPTIONS}
+                  className="w-full sm:w-40"
+                />
+                <SimpleSelect
+                  ariaLabel="Year"
+                  value={selectedYear}
+                  onChange={setSelectedYear}
+                  options={buildYearOptions(YEAR_OPTIONS_START, YEAR_OPTIONS_END)}
+                  className="w-28 shrink-0"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                  <BarChart3 className="size-3.5 text-primary" />
+                  Required counts per day
+                </span>
+                <Dot tone="emerald">14 = Active</Dot>
+                <Dot tone="amber">13 = Warning</Dot>
+                <Dot tone="rose">12 = Inactive</Dot>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {activeTab === "daily" && (
+                <Button
+                  onClick={() => {
+                    setDailyCountsExportMonth(selectedMonth);
+                    setDailyCountsExportYear(selectedYear);
+                    setShowDailyCountsExportModal(true);
+                  }}
+                  variant="outline"
+                  className="w-full md:w-auto"
+                >
+                  <FileSpreadsheet />
+                  Export Excel
+                </Button>
+              )}
+              {activeTab === "criteria" && (
+                <Button
+                  onClick={generateCriteriaPdf}
+                  variant="outline"
+                  className="w-full md:w-auto"
+                  disabled={isGeneratingPdf}
+                >
+                  {isGeneratingPdf ? (
+                    <>
+                      <Loader2 className="animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <FileText />
+                      Generate PDF
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </Toolbar>
 
           {/* Patrol Data Table */}
-          <Card className="bg-white shadow-sm border border-gray-200 rounded-xl mt-4">
-            <CardHeader className="ipatroller-card-header p-3 sm:p-4">
-              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2 w-full">
-                <div className="flex flex-col gap-1">
-                  <CardTitle className="ipatroller-card-title text-base sm:text-lg font-semibold transition-colors duration-300 text-gray-900">
-                    {new Date(selectedYear, selectedMonth).toLocaleDateString(
-                      "en-US",
-                      { month: "long", year: "numeric" },
-                    )} Patrol Data ({filteredData.length} municipalities)
-                  </CardTitle>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="ipatroller-tabs flex flex-wrap items-center gap-1 sm:gap-2">
-                      <button
-                        onClick={() => setActiveTab("daily")}
-                        className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${activeTab === "daily"
-                          ? 'bg-white text-blue-600 shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900'
-                          }`}
-                      >
-                        <Calendar className="w-4 h-4" />
-                        Daily Counts
-                      </button>
-                      <button
-                        onClick={() => setActiveTab("criteria")}
-                        className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${activeTab === "criteria"
-                          ? 'bg-white text-blue-600 shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900'
-                          }`}
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                        Criteria
-                      </button>
-                      {activeTab === "daily" && (
-                        <Button
-                          onClick={() => {
-                            setDailyCountsExportMonth(selectedMonth);
-                            setDailyCountsExportYear(selectedYear);
-                            setShowDailyCountsExportModal(true);
-                          }}
-                          variant="outline"
-                          size="sm"
-                          className="h-8"
-                        >
-                          <FileSpreadsheet className="w-4 h-4 mr-2" />
-                          Export Excel
-                        </Button>
-                      )}
-                      {activeTab === "criteria" && (
-                        <Button
-                          onClick={generateCriteriaPdf}
-                          variant="outline"
-                          size="sm"
-                          className="h-8"
-                          disabled={isGeneratingPdf}
-                        >
-                          {isGeneratingPdf ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Generating...
-                            </>
-                          ) : (
-                            <>
-                              <FileText className="w-4 h-4 mr-2" />
-                              Generate PDF
-                            </>
-                          )}
-                        </Button>
-                      )}
-                      <button
-                        onClick={() => setShowTopPerformersModal(true)}
-                        className="flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 text-gray-600 hover:text-gray-900 hover:bg-emerald-50"
-                      >
-                        <Target className="w-4 h-4" />
-                        Top Performers
-                      </button>
-                    </div>
-
-                    {/* Month/Year Filter - visible on all tabs */}
-                    <div className="ipatroller-filters flex items-center gap-2">
-                      <select
-                        value={selectedMonth}
-                        onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                        className="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                      >
-                        {[
-                          "January", "February", "March", "April", "May", "June",
-                          "July", "August", "September", "October", "November", "December"
-                        ].map((m, idx) => (
-                          <option key={idx} value={idx}>{m}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                        className="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                      >
-                        {Array.from({ length: YEAR_OPTIONS_END - YEAR_OPTIONS_START + 1 }, (_, i) => YEAR_OPTIONS_START + i).map((year) => (
-                          <option key={year} value={year}>{year}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="ipatroller-legend flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg">
-                      <BarChart3 className="w-4 h-4 text-blue-700" />
-                      <span className="ipatroller-legend-text text-xs font-medium text-blue-800 whitespace-nowrap">Required Counts per Daily:</span>
-                      <span className="px-2 py-1 bg-green-600 text-white rounded-md text-xs font-medium whitespace-nowrap">14 = Active</span>
-                      <span className="px-2 py-1 bg-yellow-500 text-white rounded-md text-xs font-medium whitespace-nowrap">13 = Warning</span>
-                      <span className="px-2 py-1 bg-red-600 text-white rounded-md text-xs font-medium whitespace-nowrap">12 = Inactive</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardHeader className="border-b px-5 py-4 [.border-b]:pb-4">
+              <CardTitle className="text-base">
+                {new Date(selectedYear, selectedMonth).toLocaleDateString(
+                  "en-US",
+                  { month: "long", year: "numeric" },
+                )} patrol data
+              </CardTitle>
+              <CardDescription>
+                {activeTab === "daily"
+                  ? "Daily patrol counts per municipality"
+                  : "Weekly reporting criteria and efficiency per municipality"}
+              </CardDescription>
+              <CardAction>
+                <ToneBadge tone="slate">{filteredData.length} municipalities</ToneBadge>
+              </CardAction>
 
               {/* Action Taken Data Status - HIDDEN */}
               {/* {Object.keys(commandCenterActionData).length > 0 && (
@@ -2865,921 +2914,843 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                 </div>
               </div>
             )} */}
-
             </CardHeader>
 
-            <CardContent>
-              <div className="ipatroller-table-container overflow-x-auto">
-                <table className="ipatroller-table min-w-full">
-                  <thead>
-                    <tr className="border-b transition-all duration-300 border-gray-200 bg-gray-50">
-                      {activeTab === "daily" ? (
-                        <>
-                          <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-black">
-                            Municipality
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-black">
-                            District
-                          </th>
-                          {selectedDates.map((date, index) => (
-                            <th
-                              key={index}
-                              className={`px-2 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-all duration-300 ${date.isCurrentDay ? 'bg-blue-100 text-blue-800' : 'text-black'
-                                }`}
-                            >
-                              {date.dayName} {date.dayNumber}
-                            </th>
-                          ))}
-                        </>
-                      ) : (
-                        <>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 w-16 align-top">Number</th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[180px] align-top">Municipality / City</th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[100px] align-top">
-                            <div className="leading-tight">Number of<br />Barangay</div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[120px] align-top">
-                            <div className="leading-tight">Minimum<br />Number of<br />Reports<br />(Constant)/<br />Day</div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[120px] align-top">
-                            <div className="leading-tight">Target no. of<br />Barangays<br />per Day</div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[100px] align-top">
-                            <div className="leading-tight">No. of<br />Days to<br />Complete<br />a C/M</div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[120px] align-top">
-                            <div className="leading-tight">Frequency<br />of Visit<br />for Every<br />Barangay<br />Within a<br />Week</div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 min-w-[120px] align-top">
-                            <div className="leading-tight">Minimum<br />Number of<br />Reports<br />(Constant)/<br />Week</div>
-                          </th>
-                          <th colSpan="4" className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 border-l-2 border-gray-300 align-top">
-                            <div className="leading-tight mb-2">Actual No. of Report / Week</div>
-                            <div className="flex justify-around text-[10px] font-medium text-gray-600">
-                              <span className="w-12">Week 1</span>
-                              <span className="w-12">Week 2</span>
-                              <span className="w-12">Week 3</span>
-                              <span className="w-12">Week 4</span>
-                            </div>
-                          </th>
-                          <th colSpan="4" className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 border-l-2 border-gray-300 align-top">
-                            <div className="leading-tight mb-2">No. of Report Attended / Week</div>
-                            <div className="flex justify-around text-[10px] font-medium text-gray-600">
-                              <span className="w-12">Week 1</span>
-                              <span className="w-12">Week 2</span>
-                              <span className="w-12">Week 3</span>
-                              <span className="w-12">Week 4</span>
-                            </div>
-                          </th>
-                          <th colSpan="4" className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 border-l-2 border-gray-300 align-top">
-                            <div className="leading-tight mb-2">% of Efficiency<br />(Minimum Number of Reports / Week) /<br />(No. of Report Attended / Week) * 100</div>
-                            <div className="flex justify-around text-[10px] font-medium text-gray-600">
-                              <span className="w-12">Week 1</span>
-                              <span className="w-12">Week 2</span>
-                              <span className="w-12">Week 3</span>
-                              <span className="w-12">Week 4</span>
-                            </div>
-                          </th>
-                          <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-700 border-l-2 border-gray-300 min-w-[100px] align-top">
-                            <div className="leading-tight">Overall<br />Average</div>
-                          </th>
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {Object.keys(groupedData).map((district) => (
-                      <React.Fragment key={district}>
-                        {/* District Header */}
-                        <tr className="border-b transition-all duration-300 bg-gray-50 border-gray-200">
-                          <td
-                            colSpan={
-                              activeTab === "daily" ? selectedDates.length + 2 : 21
-                            }
-                            className="ipatroller-district-header px-6 py-3"
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-3">
-                                <Building2 className="w-5 h-5 text-gray-600" />
-                                <span className="font-semibold transition-colors duration-300 text-gray-900">
-                                  {district}
-                                </span>
-                                <Badge className="transition-all duration-300 bg-gray-100 text-gray-800 border-gray-200">
-                                  {groupedData[district].length} municipalities
-                                </Badge>
-                              </div>
-                              <button
-                                onClick={() =>
-                                  toggleDistrictExpansion(district)
-                                }
-                                className={`p-2 rounded-lg transition-colors duration-200 hover:bg-gray-200 ${expandedDistricts[district] ? 'bg-gray-200' : ''
-                                  }`}
-                              >
-                                {expandedDistricts[district] ? (
-                                  <ChevronUp className="w-4 h-4 text-gray-600" />
-                                ) : (
-                                  <ChevronDown className="w-4 h-4 text-gray-600" />
-                                )}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                        {/* Municipality Rows */}
-                        {expandedDistricts[district] &&
-                          groupedData[district].map((item, idx) => (
-                            <tr
-                              key={item.id}
-                              className="transition-colors duration-200 hover:bg-gray-50"
-                            >
-                              {activeTab === "daily" ? (
-                                <>
-                                  <td className="px-6 py-4">
-                                    <div className="ipatroller-municipality-info flex items-center gap-3">
-                                      <MapPin className="w-4 h-4 text-gray-600" />
-                                      <div>
-                                        <span className="font-medium transition-colors duration-300 text-gray-900">
-                                          {item.municipality}
-                                        </span>
-                                        <div className="text-xs text-gray-500">
-                                          {barangayCounts[item.municipality] || 0} barangays • {daysToCompleteCM[item.municipality] || 0} days C/M • {weeklyVisitFrequency[item.municipality] || 0}x/week
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-6 py-4">
-                                    <Badge className="transition-all duration-300 bg-gray-100 text-gray-800 border-gray-200">
-                                      {item.district}
-                                    </Badge>
-                                  </td>
-                                </>
-                              ) : null}
-                              {activeTab === "daily" ? (
-                                // Daily Counts Tab - Show all date columns
-                                selectedDates.map((date, index) => (
-                                  <td key={index} className="px-2 py-4 text-center">
-                                    <div className="flex flex-col items-center gap-1">
-                                      <input
-                                        id={`patrol-data-${item.municipality}-${index}`}
-                                        name={`patrol-data-${item.municipality}-${index}`}
-                                        type="number"
-                                        min="0"
-                                        value={item.data[index] !== null && item.data[index] !== undefined ? item.data[index] : ""}
-                                        onChange={(e) => {
-                                          const inputValue = e.target.value;
-                                          let parsedValue;
-
-                                          if (inputValue === "" || inputValue === null) {
-                                            parsedValue = null; // Empty input = No Entry
-                                          } else {
-                                            const num = parseInt(inputValue);
-                                            parsedValue = isNaN(num) ? null : num; // Valid number or null
-                                          }
-
-                                          handleAddPatrolData(
-                                            item.municipality,
-                                            item.district,
-                                            index,
-                                            parsedValue
-                                          );
-                                        }}
-                                        disabled={item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)}
-                                        className={`w-16 h-8 text-center text-xs border transition-all duration-300 ${item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)
-                                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200'
-                                          : 'focus:ring-2 focus:ring-blue-500 focus:border-transparent border-gray-300 bg-white text-gray-900'
-                                          }`}
-                                      />
-                                      <Badge className={getStatusColor(item.data[index], item.municipality)}>
-                                        {getStatusText(item.data[index], item.municipality)}
-                                      </Badge>
-                                    </div>
-                                  </td>
-                                ))
-                              ) : (
-                                // Status Tab - KPI Matrix per municipality
-                                (() => {
-                                  const DAILY_MIN = 14;
-                                  const WEEKLY_MIN = DAILY_MIN * 7; // 98
-                                  const brgy = barangayCounts[item.municipality] || 0;
-                                  const daysToComplete = daysToCompleteCM[item.municipality] || 1;
-                                  const frequencyPerWeek = weeklyVisitFrequency[item.municipality] || 1;
-                                  const totalDays = selectedDates.length;
-
-                                  // Calculate weekly data for each of the 4 weeks
-                                  const weeklyActual = [];
-                                  const weeklyAttended = [];
-
-                                  // Get Action Taken counts from Command Center data for this municipality
-                                  const municipalityActionCounts = commandCenterActionData[item.municipality] || [0, 0, 0, 0];
-
-                                  // Debug logging for Action Taken integration
-                                  if (municipalityActionCounts.some(count => count > 0)) {
-                                    ipatrollerLog(`📊 ${item.municipality}: Using Action Taken counts:`, municipalityActionCounts);
-                                  }
-
-                                  for (let week = 0; week < 4; week++) {
-                                    const weekStart = week * 7;
-                                    const weekEnd = Math.min(weekStart + 7, totalDays);
-
-                                    if (weekStart < totalDays) {
-                                      const weekData = item.data.slice(weekStart, weekEnd);
-                                      const weekSum = weekData.reduce((sum, v) => sum + (v || 0), 0);
-                                      weeklyActual.push(weekSum);
-                                      // Use Action Taken count from Command Center data
-                                      weeklyAttended.push(municipalityActionCounts[week] || 0);
-                                    } else {
-                                      weeklyActual.push(0);
-                                      weeklyAttended.push(0);
-                                    }
-                                  }
-
-                                  // Calculate efficiency for each week: (No. of Report Attended / Minimum Number of Reports) × 100
-                                  const weeklyEfficiency = weeklyAttended.map(attended =>
-                                    Math.floor((attended / WEEKLY_MIN) * 100)
-                                  );
-
-                                  // Calculate overall percentage based on the efficiency formula:
-                                  // Overall % = (Total Attended / Total Minimum) * 100
-                                  // Total Attended = sum of all weeks attended
-                                  // Total Minimum = WEEKLY_MIN * 4 weeks
-                                  // Cap at 100% maximum
-                                  const totalAttended = weeklyAttended.reduce((sum, attended) => sum + attended, 0);
-                                  const totalMinimum = WEEKLY_MIN * 4; // 4 weeks
-                                  const overallPercentage = Math.min(Math.floor((totalAttended / totalMinimum) * 100), 100);
-                                  return (
-                                    <>
-                                      <td className="px-3 py-4 text-center text-sm text-gray-700">{idx + 1}</td>
-                                      <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
-                                          <MapPin className="w-4 h-4 text-gray-600" />
-                                          <div>
-                                            <span className="font-medium text-gray-900">{item.municipality}</span>
-                                            <div className="text-xs text-gray-500">{item.district}</div>
-                                          </div>
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">{brgy}</td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">{DAILY_MIN}</td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">7</td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">{daysToComplete}</td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">{frequencyPerWeek}</td>
-                                      <td className="px-6 py-4 text-center text-sm text-gray-700">{WEEKLY_MIN}</td>
-                                      {/* Actual No. of report / week - Week 1-4 */}
-                                      {weeklyActual.map((value, weekIndex) => (
-                                        <td key={`actual-${weekIndex}`} className={`px-3 py-4 text-center text-sm font-semibold text-blue-600 ${weekIndex === 0 ? 'border-l-2 border-gray-300' : ''}`}>
-                                          {value}
-                                        </td>
-                                      ))}
-                                      {/* No. of report attended / week - Week 1-4 */}
-                                      {weeklyAttended.map((value, weekIndex) => (
-                                        <td key={`attended-${weekIndex}`} className={`px-3 py-4 text-center text-sm font-semibold text-red-600 ${weekIndex === 0 ? 'border-l-2 border-gray-300' : ''}`}>
-                                          {value}
-                                          {value > 0 && (
-                                            <div className="text-xs text-green-600 mt-1" title="Data from Command Center Action Taken">
-                                              ✓
-                                            </div>
-                                          )}
-                                        </td>
-                                      ))}
-                                      {/* % of Efficiency / week - Week 1-4 */}
-                                      {weeklyEfficiency.map((efficiency, weekIndex) => (
-                                        <td key={`efficiency-${weekIndex}`} className={`px-3 py-4 text-center text-sm font-semibold text-purple-600 ${weekIndex === 0 ? 'border-l-2 border-gray-300' : ''}`}>
-                                          {efficiency}%
-                                        </td>
-                                      ))}
-                                      {/* Overall Average */}
-                                      <td className="px-6 py-4 text-center text-sm font-semibold text-green-600 border-l-2 border-gray-300">{overallPercentage}%</td>
-                                    </>
-                                  );
-                                })()
-                              )}
-                            </tr>
-                          ))}
-                      </React.Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {showDailyCountsExportModal && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="daily-counts-export-modal ipatroller-modal bg-white rounded-xl shadow-2xl w-full max-w-md mx-auto overflow-hidden">
-              <div className="ipatroller-modal-header flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-emerald-100 rounded-lg">
-                    <FileSpreadsheet className="w-6 h-6 text-emerald-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Export Daily Counts</h3>
-                    <p className="text-sm text-gray-600">Select month and year to export</p>
-                  </div>
-                </div>
-                <Button
-                  onClick={() => setShowDailyCountsExportModal(false)}
-                  variant="outline"
-                  size="sm"
-                  className="text-gray-600 border-gray-200 hover:bg-gray-50"
-                  disabled={isExportingDailyCounts}
-                >
-                  <XCircle className="w-4 h-4 mr-2" />
-                  Close
-                </Button>
-              </div>
-
-              <div className="ipatroller-modal-content p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="block text-sm font-medium text-gray-700 mb-1">Month</Label>
-                    <select
-                      value={dailyCountsExportMonth}
-                      onChange={(e) => setDailyCountsExportMonth(parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
-                      disabled={isExportingDailyCounts}
-                    >
-                      {[
-                        "January", "February", "March", "April", "May", "June",
-                        "July", "August", "September", "October", "November", "December"
-                      ].map((m, idx) => (
-                        <option key={idx} value={idx}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <Label className="block text-sm font-medium text-gray-700 mb-1">Year</Label>
-                    <select
-                      value={dailyCountsExportYear}
-                      onChange={(e) => setDailyCountsExportYear(parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
-                      disabled={isExportingDailyCounts}
-                    >
-                      {Array.from({ length: YEAR_OPTIONS_END - YEAR_OPTIONS_START + 1 }, (_, i) => YEAR_OPTIONS_START + i).map((year) => (
-                        <option key={year} value={year}>{year}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    onClick={() => exportDailyCountsToExcel(dailyCountsExportMonth, dailyCountsExportYear)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    disabled={isExportingDailyCounts}
-                  >
-                    {isExportingDailyCounts ? (
+            <CardContent className="px-0">
+              <Table className="min-w-full">
+                <TableHeader>
+                  <TableRow>
+                    {activeTab === "daily" ? (
                       <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Exporting...
+                        <TableHead className="sticky left-0 z-10 min-w-[220px] bg-slate-50 pl-5">
+                          Municipality
+                        </TableHead>
+                        <TableHead>
+                          District
+                        </TableHead>
+                        {selectedDates.map((date, index) => (
+                          <TableHead
+                            key={index}
+                            className={cn("px-2 text-center", date.isCurrentDay && "bg-blue-50 text-primary")}
+                          >
+                            {date.dayName} {date.dayNumber}
+                          </TableHead>
+                        ))}
                       </>
                     ) : (
                       <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Export
+                        <TableHead className={cn(CRITERIA_HEAD, "w-16 pl-5")}>Number</TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[180px] text-left")}>Municipality / City</TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[100px]")}>
+                          <div className="leading-tight">Number of<br />Barangay</div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[120px]")}>
+                          <div className="leading-tight">Minimum<br />Number of<br />Reports<br />(Constant)/<br />Day</div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[120px]")}>
+                          <div className="leading-tight">Target no. of<br />Barangays<br />per Day</div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[100px]")}>
+                          <div className="leading-tight">No. of<br />Days to<br />Complete<br />a C/M</div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[120px]")}>
+                          <div className="leading-tight">Frequency<br />of Visit<br />for Every<br />Barangay<br />Within a<br />Week</div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[120px]")}>
+                          <div className="leading-tight">Minimum<br />Number of<br />Reports<br />(Constant)/<br />Week</div>
+                        </TableHead>
+                        <TableHead colSpan="4" className={cn(CRITERIA_HEAD, "border-l px-2")}>
+                          <div className="leading-tight mb-2">Actual No. of Report / Week</div>
+                          <div className="flex justify-around text-[10px] font-medium text-slate-400">
+                            <span className="w-12">Week 1</span>
+                            <span className="w-12">Week 2</span>
+                            <span className="w-12">Week 3</span>
+                            <span className="w-12">Week 4</span>
+                          </div>
+                        </TableHead>
+                        <TableHead colSpan="4" className={cn(CRITERIA_HEAD, "border-l px-2")}>
+                          <div className="leading-tight mb-2">No. of Report Attended / Week</div>
+                          <div className="flex justify-around text-[10px] font-medium text-slate-400">
+                            <span className="w-12">Week 1</span>
+                            <span className="w-12">Week 2</span>
+                            <span className="w-12">Week 3</span>
+                            <span className="w-12">Week 4</span>
+                          </div>
+                        </TableHead>
+                        <TableHead colSpan="4" className={cn(CRITERIA_HEAD, "border-l px-2")}>
+                          <div className="leading-tight mb-2">% of Efficiency<br />(Minimum Number of Reports / Week) /<br />(No. of Report Attended / Week) * 100</div>
+                          <div className="flex justify-around text-[10px] font-medium text-slate-400">
+                            <span className="w-12">Week 1</span>
+                            <span className="w-12">Week 2</span>
+                            <span className="w-12">Week 3</span>
+                            <span className="w-12">Week 4</span>
+                          </div>
+                        </TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[100px] border-l pr-5")}>
+                          <div className="leading-tight">Overall<br />Average</div>
+                        </TableHead>
                       </>
                     )}
-                  </Button>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.keys(groupedData).map((district) => (
+                    <React.Fragment key={district}>
+                      {/* District Header */}
+                      <TableRow className="bg-slate-50/70 hover:bg-slate-50/70">
+                        <TableCell
+                          colSpan={
+                            activeTab === "daily" ? selectedDates.length + 2 : 21
+                          }
+                          className="p-0"
+                        >
+                          <div className="sticky left-0 flex w-fit items-center gap-2.5 px-5 py-2">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={expandedDistricts[district] ? `Collapse ${district}` : `Expand ${district}`}
+                              aria-expanded={!!expandedDistricts[district]}
+                              onClick={() =>
+                                toggleDistrictExpansion(district)
+                              }
+                              className={expandedDistricts[district] ? 'bg-slate-200/60' : ''}
+                            >
+                              {expandedDistricts[district] ? (
+                                <ChevronUp className="text-slate-600" />
+                              ) : (
+                                <ChevronDown className="text-slate-600" />
+                              )}
+                            </Button>
+                            <Building2 className="size-4 text-slate-500" />
+                            <span className="text-sm font-semibold text-slate-900">
+                              {district}
+                            </span>
+                            <ToneBadge tone="slate">
+                              {groupedData[district].length} municipalities
+                            </ToneBadge>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                      {/* Municipality Rows */}
+                      {expandedDistricts[district] &&
+                        groupedData[district].map((item, idx) => (
+                          <TableRow key={item.id}>
+                            {activeTab === "daily" ? (
+                              <>
+                                <TableCell className="sticky left-0 z-10 bg-white pl-5 shadow-[1px_0_0_0_var(--color-slate-100)]">
+                                  <div className="flex items-center gap-3">
+                                    <MapPin className="size-4 shrink-0 text-slate-400" />
+                                    <div className="min-w-0">
+                                      <span className="font-medium text-slate-900">
+                                        {item.municipality}
+                                      </span>
+                                      <div className="text-xs text-muted-foreground">
+                                        {barangayCounts[item.municipality] || 0} barangays • {daysToCompleteCM[item.municipality] || 0} days C/M • {weeklyVisitFrequency[item.municipality] || 0}x/week
+                                      </div>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <ToneBadge tone="slate">
+                                    {item.district}
+                                  </ToneBadge>
+                                </TableCell>
+                              </>
+                            ) : null}
+                            {activeTab === "daily" ? (
+                              // Daily Counts Tab - Show all date columns
+                              selectedDates.map((date, index) => (
+                                <TableCell key={index} className={cn("px-2 py-2 text-center", date.isCurrentDay && "bg-blue-50/50")}>
+                                  <div className="flex flex-col items-center gap-1">
+                                    <Input
+                                      id={`patrol-data-${item.municipality}-${index}`}
+                                      name={`patrol-data-${item.municipality}-${index}`}
+                                      type="number"
+                                      min="0"
+                                      value={item.data[index] !== null && item.data[index] !== undefined ? item.data[index] : ""}
+                                      onChange={(e) => {
+                                        const inputValue = e.target.value;
+                                        let parsedValue;
+
+                                        if (inputValue === "" || inputValue === null) {
+                                          parsedValue = null; // Empty input = No Entry
+                                        } else {
+                                          const num = parseInt(inputValue);
+                                          parsedValue = isNaN(num) ? null : num; // Valid number or null
+                                        }
+
+                                        handleAddPatrolData(
+                                          item.municipality,
+                                          item.district,
+                                          index,
+                                          parsedValue
+                                        );
+                                      }}
+                                      disabled={item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)}
+                                      className={cn(
+                                        "h-8 w-16 px-1 text-center text-xs tabular-nums md:text-xs",
+                                        (item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)) && "bg-slate-100"
+                                      )}
+                                    />
+                                    <PatrolStatusBadge status={getStatusText(item.data[index], item.municipality)} />
+                                  </div>
+                                </TableCell>
+                              ))
+                            ) : (
+                              // Status Tab - KPI Matrix per municipality
+                              (() => {
+                                const DAILY_MIN = 14;
+                                const WEEKLY_MIN = DAILY_MIN * 7; // 98
+                                const brgy = barangayCounts[item.municipality] || 0;
+                                const daysToComplete = daysToCompleteCM[item.municipality] || 1;
+                                const frequencyPerWeek = weeklyVisitFrequency[item.municipality] || 1;
+                                const totalDays = selectedDates.length;
+
+                                // Calculate weekly data for each of the 4 weeks
+                                const weeklyActual = [];
+                                const weeklyAttended = [];
+
+                                // Get Action Taken counts from Command Center data for this municipality
+                                const municipalityActionCounts = commandCenterActionData[item.municipality] || [0, 0, 0, 0];
+
+                                // Debug logging for Action Taken integration
+                                if (municipalityActionCounts.some(count => count > 0)) {
+                                  ipatrollerLog(`📊 ${item.municipality}: Using Action Taken counts:`, municipalityActionCounts);
+                                }
+
+                                for (let week = 0; week < 4; week++) {
+                                  const weekStart = week * 7;
+                                  const weekEnd = Math.min(weekStart + 7, totalDays);
+
+                                  if (weekStart < totalDays) {
+                                    const weekData = item.data.slice(weekStart, weekEnd);
+                                    const weekSum = weekData.reduce((sum, v) => sum + (v || 0), 0);
+                                    weeklyActual.push(weekSum);
+                                    // Use Action Taken count from Command Center data
+                                    weeklyAttended.push(municipalityActionCounts[week] || 0);
+                                  } else {
+                                    weeklyActual.push(0);
+                                    weeklyAttended.push(0);
+                                  }
+                                }
+
+                                // Calculate efficiency for each week: (No. of Report Attended / Minimum Number of Reports) × 100
+                                const weeklyEfficiency = weeklyAttended.map(attended =>
+                                  Math.floor((attended / WEEKLY_MIN) * 100)
+                                );
+
+                                // Calculate overall percentage based on the efficiency formula:
+                                // Overall % = (Total Attended / Total Minimum) * 100
+                                // Total Attended = sum of all weeks attended
+                                // Total Minimum = WEEKLY_MIN * 4 weeks
+                                // Cap at 100% maximum
+                                const totalAttended = weeklyAttended.reduce((sum, attended) => sum + attended, 0);
+                                const totalMinimum = WEEKLY_MIN * 4; // 4 weeks
+                                const overallPercentage = Math.min(Math.floor((totalAttended / totalMinimum) * 100), 100);
+                                return (
+                                  <>
+                                    <TableCell className="pl-5 text-center text-slate-500 tabular-nums">{idx + 1}</TableCell>
+                                    <TableCell>
+                                      <div className="flex items-center gap-3">
+                                        <MapPin className="size-4 shrink-0 text-slate-400" />
+                                        <div>
+                                          <span className="font-medium text-slate-900">{item.municipality}</span>
+                                          <div className="text-xs text-muted-foreground">{item.district}</div>
+                                        </div>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-center tabular-nums">{brgy}</TableCell>
+                                    <TableCell className="text-center tabular-nums">{DAILY_MIN}</TableCell>
+                                    <TableCell className="text-center tabular-nums">7</TableCell>
+                                    <TableCell className="text-center tabular-nums">{daysToComplete}</TableCell>
+                                    <TableCell className="text-center tabular-nums">{frequencyPerWeek}</TableCell>
+                                    <TableCell className="text-center tabular-nums">{WEEKLY_MIN}</TableCell>
+                                    {/* Actual No. of report / week - Week 1-4 */}
+                                    {weeklyActual.map((value, weekIndex) => (
+                                      <TableCell key={`actual-${weekIndex}`} className={cn("text-center font-semibold text-blue-600 tabular-nums", weekIndex === 0 && "border-l")}>
+                                        {value}
+                                      </TableCell>
+                                    ))}
+                                    {/* No. of report attended / week - Week 1-4 */}
+                                    {weeklyAttended.map((value, weekIndex) => (
+                                      <TableCell key={`attended-${weekIndex}`} className={cn("text-center font-semibold text-slate-900 tabular-nums", weekIndex === 0 && "border-l")}>
+                                        {value}
+                                        {value > 0 && (
+                                          <div className="mt-1 flex justify-center text-emerald-600" title="Data from Command Center Action Taken">
+                                            <CheckCircle2 className="size-3.5" />
+                                          </div>
+                                        )}
+                                      </TableCell>
+                                    ))}
+                                    {/* % of Efficiency / week - Week 1-4 */}
+                                    {weeklyEfficiency.map((efficiency, weekIndex) => (
+                                      <TableCell key={`efficiency-${weekIndex}`} className={cn("text-center font-semibold text-slate-700 tabular-nums", weekIndex === 0 && "border-l")}>
+                                        {efficiency}%
+                                      </TableCell>
+                                    ))}
+                                    {/* Overall Average */}
+                                    <TableCell className="border-l pr-5 text-center font-semibold text-emerald-600 tabular-nums">{overallPercentage}%</TableCell>
+                                  </>
+                                );
+                              })()
+                            )}
+                          </TableRow>
+                        ))}
+                    </React.Fragment>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </PageBody>
+
+        {/* Daily Counts Export Modal */}
+        <Dialog
+          open={showDailyCountsExportModal}
+          onOpenChange={(open) => {
+            if (!open && !isExportingDailyCounts) setShowDailyCountsExportModal(false);
+          }}
+        >
+          <DialogContent className="sm:max-w-md lg:max-w-md">
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <IconTile icon={FileSpreadsheet} tone="emerald" />
+                <div className="text-left">
+                  <DialogTitle>Export daily counts</DialogTitle>
+                  <DialogDescription>Select month and year to export</DialogDescription>
                 </div>
+              </div>
+            </DialogHeader>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="daily-counts-export-month">Month</Label>
+                <SimpleSelect
+                  id="daily-counts-export-month"
+                  value={dailyCountsExportMonth}
+                  onChange={setDailyCountsExportMonth}
+                  options={MONTH_OPTIONS}
+                  disabled={isExportingDailyCounts}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="daily-counts-export-year">Year</Label>
+                <SimpleSelect
+                  id="daily-counts-export-year"
+                  value={dailyCountsExportYear}
+                  onChange={setDailyCountsExportYear}
+                  options={buildYearOptions(YEAR_OPTIONS_START, YEAR_OPTIONS_END)}
+                  disabled={isExportingDailyCounts}
+                />
               </div>
             </div>
-          </div>
-        )}
+
+            <DialogFooter>
+              <Button
+                onClick={() => setShowDailyCountsExportModal(false)}
+                variant="outline"
+                disabled={isExportingDailyCounts}
+              >
+                Close
+              </Button>
+              <Button
+                onClick={() => exportDailyCountsToExcel(dailyCountsExportMonth, dailyCountsExportYear)}
+                disabled={isExportingDailyCounts}
+              >
+                {isExportingDailyCounts ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    Exporting...
+                  </>
+                ) : (
+                  <>
+                    <Download />
+                    Export
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Print Preview Modal */}
-        {showPrintPreview && previewData && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="print-preview-modal ipatroller-modal bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+        <Dialog
+          open={Boolean(showPrintPreview && previewData)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowPrintPreview(false);
+              setPreviewData(null);
+            }
+          }}
+        >
+          {previewData && (
+            <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl">
               {/* Modal Header */}
-              <div className="ipatroller-modal-header flex items-center justify-between p-6 border-b border-gray-200">
+              <DialogHeader className="border-b p-5 pr-14">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <Eye className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Monthly Report Preview</h3>
-                    <p className="text-sm text-gray-600">Review before printing or downloading</p>
+                  <IconTile icon={Eye} tone="blue" />
+                  <div className="text-left">
+                    <DialogTitle>Monthly report preview</DialogTitle>
+                    <DialogDescription>Review before printing or downloading</DialogDescription>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => {
-                      setShowPrintPreview(false);
-                      setPreviewData(null);
-                    }}
-                    variant="outline"
-                    size="sm"
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setShowPrintPreview(false);
-                      setPreviewData(null);
-                      generateMonthlySummaryReport();
-                    }}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    size="sm"
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    Download PDF
-                  </Button>
-                </div>
-              </div>
+              </DialogHeader>
 
               {/* Modal Content - Print Preview */}
-              <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
-                <div className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm">
+              <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6">
+                <div className="space-y-6 rounded-xl border bg-white p-5 shadow-card sm:p-8">
                   {/* Report Header */}
-                  <div className="text-center mb-8">
-                    <h1 className="text-2xl font-bold text-gray-900 mb-2">{previewData.title}</h1>
-                    <div className="text-sm text-gray-600 space-y-1">
+                  <div className="text-center">
+                    <h2 className="mb-2 text-xl font-bold text-slate-900 sm:text-2xl">{previewData.title}</h2>
+                    <div className="space-y-1 text-sm text-muted-foreground">
                       <p>Generated: {previewData.generatedDate}</p>
                       <p>Month: {previewData.month} {previewData.year}</p>
                       <p>Report Period: {previewData.reportPeriod}</p>
-                      <p className="font-semibold text-blue-600">{previewData.dataSource}</p>
+                      <p className="font-semibold text-primary">{previewData.dataSource}</p>
                       <p>Data Completeness: {previewData.dataCompleteness}% ({previewData.daysWithData} of {previewData.totalPossibleDays} possible days)</p>
                     </div>
                   </div>
 
                   {/* District Summary */}
                   {previewData.districtSummary.length > 0 && (
-                    <div className="mb-8">
-                      <h2 className="text-lg font-bold text-gray-900 mb-4">District Summary</h2>
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse border border-gray-300">
-                          <thead>
-                            <tr className="bg-blue-50">
-                              <th className="border border-gray-300 px-4 py-2 text-left font-semibold text-gray-900">District</th>
-                              <th className="border border-gray-300 px-4 py-2 text-center font-semibold text-gray-900">Municipalities</th>
-                              <th className="border border-gray-300 px-4 py-2 text-center font-semibold text-gray-900">Total Patrols</th>
-                              <th className="border border-gray-300 px-4 py-2 text-center font-semibold text-gray-900">Active Days</th>
-                              <th className="border border-gray-300 px-4 py-2 text-center font-semibold text-gray-900">Inactive Days</th>
-                              <th className="border border-gray-300 px-4 py-2 text-center font-semibold text-gray-900">Avg Active %</th>
-                            </tr>
-                          </thead>
-                          <tbody>
+                    <div>
+                      <h3 className="mb-3 text-sm font-semibold text-slate-900">District summary</h3>
+                      <div className="overflow-hidden rounded-xl border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>District</TableHead>
+                              <TableHead className="text-center">Municipalities</TableHead>
+                              <TableHead className="text-center">Total Patrols</TableHead>
+                              <TableHead className="text-center">Active Days</TableHead>
+                              <TableHead className="text-center">Inactive Days</TableHead>
+                              <TableHead className="text-center">Avg Active %</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {previewData.districtSummary.map((district, index) => (
-                              <tr key={index} className={index % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
-                                <td className="border border-gray-300 px-4 py-2 font-medium text-gray-900">{district.district}</td>
-                                <td className="border border-gray-300 px-4 py-2 text-center text-gray-700">{district.municipalityCount}</td>
-                                <td className="border border-gray-300 px-4 py-2 text-center text-gray-700">{district.totalPatrols.toLocaleString()}</td>
-                                <td className="border border-gray-300 px-4 py-2 text-center text-green-600 font-semibold">{district.totalActive}</td>
-                                <td className="border border-gray-300 px-4 py-2 text-center text-red-600 font-semibold">{district.totalInactive}</td>
-                                <td className="border border-gray-300 px-4 py-2 text-center text-purple-600 font-semibold">{district.avgActivePercentage}%</td>
-                              </tr>
+                              <TableRow key={index}>
+                                <TableCell className="font-medium text-slate-900">{district.district}</TableCell>
+                                <TableCell className="text-center tabular-nums">{district.municipalityCount}</TableCell>
+                                <TableCell className="text-center tabular-nums">{district.totalPatrols.toLocaleString()}</TableCell>
+                                <TableCell className="text-center font-semibold text-emerald-600 tabular-nums">{district.totalActive}</TableCell>
+                                <TableCell className="text-center font-semibold text-rose-600 tabular-nums">{district.totalInactive}</TableCell>
+                                <TableCell className="text-center font-semibold text-slate-900 tabular-nums">{district.avgActivePercentage}%</TableCell>
+                              </TableRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     </div>
                   )}
 
-
-
                   {/* Overall Summary Statistics */}
-                  <div className="border-t border-gray-200 pt-6">
-                    <h2 className="text-lg font-bold text-gray-900 mb-4">Overall Summary Statistics</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="border-t pt-6">
+                    <h3 className="mb-3 text-sm font-semibold text-slate-900">Overall summary statistics</h3>
+                    <div className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm md:grid-cols-2">
                       <div className="space-y-2">
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Total Patrols:</span>
-                          <span className="font-semibold text-gray-900">{previewData.overallSummary.totalPatrols.toLocaleString()}</span>
+                          <span className="text-muted-foreground">Total Patrols:</span>
+                          <span className="font-semibold text-slate-900 tabular-nums">{previewData.overallSummary.totalPatrols.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Total Active Days:</span>
-                          <span className="font-semibold text-green-600">{previewData.overallSummary.totalActive.toLocaleString()}</span>
+                          <span className="text-muted-foreground">Total Active Days:</span>
+                          <span className="font-semibold text-emerald-600 tabular-nums">{previewData.overallSummary.totalActive.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Total Inactive Days:</span>
-                          <span className="font-semibold text-red-600">{previewData.overallSummary.totalInactive.toLocaleString()}</span>
+                          <span className="text-muted-foreground">Total Inactive Days:</span>
+                          <span className="font-semibold text-rose-600 tabular-nums">{previewData.overallSummary.totalInactive.toLocaleString()}</span>
                         </div>
                       </div>
                       <div className="space-y-2">
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Average Active Percentage:</span>
-                          <span className="font-semibold text-purple-600">{previewData.overallSummary.avgActivePercentage}%</span>
+                          <span className="text-muted-foreground">Average Active Percentage:</span>
+                          <span className="font-semibold text-slate-900 tabular-nums">{previewData.overallSummary.avgActivePercentage}%</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Total Municipalities:</span>
-                          <span className="font-semibold text-gray-900">{previewData.overallSummary.municipalityCount}</span>
+                          <span className="text-muted-foreground">Total Municipalities:</span>
+                          <span className="font-semibold text-slate-900 tabular-nums">{previewData.overallSummary.municipalityCount}</span>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+
+              <DialogFooter className="border-t bg-slate-50 p-4">
+                <Button
+                  onClick={() => {
+                    setShowPrintPreview(false);
+                    setPreviewData(null);
+                  }}
+                  variant="outline"
+                >
+                  Close
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowPrintPreview(false);
+                    setPreviewData(null);
+                    generateMonthlySummaryReport();
+                  }}
+                >
+                  <FileText />
+                  Download PDF
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          )}
+        </Dialog>
 
         {/* PDF Preview Modal */}
-        {showPdfPreview && (
-          <div className="fixed inset-0 flex items-center justify-center z-[60] p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
-              {/* Modal Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <FileText className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Daily Summary Report</h3>
-                    <p className="text-sm text-gray-600">
-                      {selectedDates[selectedDayIndex]?.fullDate}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={async () => {
-                      setIsGeneratingPdf(true);
-                      try {
-                        const doc = new jsPDF();
-                        const pageWidth = doc.internal.pageSize.width;
-                        const pageHeight = doc.internal.pageSize.height;
-                        const summaryData = getDailySummaryData(selectedDayIndex);
-
-                        // Simple header
-                        doc.setFontSize(18);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setTextColor(0, 0, 0);
-                        doc.text('Daily Patrol Summary', 20, 30);
-
-                        doc.setFontSize(12);
-                        doc.setFont('helvetica', 'normal');
-                        doc.text(`Date: ${selectedDates[selectedDayIndex]?.fullDate}`, 20, 40);
-
-                        // Simple table
-                        const allMunicipalities = Object.values(summaryData).flat();
-                        const tableData = allMunicipalities.map(data => [
-                          data.municipality,
-                          data.dailyCount.toString(),
-                          { content: data.isActive ? 'Active' : 'Inactive', styles: { textColor: data.isActive ? [34, 197, 94] : [239, 68, 68] } },
-                          `${data.percentage}%`
-                        ]);
-
-                        // Calculate table width and center it
-                        const tableWidth = 60 + 30 + 30 + 30; // Sum of column widths
-                        const leftMargin = (pageWidth - tableWidth) / 2;
-
-                        autoTable(doc, {
-                          head: [['Municipality', 'Patrols', 'Status', 'Percentage']],
-                          body: tableData,
-                          startY: 50,
-                          margin: { left: leftMargin, right: leftMargin },
-                          styles: {
-                            fontSize: 9,
-                            cellPadding: 4,
-                            halign: 'center'
-                          },
-                          headStyles: {
-                            fillColor: [59, 130, 246],
-                            textColor: [255, 255, 255],
-                            fontStyle: 'bold'
-                          },
-                          columnStyles: {
-                            0: { cellWidth: 60 },
-                            1: { cellWidth: 30 },
-                            2: { cellWidth: 30 },
-                            3: { cellWidth: 30 }
-                          }
-                        });
-
-                        // Save PDF
-                        const fileName = `daily-summary-${selectedDates[selectedDayIndex]?.fullDate.replace(/,/g, '').replace(/ /g, '-')}.pdf`;
-                        doc.save(fileName);
-
-                        toast.success('PDF Generated Successfully', {
-                          description: `Saved as ${fileName}`,
-                          duration: 3000
-                        });
-                        showSuccess('PDF Generated Successfully!');
-                      } catch (error) {
-                        ipatrollerLog('Error generating PDF:', error, 'error');
-                        toast.error('Failed to generate PDF', {
-                          description: error.message,
-                          duration: 3000
-                        });
-                        showError('Failed to generate PDF');
-                      } finally {
-                        setIsGeneratingPdf(false);
-                        setShowPdfPreview(false);
-                      }
-                    }}
-                    disabled={isGeneratingPdf}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    size="sm"
-                  >
-                    {isGeneratingPdf ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Download PDF
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => setShowPdfPreview(false)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    Close
-                  </Button>
+        <Dialog
+          open={showPdfPreview}
+          onOpenChange={(open) => {
+            if (!open) setShowPdfPreview(false);
+          }}
+        >
+          <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl">
+            {/* Modal Header */}
+            <DialogHeader className="border-b p-5 pr-14">
+              <div className="flex items-center gap-3">
+                <IconTile icon={FileText} tone="blue" />
+                <div className="text-left">
+                  <DialogTitle>Daily summary report</DialogTitle>
+                  <DialogDescription>
+                    {selectedDates[selectedDayIndex]?.fullDate}
+                  </DialogDescription>
                 </div>
               </div>
+            </DialogHeader>
 
-              {/* Preview Content */}
-              <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
-                <div className="max-w-3xl mx-auto space-y-8 bg-white rounded-lg border border-gray-200 p-8">
-                  {/* Report Header */}
-                  <div className="text-center border-b border-gray-200 pb-6">
-                    <h1 className="text-2xl font-bold text-gray-900 mb-2">Daily Patrol Summary Report</h1>
-                    <p className="text-gray-600">Date: {selectedDates[selectedDayIndex]?.fullDate}</p>
-                    <p className="text-sm text-gray-500 mt-1">Generated: {new Date().toLocaleString()}</p>
-                  </div>
+            {/* Preview Content */}
+            <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6">
+              <div className="mx-auto max-w-3xl space-y-6 rounded-xl border bg-white p-5 shadow-card sm:p-8">
+                {/* Report Header */}
+                <div className="border-b pb-6 text-center">
+                  <h2 className="mb-2 text-xl font-bold text-slate-900 sm:text-2xl">Daily Patrol Summary Report</h2>
+                  <p className="text-sm text-muted-foreground">Date: {selectedDates[selectedDayIndex]?.fullDate}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Generated: {new Date().toLocaleString()}</p>
+                </div>
 
-                  {/* Report Content */}
-                  <div className="space-y-6">
-                    {Object.entries(getDailySummaryData(selectedDayIndex)).map(([district, municipalities]) => (
-                      <div key={district} className="border border-gray-200 rounded-lg overflow-hidden">
-                        <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-                          <h2 className="text-lg font-semibold text-gray-900">{district}</h2>
-                        </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full">
-                            <thead>
-                              <tr className="bg-gray-50">
-                                <th className="px-4 py-2 text-left text-sm font-medium text-gray-600">Municipality</th>
-                                <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Daily Count</th>
-                                <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Status</th>
-                                <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Progress</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200">
-                              {municipalities.map((data) => (
-                                <tr key={data.municipality}>
-                                  <td className="px-4 py-2 text-sm font-medium text-gray-900">{data.municipality}</td>
-                                  <td className="px-4 py-2 text-sm text-center font-medium text-gray-900">{data.dailyCount}</td>
-                                  <td className="px-4 py-2">
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                                    ${data.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                      {data.isActive ? 'Active' : 'Inactive'}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2">
-                                    <div className="flex items-center gap-2">
-                                      <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                          className={`h-full rounded-full ${data.isActive ? 'bg-green-500' :
-                                            data.percentage >= 50 ? 'bg-yellow-500' :
-                                              'bg-red-500'
-                                            }`}
-                                          style={{ width: `${data.percentage}%` }}
-                                        />
-                                      </div>
-                                      <span className="text-sm font-medium text-gray-900">{data.percentage}%</span>
-                                    </div>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                {/* Report Content */}
+                <div className="space-y-6">
+                  {Object.entries(getDailySummaryData(selectedDayIndex)).map(([district, municipalities]) => (
+                    <div key={district} className="overflow-hidden rounded-xl border">
+                      <div className="border-b bg-slate-50 px-4 py-3">
+                        <h3 className="text-sm font-semibold text-slate-900">{district}</h3>
                       </div>
-                    ))}
-                  </div>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Municipality</TableHead>
+                            <TableHead className="text-center">Daily Count</TableHead>
+                            <TableHead className="text-center">Status</TableHead>
+                            <TableHead className="text-center">Progress</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {municipalities.map((data) => (
+                            <TableRow key={data.municipality}>
+                              <TableCell className="font-medium text-slate-900">{data.municipality}</TableCell>
+                              <TableCell className="text-center font-medium text-slate-900 tabular-nums">{data.dailyCount}</TableCell>
+                              <TableCell className="text-center">
+                                <ToneBadge tone={data.isActive ? 'emerald' : 'rose'}>
+                                  {data.isActive ? 'Active' : 'Inactive'}
+                                </ToneBadge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex min-w-[140px] items-center gap-2">
+                                  <Progress
+                                    value={data.percentage}
+                                    className="flex-1"
+                                    indicatorClassName={data.isActive ? 'bg-emerald-500' :
+                                      data.percentage >= 50 ? 'bg-amber-500' :
+                                        'bg-rose-500'}
+                                  />
+                                  <span className="w-10 text-right text-xs font-semibold text-slate-700 tabular-nums">{data.percentage}%</span>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
-          </div>
-        )}
+
+            <DialogFooter className="border-t bg-slate-50 p-4">
+              <Button
+                onClick={() => setShowPdfPreview(false)}
+                variant="outline"
+              >
+                Close
+              </Button>
+              <Button
+                onClick={async () => {
+                  setIsGeneratingPdf(true);
+                  try {
+                    const doc = new jsPDF();
+                    const pageWidth = doc.internal.pageSize.width;
+                    const pageHeight = doc.internal.pageSize.height;
+                    const summaryData = getDailySummaryData(selectedDayIndex);
+
+                    // Simple header
+                    doc.setFontSize(18);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setTextColor(0, 0, 0);
+                    doc.text('Daily Patrol Summary', 20, 30);
+
+                    doc.setFontSize(12);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(`Date: ${selectedDates[selectedDayIndex]?.fullDate}`, 20, 40);
+
+                    // Simple table
+                    const allMunicipalities = Object.values(summaryData).flat();
+                    const tableData = allMunicipalities.map(data => [
+                      data.municipality,
+                      data.dailyCount.toString(),
+                      { content: data.isActive ? 'Active' : 'Inactive', styles: { textColor: data.isActive ? [34, 197, 94] : [239, 68, 68] } },
+                      `${data.percentage}%`
+                    ]);
+
+                    // Calculate table width and center it
+                    const tableWidth = 60 + 30 + 30 + 30; // Sum of column widths
+                    const leftMargin = (pageWidth - tableWidth) / 2;
+
+                    autoTable(doc, {
+                      head: [['Municipality', 'Patrols', 'Status', 'Percentage']],
+                      body: tableData,
+                      startY: 50,
+                      margin: { left: leftMargin, right: leftMargin },
+                      styles: {
+                        fontSize: 9,
+                        cellPadding: 4,
+                        halign: 'center'
+                      },
+                      headStyles: {
+                        fillColor: [59, 130, 246],
+                        textColor: [255, 255, 255],
+                        fontStyle: 'bold'
+                      },
+                      columnStyles: {
+                        0: { cellWidth: 60 },
+                        1: { cellWidth: 30 },
+                        2: { cellWidth: 30 },
+                        3: { cellWidth: 30 }
+                      }
+                    });
+
+                    // Save PDF
+                    const fileName = `daily-summary-${selectedDates[selectedDayIndex]?.fullDate.replace(/,/g, '').replace(/ /g, '-')}.pdf`;
+                    doc.save(fileName);
+
+                    toast.success('PDF Generated Successfully', {
+                      description: `Saved as ${fileName}`,
+                      duration: 3000
+                    });
+                    showSuccess('PDF Generated Successfully!');
+                  } catch (error) {
+                    ipatrollerLog('Error generating PDF:', error, 'error');
+                    toast.error('Failed to generate PDF', {
+                      description: error.message,
+                      duration: 3000
+                    });
+                    showError('Failed to generate PDF');
+                  } finally {
+                    setIsGeneratingPdf(false);
+                    setShowPdfPreview(false);
+                  }
+                }}
+                disabled={isGeneratingPdf}
+              >
+                {isGeneratingPdf ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Download />
+                    Download PDF
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
 
         {/* Removed custom modal in favor of Sonner toast */}
 
         {/* Top Performers Modal */}
-        {showTopPerformersModal && (
-          <div className="fixed inset-0 flex items-center justify-center z-40 p-4">
-            <div className="ipatroller-modal rounded-2xl shadow-2xl max-w-7xl w-full max-h-[95vh] overflow-hidden bg-white">
-              {/* Header */}
-              <div className="ipatroller-modal-header flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-full flex items-center justify-center bg-emerald-100">
-                    <Target className="h-7 w-7 text-emerald-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold transition-colors duration-300 text-gray-900"><i>Top Performers Ranking</i></h3>
-                    <p className="text-sm transition-colors duration-300 text-gray-600">
-                      Top 12 performing municipalities based on patrol data for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                      <span className="text-xs font-medium text-gray-600">Performance Analytics Active</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="top-performers-filters flex items-center gap-3">
-                  {/* Month Selector */}
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="top-performers-month" className="text-sm font-medium text-gray-700">Month:</label>
-                    <select
-                      id="top-performers-month"
-                      value={selectedTopPerformersMonth}
-                      onChange={(e) => setSelectedTopPerformersMonth(parseInt(e.target.value))}
-                      className="px-3 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                    >
-                      <option value={0}>January</option>
-                      <option value={1}>February</option>
-                      <option value={2}>March</option>
-                      <option value={3}>April</option>
-                      <option value={4}>May</option>
-                      <option value={5}>June</option>
-                      <option value={6}>July</option>
-                      <option value={7}>August</option>
-                      <option value={8}>September</option>
-                      <option value={9}>October</option>
-                      <option value={10}>November</option>
-                      <option value={11}>December</option>
-                    </select>
-                  </div>
-                  {/* Year Selector */}
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="top-performers-year" className="text-sm font-medium text-gray-700">Year:</label>
-                    <select
-                      id="top-performers-year"
-                      value={selectedTopPerformersYear}
-                      onChange={(e) => setSelectedTopPerformersYear(parseInt(e.target.value))}
-                      className="px-3 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                    >
-                      {[2024, 2025, 2026, 2027, 2028, 2029, 2030].map(yr => (
-                        <option key={yr} value={yr}>{yr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {/* Signature Toggle */}
-                  <div className="flex items-center gap-2 px-2 border-l border-gray-200">
-                    <label className="flex items-center cursor-pointer gap-2">
-                      <div className="relative">
-                        <input
-                          type="checkbox"
-                          className="sr-only"
-                          checked={showTopPerformersSignatures}
-                          onChange={(e) => setShowTopPerformersSignatures(e.target.checked)}
-                        />
-                        <div className={`block w-9 h-5 rounded-full transition-colors duration-200 ease-in-out ${showTopPerformersSignatures ? 'bg-emerald-500' : 'bg-gray-300'}`}></div>
-                        <div className={`absolute left-0.5 top-0.5 bg-white w-4 h-4 rounded-full transition-transform duration-200 ease-in-out ${showTopPerformersSignatures ? 'transform translate-x-4' : ''}`}></div>
-                      </div>
-                      <span className="text-sm font-medium text-gray-700">Include Signatures</span>
-                    </label>
-                  </div>
-                  {/* Action Buttons */}
-                  <Button
-                    onClick={generateTopPerformersPDF}
-                    disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    size="sm"
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    Generate PDF
-                  </Button>
-                  <Button
-                    onClick={() => setShowImageFormatModal(true)}
-                    disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
-                    className="bg-purple-600 hover:bg-purple-700 text-white"
-                    size="sm"
-                  >
-                    {isGeneratingImage ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <ImageIcon className="w-4 h-4 mr-2" />
-                    )}
-                    Export Image
-                  </Button>
-                  <Button
-                    onClick={() => setShowTopPerformersModal(false)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    Close
-                  </Button>
+        <Dialog
+          open={showTopPerformersModal}
+          onOpenChange={(open) => {
+            if (!open) setShowTopPerformersModal(false);
+          }}
+        >
+          <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl lg:max-w-7xl">
+            {/* Header */}
+            <DialogHeader className="border-b p-5 pr-14">
+              <div className="flex items-start gap-3">
+                <IconTile icon={Target} tone="blue" />
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-xl">Top performers ranking</DialogTitle>
+                  <DialogDescription className="mt-1">
+                    Top 12 performing municipalities based on patrol data for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                  </DialogDescription>
+                  <Dot tone="emerald" className="mt-2 text-xs font-medium text-muted-foreground">
+                    Performance analytics active
+                  </Dot>
                 </div>
               </div>
+            </DialogHeader>
 
-              {/* Content */}
-              <div className="p-6 overflow-y-auto max-h-[calc(95vh-120px)]">
-                {/* Top Performers Description */}
-                <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
-                  <div className="flex items-start gap-3">
-                    <Trophy className="w-5 h-5 text-gray-600 mt-0.5" />
-                    <div className="w-full">
-                      <h4 className="font-semibold text-gray-900 mb-3">How Top Performers Ranking Works</h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
-                        <div className="space-y-2">
-                          <p><strong>Ranking Criteria:</strong> {selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9
-                            ? 'March-October: Ranked by total patrols first, then active days, then performance %'
-                            : 'Other months: Ranked by weighted performance % first, then active days, then total patrols'
-                          }</p>
-                          <p><strong>Active Days:</strong> Days with 14 or more patrols (from Daily Counts tab)</p>
-                          <p><strong>Total Patrols:</strong> Sum of Week 1-4 actual reports (from Criteria tab)</p>
-                        </div>
-                        <div className="space-y-2">
-                          <p><strong>Performance % (Jan 2026+):</strong> Average action efficiency from Criteria tab weekly reports</p>
-                          <p><strong>Status Levels:</strong> Outstanding (≥90%), Very Satisfactory (75–89%), Satisfactory (60–74%), Good (50–59%), Needs Improvement (&lt;50%)</p>
-                          <p><strong>Top 12 Display:</strong> Shows the best performing municipalities for the selected month</p>
-                        </div>
-                      </div>
+            {/* Filters & actions */}
+            <div className="flex flex-col gap-3 border-b bg-slate-50/60 px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                {/* Month Selector */}
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="top-performers-month" className="w-12 shrink-0 text-muted-foreground sm:w-auto">Month</Label>
+                  <SimpleSelect
+                    id="top-performers-month"
+                    value={selectedTopPerformersMonth}
+                    onChange={setSelectedTopPerformersMonth}
+                    options={MONTH_OPTIONS}
+                    className="w-full sm:w-36"
+                  />
+                </div>
+                {/* Year Selector */}
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="top-performers-year" className="w-12 shrink-0 text-muted-foreground sm:w-auto">Year</Label>
+                  <SimpleSelect
+                    id="top-performers-year"
+                    value={selectedTopPerformersYear}
+                    onChange={setSelectedTopPerformersYear}
+                    options={TOP_PERFORMERS_YEAR_OPTIONS}
+                    className="w-full sm:w-24"
+                  />
+                </div>
+                {/* Signature Toggle */}
+                <label className="flex cursor-pointer items-center gap-2 sm:border-l sm:pl-3">
+                  <span className="relative inline-flex">
+                    <input
+                      type="checkbox"
+                      className="peer sr-only"
+                      checked={showTopPerformersSignatures}
+                      onChange={(e) => setShowTopPerformersSignatures(e.target.checked)}
+                    />
+                    <span className={cn("block h-5 w-9 rounded-full transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-ring/20", showTopPerformersSignatures ? 'bg-primary' : 'bg-slate-300')}></span>
+                    <span className={cn("absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform", showTopPerformersSignatures && 'translate-x-4')}></span>
+                  </span>
+                  <span className="text-sm font-medium text-slate-700">Include signatures</span>
+                </label>
+              </div>
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={generateTopPerformersPDF}
+                  disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
+                  size="sm"
+                >
+                  <FileText />
+                  Generate PDF
+                </Button>
+                <Button
+                  onClick={() => setShowImageFormatModal(true)}
+                  disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
+                  variant="outline"
+                  size="sm"
+                >
+                  {isGeneratingImage ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <ImageIcon />
+                  )}
+                  Export Image
+                </Button>
+                <Button
+                  onClick={() => setShowTopPerformersModal(false)}
+                  variant="ghost"
+                  size="sm"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
 
-
+            {/* Content */}
+            <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
+              {/* Top Performers Description */}
+              <Card className="mb-6 gap-0 py-0">
+                <CardContent className="p-5">
+                  <SectionTitle icon={Info} tone="blue" title="How top performers ranking works" />
+                  <div className="mt-4 grid grid-cols-1 gap-4 text-sm text-slate-600 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <p><strong className="font-semibold text-slate-900">Ranking Criteria:</strong> {selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9
+                        ? 'March-October: Ranked by total patrols first, then active days, then performance %'
+                        : 'Other months: Ranked by weighted performance % first, then active days, then total patrols'
+                      }</p>
+                      <p><strong className="font-semibold text-slate-900">Active Days:</strong> Days with 14 or more patrols (from Daily Counts tab)</p>
+                      <p><strong className="font-semibold text-slate-900">Total Patrols:</strong> Sum of Week 1-4 actual reports (from Criteria tab)</p>
+                    </div>
+                    <div className="space-y-2">
+                      <p><strong className="font-semibold text-slate-900">Performance % (Jan 2026+):</strong> Average action efficiency from Criteria tab weekly reports</p>
+                      <p><strong className="font-semibold text-slate-900">Status Levels:</strong> Outstanding (≥90%), Very Satisfactory (75–89%), Satisfactory (60–74%), Good (50–59%), Needs Improvement (&lt;50%)</p>
+                      <p><strong className="font-semibold text-slate-900">Top 12 Display:</strong> Shows the best performing municipalities for the selected month</p>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
 
-                  {loadingTopPerformers ? (
-                    <div className="text-center py-12">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto mb-4"></div>
-                      <p className="text-lg font-medium text-gray-700">Loading performance data...</p>
-                      <p className="text-sm text-gray-500">Fetching data for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
-                    </div>
-                  ) : (!filteredTopPerformersData || filteredTopPerformersData.length === 0) ? (
-                    <div className="text-center py-12">
-                      <div className="flex flex-col items-center justify-center p-8 mb-6 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                        <AlertTriangle className="w-12 h-12 text-amber-500 mb-4" />
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Data Available</h3>
-                        <p className="text-gray-600 text-center">
-                          There is no performance data available for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.
-                        </p>
-                      </div>
-                    </div>
-                  ) : getTopPerformers().length > 0 ? (
-                    <div className="space-y-6">
-                      {/* Summary Stats Cards */}
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                        <Card className="backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-white/80">
-                          <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="text-sm font-medium transition-colors duration-300 text-gray-500">Most Active</p>
-                                <p className="text-3xl font-bold text-emerald-600">
-                                  {getTopPerformers()[0]?.activeDays || 0}
-                                </p>
-                              </div>
-                              <div className="h-12 w-12 rounded-full flex items-center justify-center transition-colors duration-300 bg-emerald-100">
-                                <Trophy className="h-6 w-6 text-emerald-600" />
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                        <Card className="backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-white/80">
-                          <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="text-sm font-medium transition-colors duration-300 text-gray-500">Total Patrols</p>
-                                <p className="text-3xl font-bold text-blue-600">
-                                  {getTopPerformers().reduce((sum, p) => sum + p.totalPatrols, 0)}
-                                </p>
-                              </div>
-                              <div className="h-12 w-12 rounded-full flex items-center justify-center transition-colors duration-300 bg-blue-100">
-                                <Activity className="h-6 w-6 text-blue-600" />
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                        <Card className="backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-white/80">
-                          <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="text-sm font-medium transition-colors duration-300 text-gray-500">Avg Performance</p>
-                                <p className="text-3xl font-bold text-purple-600">
-                                  {Math.round(getTopPerformers().reduce((sum, p) => sum + p.activePercentage, 0) / Math.max(getTopPerformers().length, 1))}%
-                                </p>
-                              </div>
-                              <div className="h-12 w-12 rounded-full flex items-center justify-center transition-colors duration-300 bg-purple-100">
-                                <TrendingUp className="h-6 w-6 text-purple-600" />
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                        <Card className="backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-white/80">
-                          <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="text-sm font-medium transition-colors duration-300 text-gray-500">Top Municipality</p>
-                                <p className="text-lg font-bold text-orange-600">
-                                  {getTopPerformers()[0]?.municipality || 'N/A'}
-                                </p>
-                              </div>
-                              <div className="h-12 w-12 rounded-full flex items-center justify-center transition-colors duration-300 bg-orange-100">
-                                <Building2 className="h-6 w-6 text-orange-600" />
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </div>
+              {loadingTopPerformers ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Loader2 className="mb-4 size-10 animate-spin text-primary" />
+                  <p className="text-sm font-semibold text-slate-700">Loading performance data...</p>
+                  <p className="text-xs text-muted-foreground">Fetching data for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+                </div>
+              ) : (!filteredTopPerformersData || filteredTopPerformersData.length === 0) ? (
+                <Card className="gap-0 border-dashed py-0">
+                  <EmptyState
+                    icon={AlertTriangle}
+                    title="No data available"
+                    description={`There is no performance data available for ${new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`}
+                  />
+                </Card>
+              ) : getTopPerformers().length > 0 ? (
+                <div className="space-y-6">
+                  {/* Summary Stats Cards */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard
+                      label="Most Active"
+                      value={getTopPerformers()[0]?.activeDays || 0}
+                      icon={Trophy}
+                      tone="emerald"
+                    />
+                    <StatCard
+                      label="Total Patrols"
+                      value={getTopPerformers().reduce((sum, p) => sum + p.totalPatrols, 0)}
+                      icon={Activity}
+                      tone="blue"
+                    />
+                    <StatCard
+                      label="Avg Performance"
+                      value={`${Math.round(getTopPerformers().reduce((sum, p) => sum + p.activePercentage, 0) / Math.max(getTopPerformers().length, 1))}%`}
+                      icon={TrendingUp}
+                      tone="violet"
+                    />
+                    <StatCard
+                      label="Top Municipality"
+                      value={<span className="block truncate text-lg sm:text-xl">{getTopPerformers()[0]?.municipality || 'N/A'}</span>}
+                      icon={Building2}
+                      tone="amber"
+                    />
+                  </div>
 
-                      {/* Top Performers Table */}
+                  {/* Top Performers Table */}
                       <Card id="top-performers-table-preview" className="backdrop-blur-sm border-0 shadow-lg bg-white/80">
                         <CardHeader>
                           <CardTitle className="text-lg font-semibold transition-colors duration-300 text-gray-900 flex items-center gap-2">
@@ -3909,257 +3880,221 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                           </div>
                         </CardContent>
                       </Card>
+                </div>
+              ) : (
+                <Card className="gap-0 border-dashed py-0">
+                  <EmptyState
+                    icon={AlertTriangle}
+                    title="No performance data"
+                    description="No performance data found for the selected period."
+                  />
+                </Card>
+              )}
+            </div>
+
+            {/* Date Range PDF Modal - Inside Top Performers Modal */}
+            <Dialog
+              open={showDateRangeModal}
+              onOpenChange={(open) => {
+                if (!open) setShowDateRangeModal(false);
+              }}
+            >
+              <DialogContent className="sm:max-w-md lg:max-w-md">
+                {console.log('🟢 Date Range Modal is rendering inside Top Performers Modal')}
+                {/* Header */}
+                <DialogHeader>
+                  <div className="flex items-center gap-3">
+                    <IconTile icon={Calendar} tone="blue" />
+                    <div className="text-left">
+                      <DialogTitle>Select date range</DialogTitle>
+                      <DialogDescription>Choose the period for your PDF report</DialogDescription>
                     </div>
-                  ) : (
-                    <div className="text-center py-12">
-                      <div className="flex flex-col items-center justify-center p-8 mb-6 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                        <AlertTriangle className="w-12 h-12 text-amber-500 mb-4" />
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Performance Data</h3>
-                        <p className="text-gray-600 text-center">
-                          No performance data found for the selected period.
-                        </p>
+                  </div>
+                </DialogHeader>
+
+                {/* Date Range Selection */}
+                <div className="space-y-5">
+                  {/* From Date */}
+                  <div className="space-y-1.5">
+                    <Label>From</Label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <SimpleSelect
+                        ariaLabel="From month"
+                        value={pdfFromMonth}
+                        onChange={setPdfFromMonth}
+                        options={MONTH_OPTIONS}
+                      />
+                      <SimpleSelect
+                        ariaLabel="From year"
+                        value={pdfFromYear}
+                        onChange={setPdfFromYear}
+                        options={buildYearOptions(YEAR_OPTIONS_START, YEAR_OPTIONS_END)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* To Date */}
+                  <div className="space-y-1.5">
+                    <Label>To</Label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <SimpleSelect
+                        ariaLabel="To month"
+                        value={pdfToMonth}
+                        onChange={setPdfToMonth}
+                        options={MONTH_OPTIONS}
+                      />
+                      <SimpleSelect
+                        ariaLabel="To year"
+                        value={pdfToYear}
+                        onChange={setPdfToYear}
+                        options={buildYearOptions(YEAR_OPTIONS_START, YEAR_OPTIONS_END)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Date Range Validation */}
+                  {(() => {
+                    const fromDate = new Date(pdfFromYear, pdfFromMonth);
+                    const toDate = new Date(pdfToYear, pdfToMonth);
+                    const isInvalidRange = fromDate > toDate;
+
+                    return isInvalidRange && (
+                      <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="size-4 text-rose-600" />
+                          <span className="text-sm font-semibold text-rose-700">Invalid date range</span>
+                        </div>
+                        <p className="mt-1 text-xs text-rose-600">The "From" date must be earlier than or equal to the "To" date.</p>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
-                {/* Date Range PDF Modal - Inside Top Performers Modal */}
-                {showDateRangeModal && (
-                  <div className="absolute inset-0 flex items-center justify-center z-10 p-4">
-                    {console.log('🟢 Date Range Modal is rendering inside Top Performers Modal')}
-                    <div className="absolute inset-0 bg-navy-900 bg-opacity-70" onClick={() => setShowDateRangeModal(false)}></div>
-                    <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
-                      {/* Header */}
-                      <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full flex items-center justify-center bg-green-100">
-                            <Calendar className="h-5 w-5 text-green-600" />
-                          </div>
-                          <div>
-                            <h3 className="text-lg font-bold text-gray-900">Select Date Range</h3>
-                            <p className="text-sm text-gray-600">Choose the period for your PDF report</p>
-                          </div>
-                        </div>
-                      </div>
+                {/* Action Buttons */}
+                <DialogFooter className="pt-2">
+                  <Button
+                    onClick={() => setShowDateRangeModal(false)}
+                    variant="outline"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={async () => {
+                      setIsGeneratingRangePdf(true);
+                      try {
+                        await generateRangePDF();
+                        setShowDateRangeModal(false);
+                      } catch (error) {
+                        console.error('Error generating range PDF:', error);
+                        toast.error('Failed to generate range PDF', {
+                          description: error.message,
+                          duration: 3000
+                        });
+                      } finally {
+                        setIsGeneratingRangePdf(false);
+                      }
+                    }}
+                    disabled={(() => {
+                      const fromDate = new Date(pdfFromYear, pdfFromMonth);
+                      const toDate = new Date(pdfToYear, pdfToMonth);
+                      return fromDate > toDate || isGeneratingRangePdf;
+                    })()}
+                  >
+                    {isGeneratingRangePdf ? (
+                      <>
+                        <Loader2 className="animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <FileText />
+                        Generate PDF
+                      </>
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
-                      {/* Date Range Selection */}
-                      <div className="space-y-6">
-                        {/* From Date */}
-                        <div>
-                          <Label className="text-sm font-medium text-gray-700 mb-2 block">From</Label>
-                          <div className="grid grid-cols-2 gap-3">
-                            <select
-                              value={pdfFromMonth}
-                              onChange={(e) => setPdfFromMonth(parseInt(e.target.value))}
-                              className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
-                            >
-                              {[
-                                "January", "February", "March", "April", "May", "June",
-                                "July", "August", "September", "October", "November", "December"
-                              ].map((month, index) => (
-                                <option key={index} value={index}>
-                                  {month}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              value={pdfFromYear}
-                              onChange={(e) => setPdfFromYear(parseInt(e.target.value))}
-                              className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
-                            >
-                              {Array.from({ length: YEAR_OPTIONS_END - YEAR_OPTIONS_START + 1 }, (_, i) => YEAR_OPTIONS_START + i).map((year) => (
-                                <option key={year} value={year}>
-                                  {year}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        {/* To Date */}
-                        <div>
-                          <Label className="text-sm font-medium text-gray-700 mb-2 block">To</Label>
-                          <div className="grid grid-cols-2 gap-3">
-                            <select
-                              value={pdfToMonth}
-                              onChange={(e) => setPdfToMonth(parseInt(e.target.value))}
-                              className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
-                            >
-                              {[
-                                "January", "February", "March", "April", "May", "June",
-                                "July", "August", "September", "October", "November", "December"
-                              ].map((month, index) => (
-                                <option key={index} value={index}>
-                                  {month}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              value={pdfToYear}
-                              onChange={(e) => setPdfToYear(parseInt(e.target.value))}
-                              className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white"
-                            >
-                              {Array.from({ length: YEAR_OPTIONS_END - YEAR_OPTIONS_START + 1 }, (_, i) => YEAR_OPTIONS_START + i).map((year) => (
-                                <option key={year} value={year}>
-                                  {year}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        {/* Date Range Validation */}
-                        {(() => {
-                          const fromDate = new Date(pdfFromYear, pdfFromMonth);
-                          const toDate = new Date(pdfToYear, pdfToMonth);
-                          const isInvalidRange = fromDate > toDate;
-
-                          return isInvalidRange && (
-                            <div className="p-3 bg-red-50 border border-red-200 rounded-md">
-                              <div className="flex items-center gap-2">
-                                <AlertTriangle className="w-4 h-4 text-red-600" />
-                                <span className="text-sm text-red-700 font-medium">Invalid date range</span>
-                              </div>
-                              <p className="text-xs text-red-600 mt-1">The "From" date must be earlier than or equal to the "To" date.</p>
-                            </div>
-                          );
-                        })()}
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex items-center justify-end gap-3 mt-8">
-                        <Button
-                          onClick={() => setShowDateRangeModal(false)}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          onClick={async () => {
-                            setIsGeneratingRangePdf(true);
-                            try {
-                              await generateRangePDF();
-                              setShowDateRangeModal(false);
-                            } catch (error) {
-                              console.error('Error generating range PDF:', error);
-                              toast.error('Failed to generate range PDF', {
-                                description: error.message,
-                                duration: 3000
-                              });
-                            } finally {
-                              setIsGeneratingRangePdf(false);
-                            }
-                          }}
-                          disabled={(() => {
-                            const fromDate = new Date(pdfFromYear, pdfFromMonth);
-                            const toDate = new Date(pdfToYear, pdfToMonth);
-                            return fromDate > toDate || isGeneratingRangePdf;
-                          })()}
-                          className="bg-green-600 hover:bg-green-700 text-white"
-                          size="sm"
-                        >
-                          {isGeneratingRangePdf ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Generating...
-                            </>
-                          ) : (
-                            <>
-                              <FileText className="w-4 h-4 mr-2" />
-                              Generate PDF
-                            </>
-                          )}
-                        </Button>
-                      </div>
+            {/* Image Format Selection Modal - Inside Top Performers Modal */}
+            <Dialog
+              open={showImageFormatModal}
+              onOpenChange={(open) => {
+                if (!open) setShowImageFormatModal(false);
+              }}
+            >
+              <DialogContent className="sm:max-w-md lg:max-w-md">
+                {/* Header */}
+                <DialogHeader>
+                  <div className="flex items-center gap-3">
+                    <IconTile icon={ImageIcon} tone="blue" />
+                    <div className="text-left">
+                      <DialogTitle>Export image</DialogTitle>
+                      <DialogDescription>Choose your preferred image format</DialogDescription>
                     </div>
                   </div>
-                )}
+                </DialogHeader>
 
-                {/* Image Format Selection Modal - Inside Top Performers Modal */}
-                {showImageFormatModal && (
-                  <div className="absolute inset-0 flex items-center justify-center z-10 p-4">
-                    <div className="absolute inset-0 bg-navy-900 bg-opacity-70" onClick={() => setShowImageFormatModal(false)}></div>
-                    <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
-                      {/* Header */}
-                      <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full flex items-center justify-center bg-purple-100">
-                            <ImageIcon className="h-5 w-5 text-purple-600" />
-                          </div>
-                          <div>
-                            <h3 className="text-lg font-bold text-gray-900">Export Image</h3>
-                            <p className="text-sm text-gray-600">Choose your preferred image format</p>
-                          </div>
-                        </div>
+                {/* Format Selection */}
+                <div className="space-y-3">
+                  {/* PNG Option */}
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      setShowImageFormatModal(false);
+                      await generateTopPerformersImage('png');
+                    }}
+                    disabled={isGeneratingImage}
+                    className="group h-auto w-full justify-between rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                        <ImageIcon className="size-5" />
                       </div>
-
-                      {/* Format Selection */}
-                      <div className="space-y-3">
-                        {/* PNG Option */}
-                        <button
-                          onClick={async () => {
-                            setShowImageFormatModal(false);
-                            await generateTopPerformersImage('png');
-                          }}
-                          disabled={isGeneratingImage}
-                          className="w-full p-4 border-2 border-gray-200 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all duration-200 group disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className="h-12 w-12 rounded-lg bg-purple-100 flex items-center justify-center group-hover:bg-purple-200 transition-colors">
-                                <ImageIcon className="h-6 w-6 text-purple-600" />
-                              </div>
-                              <div className="text-left">
-                                <h4 className="text-base font-bold text-gray-900">PNG Format</h4>
-                                <p className="text-xs text-gray-500">High quality with transparency support</p>
-                              </div>
-                            </div>
-                            <ChevronRight className="h-5 w-5 text-gray-400 group-hover:text-purple-600" />
-                          </div>
-                        </button>
-
-                        {/* JPEG Option */}
-                        <button
-                          onClick={async () => {
-                            setShowImageFormatModal(false);
-                            await generateTopPerformersImage('jpeg');
-                          }}
-                          disabled={isGeneratingImage}
-                          className="w-full p-4 border-2 border-gray-200 rounded-xl hover:border-indigo-500 hover:bg-indigo-50 transition-all duration-200 group disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className="h-12 w-12 rounded-lg bg-indigo-100 flex items-center justify-center group-hover:bg-indigo-200 transition-colors">
-                                <ImageIcon className="h-6 w-6 text-indigo-600" />
-                              </div>
-                              <div className="text-left">
-                                <h4 className="text-base font-bold text-gray-900">JPEG Format</h4>
-                                <p className="text-xs text-gray-500">Smaller file size, universal compatibility</p>
-                              </div>
-                            </div>
-                            <ChevronRight className="h-5 w-5 text-gray-400 group-hover:text-indigo-600" />
-                          </div>
-                        </button>
-                      </div>
-
-                      {/* Cancel Button */}
-                      <div className="flex items-center justify-end gap-3 mt-6">
-                        <Button
-                          onClick={() => setShowImageFormatModal(false)}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Cancel
-                        </Button>
+                      <div className="text-left">
+                        <h4 className="text-sm font-semibold text-slate-900">PNG format</h4>
+                        <p className="text-xs font-normal text-muted-foreground">High quality with transparency support</p>
                       </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+                    <ChevronRight className="text-slate-400 group-hover:text-primary" />
+                  </Button>
+
+                  {/* JPEG Option */}
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      setShowImageFormatModal(false);
+                      await generateTopPerformersImage('jpeg');
+                    }}
+                    disabled={isGeneratingImage}
+                    className="group h-auto w-full justify-between rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-11 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+                        <ImageIcon className="size-5" />
+                      </div>
+                      <div className="text-left">
+                        <h4 className="text-sm font-semibold text-slate-900">JPEG format</h4>
+                        <p className="text-xs font-normal text-muted-foreground">Smaller file size, universal compatibility</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="text-slate-400 group-hover:text-primary" />
+                  </Button>
+                </div>
+
+                {/* Cancel Button */}
+                <DialogFooter>
+                  <Button
+                    onClick={() => setShowImageFormatModal(false)}
+                    variant="outline"
+                  >
+                    Cancel
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </DialogContent>
+        </Dialog>
         <NotificationContainer notifications={notifications} onRemove={removeNotification} />
       </div>
     </Layout >

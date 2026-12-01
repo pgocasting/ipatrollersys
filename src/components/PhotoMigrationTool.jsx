@@ -38,7 +38,7 @@ const PhotoMigrationTool = () => {
 
   // Scan for existing photos in Firebase
   const scanForExistingPhotos = async () => {
-    if (!user || !db) {
+    if (!user) {
       addLog('❌ User not authenticated or database not available', 'error');
       return;
     }
@@ -58,7 +58,7 @@ const PhotoMigrationTool = () => {
       const totalCount = allPhotos.flatMap(item => item.photos).length;
       setTotalPhotos(totalCount);
       setScanResults({
-        collections: collectionsToScan.length,
+        collections: 0,
         documents: allPhotos.length,
         photos: totalCount
       });

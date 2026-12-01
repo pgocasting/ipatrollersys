@@ -42,7 +42,7 @@ const Sidebar = React.memo(({
   const initials = userInfo.name.split(' ').map(n => n[0]).join('').toUpperCase();
   return (
     <TooltipProvider>
-      <aside className={`flex h-screen flex-col bg-gradient-to-b from-white to-slate-50/30 border-r border-slate-200/60 transition-all duration-300 ease-in-out flex-shrink-0 shadow-[2px_0_20px_rgba(0,0,0,0.04)]
+      <aside className={`flex h-screen flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
         ${isCollapsed && !isMobile ? 'w-20' : 'w-72'}
         ${isMobile ? 'block' : 'hidden md:block'}`}>
         
@@ -65,13 +65,13 @@ const Sidebar = React.memo(({
                     />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right" className="bg-blue-600 border-blue-600">
+                <TooltipContent side="right">
                   <p>Expand navigation</p>
                 </TooltipContent>
               </Tooltip>
             ) : (
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-14 w-14 items-center justify-center flex-shrink-0 bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-xl p-1.5 shadow-sm">
+                <div className="flex h-12 w-12 items-center justify-center flex-shrink-0 rounded-xl bg-blue-50 ring-1 ring-inset ring-blue-100 p-1.5">
                   <img 
                     src="/images/Ipatroller_Logo.png" 
                     alt="IPatroller Logo" 
@@ -79,10 +79,10 @@ const Sidebar = React.memo(({
                   />
                 </div>
                 <div className="flex flex-col">
-                  <h1 className="text-[10px] font-extrabold text-slate-400 leading-none tracking-[0.15em] uppercase">
+                  <h1 className="text-[10px] font-semibold text-slate-400 leading-none tracking-widest uppercase">
                     1Bataan
                   </h1>
-                  <h2 className="text-lg font-black bg-gradient-to-r from-blue-600 to-blue-500 bg-clip-text text-transparent leading-tight tracking-tight uppercase mt-0.5">
+                  <h2 className="text-lg font-bold text-slate-900 leading-tight tracking-tight mt-0.5">
                     I-Patroller
                   </h2>
                 </div>
@@ -96,7 +96,7 @@ const Sidebar = React.memo(({
           <nav className="px-3 space-y-1">
             {(!isCollapsed || isMobile) && (
               <div className="px-3 pb-3">
-                <h2 className="text-[9px] font-black tracking-[0.15em] text-slate-400 uppercase">
+                <h2 className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                   Main Hub
                 </h2>
               </div>
@@ -110,10 +110,10 @@ const Sidebar = React.memo(({
                   key={item.id}
                   variant="ghost"
                   size={isCollapsed && !isMobile ? "icon" : "default"}
-                  className={`relative w-full h-11 font-semibold transition-all duration-200 group ${
+                  className={`relative w-full h-10 font-medium transition-colors duration-150 group active:scale-100 ${
                     isActive 
-                      ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30' 
-                      : 'hover:bg-slate-100 text-slate-600 hover:text-slate-900'
+                      ? 'bg-blue-50 text-blue-700 hover:bg-blue-50 hover:text-blue-700 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-blue-600' 
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   } ${
                     isCollapsed && !isMobile ? 'px-2 justify-center' : 'px-3 justify-start'
                   } rounded-lg overflow-hidden`}
@@ -121,7 +121,7 @@ const Sidebar = React.memo(({
                 >
                   {isCollapsed && !isMobile ? (
                     <div className={`p-1.5 rounded-md transition-all duration-200 ${
-                      isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-900'
+                      isActive ? 'text-blue-600' : 'text-slate-500 group-hover:text-slate-900'
                     }`}>
                       <Icon className="h-5 w-5" />
                     </div>
@@ -129,19 +129,15 @@ const Sidebar = React.memo(({
                     <div className="flex items-center gap-3 min-w-0 w-full">
                       <div className={`p-1.5 rounded-md transition-all duration-200 flex-shrink-0 ${
                         isActive 
-                          ? 'text-white' 
-                          : 'text-slate-500 group-hover:text-blue-600'
+                          ? 'text-blue-600' 
+                          : 'text-slate-400 group-hover:text-slate-700'
                       }`}>
                         <Icon className="h-4.5 w-4.5" />
                       </div>
-                      <span className="text-[13px] font-bold tracking-tight">
+                      <span className="text-sm">
                         {item.label}
                       </span>
-                      {isActive && (
-                        <div className="ml-auto flex items-center">
-                          <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></div>
-                        </div>
-                      )}
+                      
                     </div>
                   )}
                 </Button>
@@ -152,7 +148,7 @@ const Sidebar = React.memo(({
                   <TooltipTrigger asChild>
                     {NavButton}
                   </TooltipTrigger>
-                  <TooltipContent side="right" className="bg-blue-600 text-white font-semibold text-xs px-3 py-1.5 border-blue-600">
+                  <TooltipContent side="right">
                     <p>{item.label}</p>
                   </TooltipContent>
                 </Tooltip>
@@ -236,23 +232,23 @@ const Sidebar = React.memo(({
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right" className="bg-blue-600 text-white text-xs font-semibold">
+                <TooltipContent side="right">
                    <p>Expand Sidebar</p>
                 </TooltipContent>
               </Tooltip>
             </div>
           ) : (
-            <div className="group relative overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50/50 px-3 py-3 transition-all duration-200 hover:shadow-md hover:border-blue-300">
+            <div className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-3 transition-colors duration-200 hover:bg-slate-50">
               <div className="flex items-center gap-3">
                 <Avatar className="h-11 w-11 border-2 border-white shadow-sm transition-transform duration-200 group-hover:scale-105 ring-2 ring-blue-100">
                   <AvatarImage src={userInfo.avatar} alt={userInfo.name} />
                   <AvatarFallback className="text-sm font-black bg-gradient-to-br from-blue-600 to-blue-500 text-white">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-black text-slate-900 truncate leading-tight mb-1">{userInfo.name}</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate leading-tight mb-1">{userInfo.name}</p>
                   <div className="flex items-center gap-1.5">
                     <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 border border-white animate-pulse"></span>
-                    <Badge variant="secondary" className="bg-blue-100 text-blue-700 border-none text-[9px] font-black uppercase tracking-wide px-1.5 py-0 h-4">
+                    <Badge variant="secondary" className="bg-blue-100 text-blue-700 border-none text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0 h-4">
                       {isAdmin ? 'SYSTEM ADMIN' : userAccessLevel}
                     </Badge>
                   </div>
@@ -270,8 +266,8 @@ const Sidebar = React.memo(({
 
           {/* System Version & Copyright */}
           {(!isCollapsed || isMobile) && (
-            <div className="mt-8 px-2 text-center pb-2">
-              <p className="text-[10px] font-black text-blue-600 uppercase tracking-[0.15em] leading-none mb-1">
+            <div className="mt-4 px-2 text-center pb-1">
+              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider leading-none mb-1">
                 v2.5.4-STABLE
               </p>
               <p className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">

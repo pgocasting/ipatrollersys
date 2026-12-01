@@ -10,7 +10,10 @@ import {
   ChartTooltipContent,
 } from "./chart"
 
-const PieChart = ({ data, className = "", title = "District Distribution" }) => {
+const PieChart = ({ data, className = "" }) => {
+  // Hooks must run before any early return
+  const [activeIndex, setActiveIndex] = React.useState(0)
+
   // Handle undefined or invalid data
   if (!data || !data.labels || !data.datasets || !data.datasets[0]) {
     return (
@@ -28,16 +31,9 @@ const PieChart = ({ data, className = "", title = "District Distribution" }) => 
   // Transform data to Recharts format
   const chartData = labels.map((label, index) => ({
     name: label,
-    value: dataset.data[index] || 0,
-    fill: dataset.backgroundColor[index] || '#E5E7EB',
+    value: dataset.data?.[index] || 0,
+    fill: dataset.backgroundColor?.[index] || '#E5E7EB',
   }));
-
-  const [activeIndex, setActiveIndex] = React.useState(0)
-
-  const total = React.useMemo(
-    () => chartData.reduce((acc, curr) => acc + curr.value, 0),
-    [chartData]
-  )
 
   return (
     <div className={`flex flex-col h-full ${className}`}>

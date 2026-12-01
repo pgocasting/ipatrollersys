@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
 import { incidentsLog, createSectionGroup, CONSOLE_GROUPS } from '../utils/consoleGrouping';
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, SearchInput, SectionTitle, EmptyState } from "../components/app";
+import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -156,6 +160,19 @@ const enhancedClasses = {
   // Modern borders
   borderGradient: 'border-2 border-transparent bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-border',
 };
+// Native <select> styled to match the shadcn Input (used where options include an empty value)
+const nativeSelectClass = "h-9 w-full appearance-none rounded-lg border border-input bg-white px-3 pr-9 text-sm text-slate-900 shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
+
+// Read-only labelled field used in the incident details dialog
+function DetailField({ label, className, children }) {
+  return (
+    <div className={cn("rounded-xl border bg-slate-50/70 p-4", className)}>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-1 break-words text-sm leading-relaxed text-slate-900">{children}</div>
+    </div>
+  );
+}
+
 export default function IncidentsReports({ onLogout, onNavigate, currentPage }) {
   const fileInputRef = useRef(null);
   const parseIncidentDate = (rawDate) => {
@@ -3528,414 +3545,381 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
   return (
     <Layout onLogout={onLogout} onNavigate={onNavigate} currentPage={currentPage}>
-      <div className="h-full flex flex-col overflow-hidden">
+      <div className="flex h-full flex-col overflow-hidden">
         {/* Header/Navbar */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 w-full px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 py-3 border-b border-slate-200 sticky top-0 z-50">
-          <div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">Incidents Reports</h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1">Manage and track incident reports with comprehensive analytics</p>
-          </div>
-          
-          <div className="flex items-center gap-4 w-full sm:w-auto">
-            {/* View Options Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className="bg-black hover:bg-gray-800 text-white px-4 py-2.5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 w-full sm:w-auto"
-                >
-                  <Menu className="w-5 h-5" />
-                  <span className="text-sm font-medium">View Options</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-64 bg-white border border-gray-200 shadow-lg rounded-lg" align="end" sideOffset={5}>
-                <DropdownMenuLabel>Incident Management</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => setShowAddModal(true)}
-                  disabled={loading}
-                  className="flex items-center gap-3 cursor-pointer hover:bg-gray-100 hover:text-black focus:bg-gray-100 focus:text-black"
-                >
-                  <Plus className="w-4 h-4 text-black" />
-                  <span>Add New Incident</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Data Management</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={handleImportExcel}
-                  className="flex items-center gap-3 cursor-pointer hover:bg-gray-100 hover:text-black focus:bg-gray-100 focus:text-black"
-                >
-                  <Upload className="w-4 h-4 text-black" />
-                  <span>Import Excel/CSV</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Data Cleanup</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => setShowBulkDeleteModal(true)}
-                  disabled={cleanupLoading}
-                  className="flex items-center gap-3 cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700 focus:bg-red-50 focus:text-red-700"
-                >
-                  <Trash2 className="w-4 h-4 text-red-600" />
-                  <span>Delete</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <input
-              id="incidents-file-input"
-              name="incidents-file-input"
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              accept=".csv,.xlsx,.xls"
-              className="hidden"
-            />
-          </div>
-        </div>
+        <PageHeader
+          icon={AlertTriangle}
+          eyebrow={
+            <>
+              <ToneBadge tone="blue" icon={Shield}>Incident management</ToneBadge>
+              {isOnline ? (
+                <ToneBadge tone="emerald">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Online
+                </ToneBadge>
+              ) : (
+                <ToneBadge tone="amber" icon={AlertTriangle}>Offline</ToneBadge>
+              )}
+              <span className="hidden text-xs text-muted-foreground sm:inline">{selectedMonth} {selectedYear}</span>
+            </>
+          }
+          title="Incidents Reports"
+          description="Manage and track incident reports with comprehensive analytics"
+          actions={
+            <>
+              {/* View Options Dropdown */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button className="w-full sm:w-auto">
+                    <Menu />
+                    View options
+                    <ChevronDown className="opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-64" align="end" sideOffset={5}>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Incident management</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => setShowAddModal(true)}
+                    disabled={loading}
+                    className="cursor-pointer gap-3"
+                  >
+                    <Plus className="size-4 text-slate-500" />
+                    <span>Add new incident</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Data management</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={handleImportExcel}
+                    className="cursor-pointer gap-3"
+                  >
+                    <Upload className="size-4 text-slate-500" />
+                    <span>Import Excel/CSV</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Data cleanup</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => setShowBulkDeleteModal(true)}
+                    disabled={cleanupLoading}
+                    className="cursor-pointer gap-3 text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                  >
+                    <Trash2 className="size-4 text-rose-600" />
+                    <span>Delete</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <input
+                id="incidents-file-input"
+                name="incidents-file-input"
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                accept=".csv,.xlsx,.xls"
+                className="hidden"
+              />
+            </>
+          }
+        />
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <PageBody className="space-y-6">
           {/* Connection Error Display */}
-        {connectionError && (
-          <div className="mb-4 p-4 rounded-lg bg-red-50 border border-red-200">
-            <div className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-full flex items-center justify-center bg-red-100">
-                <AlertTriangle className="w-4 h-4 text-red-600" />
+          {connectionError && (
+            <div className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-start gap-3">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                  <AlertTriangle className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-rose-800">
+                    {connectionError}
+                  </p>
+                  {!isOnline && (
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-rose-600">
+                      <Radio className="size-3" />
+                      You are currently offline
+                    </p>
+                  )}
+                </div>
               </div>
-              <div className="flex-1">
-                <span className="text-sm font-medium transition-colors duration-300 text-red-700">
-                  {connectionError}
-                </span>
-                {!isOnline && (
-                  <div className="mt-1">
-                    <span className="text-xs transition-colors duration-300 text-red-600">
-                      📡 You are currently offline
-                    </span>
-                  </div>
-                )}
-              </div>
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={loadIncidents}
                 disabled={loading}
-                className="h-8 px-3 text-xs border border-red-500 text-red-600 hover:bg-red-50 rounded-md transition-colors duration-200 flex items-center"
+                className="border-rose-300 text-rose-700 hover:bg-rose-100"
               >
-                <RefreshCw className="w-3 h-3 mr-1" />
+                <RefreshCw />
                 Retry
-              </button>
+              </Button>
             </div>
+          )}
+          {/* Connection Status Indicator */}
+          {!isOnline && !connectionError && (
+            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                <Radio className="size-4" />
+              </div>
+              <p className="text-sm font-medium text-amber-800">
+                You are currently offline. Some features may not work properly.
+              </p>
+            </div>
+          )}
+          {/* Quick Stats */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatCard
+              label="Total incidents"
+              value={stats.total.toLocaleString()}
+              icon={AlertTriangle}
+              tone="blue"
+            />
+            <StatCard
+              label="Action taken"
+              value={stats.actionTaken.toLocaleString()}
+              icon={CheckCircle}
+              tone="emerald"
+            />
+            <StatCard
+              label="Drug related"
+              value={stats.drugs.toLocaleString()}
+              icon={Shield}
+              tone="rose"
+            />
+            <StatCard
+              label="Accidents"
+              value={stats.accidents.toLocaleString()}
+              icon={Car}
+              tone="amber"
+            />
           </div>
-        )}
-        {/* Connection Status Indicator */}
-        {!isOnline && !connectionError && (
-          <div className="mb-4 p-4 rounded-lg bg-yellow-50 border border-yellow-200">
-            <div className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-full flex items-center justify-center bg-yellow-100">
-                <AlertTriangle className="w-4 h-4 text-yellow-600" />
-              </div>
-              <span className="text-sm font-medium transition-colors duration-300 text-yellow-700">
-                📡 You are currently offline. Some features may not work properly.
-              </span>
-            </div>
-          </div>
-        )}
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardContent className="p-3 sm:p-4 lg:p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-gray-500 mb-1 truncate">Total Incidents</p>
-                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-blue-600">
-                    {stats.total.toLocaleString()}
-                  </p>
-                </div>
-                <div className="p-1.5 sm:p-2 lg:p-3 bg-blue-100 rounded-xl flex-shrink-0">
-                  <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          {/* Report Filters */}
+          <Card className="gap-0 py-0">
+            <CardContent className="p-5">
+              <SectionTitle
+                icon={Filter}
+                tone="slate"
+                title="Filters & search"
+                description="Narrow down the incident list by period, district or keyword"
+                action={
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const now = new Date();
+                        setSelectedMonth(now.toLocaleString('en-US', { month: 'long' }));
+                        setSelectedYear(String(now.getFullYear()));
+                      }}
+                    >
+                      <Calendar />
+                      <span className="hidden sm:inline">Current month</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSearchTerm("");
+                        setSelectedMonth(new Date().toLocaleString('en-US', { month: 'long' }));
+                        setSelectedYear(new Date().getFullYear().toString());
+                        setFilterDistrict("all");
+                        setFilterMunicipality("all");
+                      }}
+                    >
+                      <Eraser />
+                      <span className="hidden sm:inline">Clear filters</span>
+                    </Button>
+                  </div>
+                }
+              />
 
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardContent className="p-3 sm:p-4 lg:p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-gray-500 mb-1 truncate">Action Taken</p>
-                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-green-600">
-                    {stats.actionTaken.toLocaleString()}
-                  </p>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex flex-col gap-2">
+                  <Label className="text-xs font-medium text-muted-foreground">Search</Label>
+                  <SearchInput
+                    value={searchTerm}
+                    onChange={setSearchTerm}
+                    placeholder="Search municipalities..."
+                  />
                 </div>
-                <div className="p-1.5 sm:p-2 lg:p-3 bg-green-100 rounded-xl flex-shrink-0">
-                  <CheckCircle className="w-5 h-5 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-green-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
 
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardContent className="p-3 sm:p-4 lg:p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-gray-500 mb-1 truncate">Drug Related</p>
-                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-red-600">
-                    {stats.drugs.toLocaleString()}
-                  </p>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="month-filter" className="text-xs font-medium text-muted-foreground">Month</Label>
+                  <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                    <SelectTrigger id="month-filter" name="month-filter" className="h-10 w-full">
+                      <SelectValue placeholder="Month" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[
+                        'January', 'February', 'March', 'April', 'May', 'June',
+                        'July', 'August', 'September', 'October', 'November', 'December'
+                      ].map((month) => (
+                        <SelectItem key={month} value={month}>
+                          {month}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="p-1.5 sm:p-2 lg:p-3 bg-red-100 rounded-xl flex-shrink-0">
-                  <Shield className="w-5 h-5 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-red-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
 
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardContent className="p-3 sm:p-4 lg:p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-gray-500 mb-1 truncate">Accidents</p>
-                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-orange-600">
-                    {stats.accidents.toLocaleString()}
-                  </p>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="year-filter" className="text-xs font-medium text-muted-foreground">Year</Label>
+                  <Select value={selectedYear} onValueChange={setSelectedYear}>
+                    <SelectTrigger id="year-filter" name="year-filter" className="h-10 w-full">
+                      <SelectValue placeholder="Year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {yearOptions.map((year) => (
+                        <SelectItem key={year} value={year}>
+                          {year}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="p-1.5 sm:p-2 lg:p-3 bg-orange-100 rounded-xl flex-shrink-0">
-                  <Car className="w-5 h-5 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-orange-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        {/* Report Filters */}
-        <Card className="bg-white shadow-sm border border-gray-200">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between gap-4">
-              <h3 className="text-lg font-semibold text-gray-900">Filters &amp; Search</h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = new Date();
-                    setSelectedMonth(now.toLocaleString('en-US', { month: 'long' }));
-                    setSelectedYear(String(now.getFullYear()));
-                  }}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors duration-200"
-                >
-                  Current Month
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchTerm("");
-                    setSelectedMonth(new Date().toLocaleString('en-US', { month: 'long' }));
-                    setSelectedYear(new Date().getFullYear().toString());
-                    setFilterDistrict("all");
-                    setFilterMunicipality("all");
-                  }}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors duration-200"
-                >
-                  Clear Filters
-                </button>
-              </div>
-            </div>
 
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="search" className="text-sm font-medium text-gray-700">Search</Label>
-                <Input
-                  id="search"
-                  name="search"
-                  placeholder="Search municipalities..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  autoComplete="off"
-                />
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="district-filter" className="text-xs font-medium text-muted-foreground">District</Label>
+                  <Select value={filterDistrict} onValueChange={setFilterDistrict}>
+                    <SelectTrigger id="district-filter" name="district-filter" className="h-10 w-full">
+                      <SelectValue placeholder="All Districts" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Districts</SelectItem>
+                      {availableDistricts.map((district) => (
+                        <SelectItem key={district} value={district}>
+                          {district}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="month-filter" className="text-sm font-medium text-gray-700">Month</Label>
-                <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                  <SelectTrigger id="month-filter" name="month-filter">
-                    <SelectValue placeholder="Month" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      'January', 'February', 'March', 'April', 'May', 'June',
-                      'July', 'August', 'September', 'October', 'November', 'December'
-                    ].map((month) => (
-                      <SelectItem key={month} value={month}>
-                        {month}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="year-filter" className="text-sm font-medium text-gray-700">Year</Label>
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger id="year-filter" name="year-filter">
-                    <SelectValue placeholder="Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {yearOptions.map((year) => (
-                      <SelectItem key={year} value={year}>
-                        {year}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="district-filter" className="text-sm font-medium text-gray-700">District</Label>
-                <Select value={filterDistrict} onValueChange={setFilterDistrict}>
-                  <SelectTrigger id="district-filter" name="district-filter">
-                    <SelectValue placeholder="All Districts" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Districts</SelectItem>
-                    {availableDistricts.map((district) => (
-                      <SelectItem key={district} value={district}>
-                        {district}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            
-            {/* Active Filters Display */}
-            {(searchTerm || filterDistrict !== "all") && (
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium text-gray-600">Active filters:</span>
+              {/* Active Filters Display */}
+              {(searchTerm || filterDistrict !== "all") && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+                  <span className="text-xs font-medium text-muted-foreground">Active filters:</span>
                   {searchTerm && (
-                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-black border border-gray-200">
-                      <Search className="w-3 h-3 mr-1" />
+                    <ToneBadge tone="slate" icon={Search}>
                       Search: "{searchTerm}"
-                    </span>
+                    </ToneBadge>
                   )}
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-black border border-gray-200">
-                    <Calendar className="w-3 h-3 mr-1" />
+                  <ToneBadge tone="slate" icon={Calendar}>
                     {selectedMonth} {selectedYear}
-                  </span>
+                  </ToneBadge>
                   {filterDistrict !== "all" && (
-                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-black border border-gray-200">
-                      <Building2 className="w-3 h-3 mr-1" />
+                    <ToneBadge tone="slate" icon={Building2}>
                       District: {filterDistrict}
-                    </span>
+                    </ToneBadge>
                   )}
                 </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        {/* Incidents Table */}
-        <div className="border rounded-md border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table className="border-gray-200 w-full">
-              <TableCaption className="text-slate-500">Incident reports and their current status.</TableCaption>
-            <TableHeader>
-              <TableRow className="border-b border-gray-200">
-                <TableHead className="min-w-[120px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Type</TableHead>
-                <TableHead className="min-w-[200px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Description</TableHead>
-                <TableHead className="min-w-[100px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Date</TableHead>
-                <TableHead className="min-w-[150px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Location</TableHead>
-                <TableHead className="min-w-[120px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Officer</TableHead>
-                <TableHead className="min-w-[120px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Action Taken</TableHead>
-                <TableHead className="min-w-[100px] border-gray-200 align-top py-3 px-2 break-words whitespace-normal font-semibold text-center text-xs">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
+              )}
+            </CardContent>
+          </Card>
+          {/* Incidents Table */}
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardHeader className="border-b px-5 py-4">
+              <CardTitle className="text-base">Incident reports</CardTitle>
+              <CardDescription>
+                {filteredIncidents.length.toLocaleString()} {filteredIncidents.length === 1 ? 'record' : 'records'} for {selectedMonth} {selectedYear}
+              </CardDescription>
+            </CardHeader>
+            <Table className="w-full">
+              <TableCaption className="sr-only">Incident reports and their current status.</TableCaption>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={7} className="p-8 text-center align-middle">
-                    <div className="text-lg text-gray-500">
-                      <div className="flex items-center justify-center gap-2">
-                        <RotateCcw className="w-5 h-5 animate-spin" />
+                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Type</TableHead>
+                  <TableHead className="min-w-[200px] whitespace-normal px-4 text-xs font-semibold">Description</TableHead>
+                  <TableHead className="min-w-[100px] whitespace-normal px-4 text-xs font-semibold">Date</TableHead>
+                  <TableHead className="min-w-[150px] whitespace-normal px-4 text-xs font-semibold">Location</TableHead>
+                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Officer</TableHead>
+                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Action Taken</TableHead>
+                  <TableHead className="min-w-[100px] whitespace-normal px-4 text-center text-xs font-semibold">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="p-10 text-center align-middle">
+                      <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <RotateCcw className="size-4 animate-spin" />
                         <span>Loading incident reports...</span>
                       </div>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : filteredIncidents.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="p-8 text-center align-middle">
-                    <div className="text-lg text-gray-500">
+                    </TableCell>
+                  </TableRow>
+                ) : filteredIncidents.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="p-0 whitespace-normal">
                       {incidents.length === 0 ? (
-                        <div>
-                          <p className="mb-2">No incidents found.</p>
-                          <p className="text-sm">Click "Add Incident" to create your first incident or import data from Excel.</p>
-                        </div>
+                        <EmptyState
+                          icon={FileText}
+                          title="No incidents found."
+                          description={'Click "Add Incident" to create your first incident or import data from Excel.'}
+                        />
                       ) : (
-                        <div>
-                          <p className="mb-2">No incidents match your current filters.</p>
-                          <p className="text-sm">Try adjusting your search terms or filters.</p>
-                        </div>
+                        <EmptyState
+                          icon={Search}
+                          title="No incidents match your current filters."
+                          description="Try adjusting your search terms or filters."
+                        />
                       )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-                  ) : (
-                    paginatedIncidents.map((incident, index) => {
-                      // Debug: Log incident data being displayed in table
-                      console.log('📋 Displaying incident in table:', {
-                        index: index,
-                        incident: incident,
-                        incidentType: incident.incidentType,
-                        date: incident.date,
-                        location: incident.location,
-                        officer: incident.officer
-                      });
-                      return (
-                      <TableRow key={index} className="border-gray-200 hover:bg-gray-50/50">
-                      <TableCell className="font-medium break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          <p className="text-gray-900 text-xs leading-tight break-words hyphens-auto word-wrap">
-                            {incident.incidentType}
-                          </p>
-                        </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedIncidents.map((incident, index) => {
+                    // Debug: Log incident data being displayed in table
+                    console.log('📋 Displaying incident in table:', {
+                      index: index,
+                      incident: incident,
+                      incidentType: incident.incidentType,
+                      date: incident.date,
+                      location: incident.location,
+                      officer: incident.officer
+                    });
+                    return (
+                    <TableRow key={index}>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        <p className="break-words text-xs font-semibold leading-tight text-slate-900">
+                          {incident.incidentType}
+                        </p>
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          <p className="text-gray-900 text-xs leading-relaxed break-words hyphens-auto word-wrap">
-                            {incident.description || '-'}
-                          </p>
-                        </div>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        <p className="break-words text-xs leading-relaxed text-slate-700">
+                          {incident.description || '-'}
+                        </p>
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          <p className="text-gray-900 text-xs break-words hyphens-auto word-wrap">
-                            {incident.date || '-'}
-                          </p>
-                        </div>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        <p className="break-words text-xs text-slate-700">
+                          {incident.date || '-'}
+                        </p>
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          <p className="text-gray-900 text-xs leading-tight break-words hyphens-auto word-wrap">
-                            {incident.location || '-'}
-                          </p>
-                        </div>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        <p className="break-words text-xs leading-tight text-slate-700">
+                          {incident.location || '-'}
+                        </p>
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          <p className="text-gray-900 text-xs break-words hyphens-auto word-wrap">
-                            {incident.officer || '-'}
-                          </p>
-                        </div>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        <p className="break-words text-xs text-slate-700">
+                          {incident.officer || '-'}
+                        </p>
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal">
-                        <div className="py-2 px-1 min-w-0">
-                          {incident.actionType ? (
-                            <p className="text-gray-900 text-xs leading-tight break-words hyphens-auto word-wrap">
-                              {incident.actionType}
-                            </p>
-                          ) : (
-                            <p className="text-gray-500 text-xs italic break-words hyphens-auto word-wrap">
-                              No Action
-                            </p>
-                          )}
-                        </div>
+                      <TableCell className="whitespace-normal px-4 align-top">
+                        {incident.actionType ? (
+                          <ToneBadge tone="emerald" className="h-auto whitespace-normal text-left leading-tight">
+                            {incident.actionType}
+                          </ToneBadge>
+                        ) : (
+                          <span className="text-xs italic text-muted-foreground">
+                            No Action
+                          </span>
+                        )}
                       </TableCell>
-                      <TableCell className="break-all align-top whitespace-normal text-center">
-                        <div className="py-2 px-1 min-w-0 flex items-center justify-center gap-1 text-center">
-                          <button
+                      <TableCell className="px-4 align-top">
+                        <div className="flex items-center justify-center gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
                             onClick={() => {
                               // Close all other modals first
                               setShowAddModal(false);
@@ -3943,16 +3927,19 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                               setShowSummaryModal(false);
                               setShowPdfEditModal(false);
                               setShowPdfPreviewModal(false);
-                              
+
                               setViewingIncident(incident);
                               setShowViewModal(true);
                             }}
-                            className="p-1 text-blue-600 hover:bg-blue-50 rounded transition-colors duration-200"
+                            className="text-slate-500 hover:bg-blue-50 hover:text-blue-600"
                             title="View Details"
+                            aria-label="View Details"
                           >
-                            <Eye className="w-3 h-3" />
-                          </button>
-                          <button
+                            <Eye />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
                             onClick={() => {
                               // Close all other modals first
                               setShowAddModal(false);
@@ -3960,26 +3947,32 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                               setShowSummaryModal(false);
                               setShowPdfEditModal(false);
                               setShowPdfPreviewModal(false);
-                              
+
                               const validatedIncident = validateIncidentForEdit(incident);
                               setEditingIncident(validatedIncident);
                               setShowEditModal(true);
                             }}
-                            className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors duration-200"
+                            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                             title="Edit Incident"
+                            aria-label="Edit Incident"
                           >
-                            <Edit className="w-3 h-3" />
-                          </button>
+                            <Edit />
+                          </Button>
                           {incident.link && (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
                               onClick={() => window.open(incident.link, '_blank')}
-                              className="p-1 text-purple-600 hover:bg-purple-50 rounded transition-colors duration-200"
+                              className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                               title="Open Link"
+                              aria-label="Open Link"
                             >
-                              <Link className="w-3 h-3" />
-                            </button>
+                              <Link />
+                            </Button>
                           )}
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
                             onClick={() => {
                               // Close all other modals first
                               setShowAddModal(false);
@@ -3988,469 +3981,458 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                               setShowSummaryModal(false);
                               setShowPdfEditModal(false);
                               setShowPdfPreviewModal(false);
-                              
+
                               setDeletingIncident(incident);
                               setShowDeleteModal(true);
                             }}
-                            className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors duration-200"
+                            className="text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                             title="Delete Incident"
+                            aria-label="Delete Incident"
                           >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         </div>
                       </TableCell>
-                      </TableRow>
-                    );
-                    })
-                  )}
-            </TableBody>
-          </Table>
-          </div>
-          
-          {/* Pagination Controls */}
-          {filteredIncidents.length > 0 && (
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white border-t border-gray-200">
-              {/* Items per page selector */}
-              <div className="flex items-center gap-2">
-                <label htmlFor="itemsPerPage" className="text-sm font-medium text-gray-700">
-                  Show:
-                </label>
-                <Select value={itemsPerPage.toString()} onValueChange={(value) => {
-                  setItemsPerPage(parseInt(value));
-                  setPaginationPage(1);
-                }}>
-                  <SelectTrigger id="itemsPerPage" name="itemsPerPage" className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="5">5</SelectItem>
-                    <SelectItem value="10">10</SelectItem>
-                    <SelectItem value="25">25</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                    <SelectItem value="100">100</SelectItem>
-                  </SelectContent>
-                </Select>
-                <span className="text-sm text-gray-700">entries</span>
-              </div>
-              
-              {/* Pagination info */}
-              <div className="text-sm text-gray-700">
-                Showing {startIndex + 1} to {Math.min(endIndex, filteredIncidents.length)} of {filteredIncidents.length} entries
-              </div>
-              
-              {/* Pagination buttons */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={prevPage}
-                  disabled={paginationPage === 1}
-                  className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                  title="Previous page"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                
-                {/* Page numbers */}
+                    </TableRow>
+                  );
+                  })
+                )}
+              </TableBody>
+            </Table>
+
+            {/* Pagination Controls */}
+            {filteredIncidents.length > 0 && (
+              <div className="flex flex-col items-center justify-between gap-3 border-t bg-slate-50/60 px-5 py-3 sm:flex-row">
+                {/* Items per page selector */}
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="itemsPerPage" className="text-xs font-medium text-muted-foreground">
+                    Show
+                  </Label>
+                  <Select value={itemsPerPage.toString()} onValueChange={(value) => {
+                    setItemsPerPage(parseInt(value));
+                    setPaginationPage(1);
+                  }}>
+                    <SelectTrigger id="itemsPerPage" name="itemsPerPage" size="sm" className="w-20 bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="5">5</SelectItem>
+                      <SelectItem value="10">10</SelectItem>
+                      <SelectItem value="25">25</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                      <SelectItem value="100">100</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <span className="text-xs text-muted-foreground">entries</span>
+                </div>
+
+                {/* Pagination info */}
+                <div className="text-xs text-muted-foreground">
+                  Showing <span className="font-semibold text-slate-700">{startIndex + 1}</span> to <span className="font-semibold text-slate-700">{Math.min(endIndex, filteredIncidents.length)}</span> of <span className="font-semibold text-slate-700">{filteredIncidents.length}</span> entries
+                </div>
+
+                {/* Pagination buttons */}
                 <div className="flex items-center gap-1">
-                  {(() => {
-                    const pages = [];
-                    const maxVisiblePages = 5;
-                    
-                    if (totalPages <= maxVisiblePages) {
-                      // Show all pages if total is 5 or less
-                      for (let i = 1; i <= totalPages; i++) {
-                        pages.push(i);
-                      }
-                    } else {
-                      // Always show first page
-                      pages.push(1);
-                      
-                      let startPage, endPage;
-                      
-                      if (paginationPage <= 3) {
-                        // Near the beginning
-                        startPage = 2;
-                        endPage = 4;
-                      } else if (paginationPage >= totalPages - 2) {
-                        // Near the end
-                        startPage = totalPages - 3;
-                        endPage = totalPages - 1;
-                      } else {
-                        // In the middle
-                        startPage = paginationPage - 1;
-                        endPage = paginationPage + 1;
-                      }
-                      
-                      // Add ellipsis if there's a gap after first page
-                      if (startPage > 2) {
-                        pages.push('ellipsis1');
-                      }
-                      
-                      // Add middle pages
-                      for (let i = startPage; i <= endPage; i++) {
-                        if (i > 1 && i < totalPages) {
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={prevPage}
+                    disabled={paginationPage === 1}
+                    title="Previous page"
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft />
+                  </Button>
+
+                  {/* Page numbers */}
+                  <div className="flex items-center gap-1">
+                    {(() => {
+                      const pages = [];
+                      const maxVisiblePages = 5;
+
+                      if (totalPages <= maxVisiblePages) {
+                        // Show all pages if total is 5 or less
+                        for (let i = 1; i <= totalPages; i++) {
                           pages.push(i);
                         }
+                      } else {
+                        // Always show first page
+                        pages.push(1);
+
+                        let startPage, endPage;
+
+                        if (paginationPage <= 3) {
+                          // Near the beginning
+                          startPage = 2;
+                          endPage = 4;
+                        } else if (paginationPage >= totalPages - 2) {
+                          // Near the end
+                          startPage = totalPages - 3;
+                          endPage = totalPages - 1;
+                        } else {
+                          // In the middle
+                          startPage = paginationPage - 1;
+                          endPage = paginationPage + 1;
+                        }
+
+                        // Add ellipsis if there's a gap after first page
+                        if (startPage > 2) {
+                          pages.push('ellipsis1');
+                        }
+
+                        // Add middle pages
+                        for (let i = startPage; i <= endPage; i++) {
+                          if (i > 1 && i < totalPages) {
+                            pages.push(i);
+                          }
+                        }
+
+                        // Add ellipsis if there's a gap before last page
+                        if (endPage < totalPages - 1) {
+                          pages.push('ellipsis2');
+                        }
+
+                        // Always show last page (if more than 1 page)
+                        if (totalPages > 1) {
+                          pages.push(totalPages);
+                        }
                       }
-                      
-                      // Add ellipsis if there's a gap before last page
-                      if (endPage < totalPages - 1) {
-                        pages.push('ellipsis2');
-                      }
-                      
-                      // Always show last page (if more than 1 page)
-                      if (totalPages > 1) {
-                        pages.push(totalPages);
-                      }
-                    }
-                    
-                    return pages.map((page, index) => {
-                      if (typeof page === 'string') {
-                        // Render ellipsis
+
+                      return pages.map((page, index) => {
+                        if (typeof page === 'string') {
+                          // Render ellipsis
+                          return (
+                            <span key={page} className="px-1.5 text-xs text-slate-400">
+                              ...
+                            </span>
+                          );
+                        }
+
+                        // Render page button
                         return (
-                          <span key={page} className="px-2 text-gray-400">
-                            ...
-                          </span>
+                          <Button
+                            key={page}
+                            variant={paginationPage === page ? 'default' : 'ghost'}
+                            size="icon-sm"
+                            onClick={() => goToPage(page)}
+                            className="tabular-nums"
+                          >
+                            {page}
+                          </Button>
                         );
-                      }
-                      
-                      // Render page button
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => goToPage(page)}
-                          className={`px-3 py-2 text-sm rounded-lg transition-colors duration-200 ${
-                            paginationPage === page
-                              ? 'bg-blue-600 text-white'
-                              : 'text-gray-600 hover:bg-gray-100'
-                          }`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    });
-                  })()}
+                      });
+                    })()}
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={nextPage}
+                    disabled={paginationPage === totalPages}
+                    title="Next page"
+                    aria-label="Next page"
+                  >
+                    <ChevronRight />
+                  </Button>
                 </div>
-                
-                <button
-                  onClick={nextPage}
-                  disabled={paginationPage === totalPages}
-                  className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                  title="Next page"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+          </Card>
+        </PageBody>
 
       {/* Clear Incidents Data Modal */}
-      {showClearIncidentsModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header */}
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-red-100">
-                    <Trash2 className="h-6 w-6 text-red-600" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900">Clear Incidents Data</h3>
-                </div>
-                <button
-                  onClick={() => setShowClearIncidentsModal(false)}
-                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                  aria-label="Close"
-                >
-                  <X className="h-5 w-5 text-gray-500" />
-                </button>
+      <Dialog
+        open={showClearIncidentsModal}
+        onOpenChange={(open) => { if (!open) setShowClearIncidentsModal(false); }}
+      >
+        <DialogContent className="sm:max-w-md lg:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-100">
+                <Trash2 className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>Clear incidents data</DialogTitle>
+                <DialogDescription>
+                  Choose what scope you want to clear. This action cannot be undone.
+                </DialogDescription>
               </div>
             </div>
+          </DialogHeader>
 
-            {/* Content */}
-            <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-600">
-                Choose what scope you want to clear. This action cannot be undone.
-              </p>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors hover:bg-slate-50 has-[:checked]:border-blue-200 has-[:checked]:bg-blue-50/60">
+                <input
+                  type="radio"
+                  name="clear-scope"
+                  value="month_year"
+                  checked={clearScope === "month_year"}
+                  onChange={() => setClearScope("month_year")}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-slate-900">Clear by month and year</div>
+                  <div className="text-xs text-muted-foreground">Delete incidents that fall within the selected month.</div>
+                </div>
+              </label>
 
-              <div className="space-y-3">
-                <label className="flex items-start gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50">
-                  <input
-                    type="radio"
-                    name="clear-scope"
-                    value="month_year"
-                    checked={clearScope === "month_year"}
-                    onChange={() => setClearScope("month_year")}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-gray-900">Clear by Month and Year</div>
-                    <div className="text-xs text-gray-500">Delete incidents that fall within the selected month.</div>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors hover:bg-slate-50 has-[:checked]:border-blue-200 has-[:checked]:bg-blue-50/60">
+                <input
+                  type="radio"
+                  name="clear-scope"
+                  value="year"
+                  checked={clearScope === "year"}
+                  onChange={() => setClearScope("year")}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-slate-900">Clear whole year</div>
+                  <div className="text-xs text-muted-foreground">Delete incidents that fall within the selected year.</div>
+                </div>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3 transition-colors hover:bg-rose-50">
+                <input
+                  type="radio"
+                  name="clear-scope"
+                  value="all"
+                  checked={clearScope === "all"}
+                  onChange={() => setClearScope("all")}
+                  className="mt-0.5 size-4 accent-rose-600"
+                />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-rose-900">Delete all data</div>
+                  <div className="flex items-center gap-1 text-xs text-rose-600">
+                    <AlertTriangle className="size-3.5 shrink-0" />
+                    Delete ALL incidents from the database. This cannot be undone!
                   </div>
-                </label>
+                </div>
+              </label>
+            </div>
 
-                <label className="flex items-start gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50">
-                  <input
-                    type="radio"
-                    name="clear-scope"
-                    value="year"
-                    checked={clearScope === "year"}
-                    onChange={() => setClearScope("year")}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-gray-900">Clear Whole Year</div>
-                    <div className="text-xs text-gray-500">Delete incidents that fall within the selected year.</div>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-3 border border-red-200 bg-red-50 rounded-xl cursor-pointer hover:bg-red-100">
-                  <input
-                    type="radio"
-                    name="clear-scope"
-                    value="all"
-                    checked={clearScope === "all"}
-                    onChange={() => setClearScope("all")}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-red-900">Delete All Data</div>
-                    <div className="text-xs text-red-600">⚠️ Delete ALL incidents from the database. This cannot be undone!</div>
-                  </div>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className={clearScope === "all" ? "opacity-50 pointer-events-none" : clearScope !== "month_year" ? "opacity-50 pointer-events-none" : ""}>
-                  <Label className="text-xs text-gray-600">Month</Label>
-                  <select
-                    id="clear-target-month"
-                    name="clear-target-month"
-                    value={clearTargetMonth}
-                    onChange={(e) => setClearTargetMonth(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                  >
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`space-y-1.5 ${clearScope === "all" ? "opacity-50 pointer-events-none" : clearScope !== "month_year" ? "opacity-50 pointer-events-none" : ""}`}>
+                <Label htmlFor="clear-target-month" className="text-xs text-muted-foreground">Month</Label>
+                <Select value={clearTargetMonth} onValueChange={setClearTargetMonth}>
+                  <SelectTrigger id="clear-target-month" name="clear-target-month" className="w-full">
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
                     {Array.from({ length: 12 }).map((_, idx) => {
                       const monthName = new Date(2020, idx, 1).toLocaleString('en-US', { month: 'long' });
                       return (
-                        <option key={monthName} value={monthName}>
+                        <SelectItem key={monthName} value={monthName}>
                           {monthName}
-                        </option>
+                        </SelectItem>
                       );
                     })}
-                  </select>
-                </div>
+                  </SelectContent>
+                </Select>
+              </div>
 
-                <div className={clearScope === "all" ? "opacity-50 pointer-events-none" : ""}>
-                  <Label className="text-xs text-gray-600">Year</Label>
-                  <select
-                    id="clear-target-year"
-                    name="clear-target-year"
-                    value={clearTargetYear}
-                    onChange={(e) => setClearTargetYear(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                  >
+              <div className={`space-y-1.5 ${clearScope === "all" ? "opacity-50 pointer-events-none" : ""}`}>
+                <Label htmlFor="clear-target-year" className="text-xs text-muted-foreground">Year</Label>
+                <Select value={clearTargetYear} onValueChange={setClearTargetYear}>
+                  <SelectTrigger id="clear-target-year" name="clear-target-year" className="w-full">
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
                     {Array.from({ length: 7 }).map((_, i) => {
                       const year = new Date().getFullYear() - 3 + i;
                       return (
-                        <option key={year} value={String(year)}>
+                        <SelectItem key={year} value={String(year)}>
                           {year}
-                        </option>
+                        </SelectItem>
                       );
                     })}
-                  </select>
-                </div>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-
-            {/* Footer */}
-            <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-              <button
-                onClick={() => setShowClearIncidentsModal(false)}
-                className="px-5 py-3 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-colors duration-200"
-                disabled={cleanupLoading}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={async () => {
-                  try {
-                    toast.loading('Clearing incidents...', { id: 'clear-incidents' });
-
-                    if (clearScope === "all") {
-                      // Delete all incidents
-                      await clearAllIncidents();
-                    } else if (clearScope === "month_year") {
-                      const yearNumber = parseInt(clearTargetYear, 10);
-                      if (Number.isNaN(yearNumber)) {
-                        toast.error('Please select a valid year');
-                        return;
-                      }
-                      const monthIndex = new Date(`${clearTargetMonth} 1, ${yearNumber}`).getMonth();
-                      await clearIncidentsForMonthYear(monthIndex, yearNumber);
-                    } else {
-                      const yearNumber = parseInt(clearTargetYear, 10);
-                      if (Number.isNaN(yearNumber)) {
-                        toast.error('Please select a valid year');
-                        return;
-                      }
-                      await clearIncidentsForYear(yearNumber);
-                    }
-
-                    toast.dismiss('clear-incidents');
-                    setShowClearIncidentsModal(false);
-                  } catch (error) {
-                    toast.dismiss('clear-incidents');
-                  }
-                }}
-                className="px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition-colors duration-200"
-                disabled={cleanupLoading}
-              >
-                Clear Data
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowClearIncidentsModal(false)}
+              disabled={cleanupLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                try {
+                  toast.loading('Clearing incidents...', { id: 'clear-incidents' });
+
+                  if (clearScope === "all") {
+                    // Delete all incidents
+                    await clearAllIncidents();
+                  } else if (clearScope === "month_year") {
+                    const yearNumber = parseInt(clearTargetYear, 10);
+                    if (Number.isNaN(yearNumber)) {
+                      toast.error('Please select a valid year');
+                      return;
+                    }
+                    const monthIndex = new Date(`${clearTargetMonth} 1, ${yearNumber}`).getMonth();
+                    await clearIncidentsForMonthYear(monthIndex, yearNumber);
+                  } else {
+                    const yearNumber = parseInt(clearTargetYear, 10);
+                    if (Number.isNaN(yearNumber)) {
+                      toast.error('Please select a valid year');
+                      return;
+                    }
+                    await clearIncidentsForYear(yearNumber);
+                  }
+
+                  toast.dismiss('clear-incidents');
+                  setShowClearIncidentsModal(false);
+                } catch (error) {
+                  toast.dismiss('clear-incidents');
+                }
+              }}
+              disabled={cleanupLoading}
+            >
+              <Trash2 />
+              Clear data
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Bulk Delete Modal */}
-      {showBulkDeleteModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header */}
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-red-100">
-                    <Trash2 className="h-6 w-6 text-red-600" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900">Delete Data</h3>
+      <Dialog
+        open={showBulkDeleteModal}
+        onOpenChange={(open) => { if (!open) setShowBulkDeleteModal(false); }}
+      >
+        <DialogContent className="sm:max-w-md lg:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-100">
+                <Trash2 className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>Delete data</DialogTitle>
+                <DialogDescription>
+                  Choose what data you want to delete permanently. This action cannot be undone.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  toast.loading('Deleting selected month data...', { id: 'delete-selected-month' });
+
+                  // Get the selected month index (0-based)
+                  const monthNames = [
+                    "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"
+                  ];
+                  const monthIndex = monthNames.indexOf(selectedMonth);
+                  const yearNumber = parseInt(selectedYear, 10);
+
+                  if (monthIndex === -1 || Number.isNaN(yearNumber)) {
+                    toast.error('Invalid month or year selected');
+                    return;
+                  }
+
+                  await clearIncidentsForMonthYear(monthIndex, yearNumber);
+                  toast.dismiss('delete-selected-month');
+                  toast.success('Selected month data deleted successfully');
+                  setShowBulkDeleteModal(false);
+                } catch (error) {
+                  toast.dismiss('delete-selected-month');
+                  toast.error('Error deleting selected month data');
+                }
+              }}
+              disabled={cleanupLoading}
+              className="h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-amber-200 bg-amber-50/60 p-4 text-left hover:border-amber-300 hover:bg-amber-50"
+            >
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                <Calendar className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-amber-900">Delete selected month</div>
+                <div className="text-xs font-normal text-amber-700">Delete all incidents from {selectedMonth} {selectedYear}</div>
+              </div>
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  toast.loading('Deleting all data...', { id: 'delete-all-data' });
+                  await clearAllIncidents();
+                  toast.dismiss('delete-all-data');
+                  toast.success('All data deleted successfully');
+                  setShowBulkDeleteModal(false);
+                } catch (error) {
+                  toast.dismiss('delete-all-data');
+                  toast.error('Error deleting all data');
+                }
+              }}
+              disabled={cleanupLoading}
+              className="h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-rose-200 bg-rose-50/60 p-4 text-left hover:border-rose-300 hover:bg-rose-50"
+            >
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+                <Trash2 className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-rose-900">Delete all months</div>
+                <div className="flex items-center gap-1 text-xs font-normal text-rose-700">
+                  <AlertTriangle className="size-3.5 shrink-0" />
+                  Delete ALL incidents permanently from database
                 </div>
-                <button
-                  onClick={() => setShowBulkDeleteModal(false)}
-                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                  aria-label="Close"
-                >
-                  <X className="h-5 w-5 text-gray-500" />
-                </button>
               </div>
-            </div>
-
-            {/* Content */}
-            <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-600">
-                Choose what data you want to delete permanently. This action cannot be undone.
-              </p>
-
-              <div className="space-y-3">
-                <button
-                  onClick={async () => {
-                    try {
-                      toast.loading('Deleting selected month data...', { id: 'delete-selected-month' });
-                      
-                      // Get the selected month index (0-based)
-                      const monthNames = [
-                        "January", "February", "March", "April", "May", "June",
-                        "July", "August", "September", "October", "November", "December"
-                      ];
-                      const monthIndex = monthNames.indexOf(selectedMonth);
-                      const yearNumber = parseInt(selectedYear, 10);
-                      
-                      if (monthIndex === -1 || Number.isNaN(yearNumber)) {
-                        toast.error('Invalid month or year selected');
-                        return;
-                      }
-                      
-                      await clearIncidentsForMonthYear(monthIndex, yearNumber);
-                      toast.dismiss('delete-selected-month');
-                      toast.success('Selected month data deleted successfully');
-                      setShowBulkDeleteModal(false);
-                    } catch (error) {
-                      toast.dismiss('delete-selected-month');
-                      toast.error('Error deleting selected month data');
-                    }
-                  }}
-                  disabled={cleanupLoading}
-                  className="w-full flex items-center justify-center gap-3 p-4 border-2 border-orange-200 bg-orange-50 rounded-xl cursor-pointer hover:bg-orange-100 hover:border-orange-300 transition-all duration-200"
-                >
-                  <Calendar className="h-5 w-5 text-orange-600" />
-                  <div className="text-left">
-                    <div className="text-sm font-semibold text-orange-900">Delete Selected Month</div>
-                    <div className="text-xs text-orange-600">Delete all incidents from {selectedMonth} {selectedYear}</div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={async () => {
-                    try {
-                      toast.loading('Deleting all data...', { id: 'delete-all-data' });
-                      await clearAllIncidents();
-                      toast.dismiss('delete-all-data');
-                      toast.success('All data deleted successfully');
-                      setShowBulkDeleteModal(false);
-                    } catch (error) {
-                      toast.dismiss('delete-all-data');
-                      toast.error('Error deleting all data');
-                    }
-                  }}
-                  disabled={cleanupLoading}
-                  className="w-full flex items-center justify-center gap-3 p-4 border-2 border-red-200 bg-red-50 rounded-xl cursor-pointer hover:bg-red-100 hover:border-red-300 transition-all duration-200"
-                >
-                  <Trash2 className="h-5 w-5 text-red-600" />
-                  <div className="text-left">
-                    <div className="text-sm font-semibold text-red-900">Delete All Months</div>
-                    <div className="text-xs text-red-600">⚠️ Delete ALL incidents permanently from database</div>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-              <button
-                onClick={() => setShowBulkDeleteModal(false)}
-                className="px-5 py-3 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-colors duration-200"
-                disabled={cleanupLoading}
-              >
-                Cancel
-              </button>
-            </div>
+            </Button>
           </div>
-        </div>
-      )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowBulkDeleteModal(false)}
+              disabled={cleanupLoading}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Incident Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[95vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header with solid background */}
-            <div className="relative p-6 border-b bg-gray-50 border-gray-200">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-blue-100">
-                  <FileText className="h-6 w-6 text-blue-600" />
-                </div>
-                <h3 className="text-2xl font-bold transition-colors duration-300 text-gray-900">
-                  Add New Action Report
-              </h3>
+      <Dialog
+        open={showAddModal}
+        onOpenChange={(open) => { if (!open) setShowAddModal(false); }}
+      >
+        <DialogContent
+          className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl"
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          {/* Header */}
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <FileText className="size-5" />
               </div>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="absolute top-4 right-4 p-2 rounded-xl transition-all duration-300 hover:scale-110 text-gray-500 hover:text-gray-700 hover:bg-gray-100"
-              >
-                <X className="h-6 w-6" />
-              </button>
+              <div className="text-left">
+                <DialogTitle>Add new action report</DialogTitle>
+                <DialogDescription>Fields marked with * are required</DialogDescription>
+              </div>
             </div>
-            {/* Content with improved spacing and styling */}
-            <div className="p-8 overflow-y-auto max-h-[75vh]">
-              <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <Label htmlFor="incidentType" className="text-sm font-semibold text-gray-700">
-                    Department *
-                  </Label>
+          </DialogHeader>
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto p-6">
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="incidentType">Department *</Label>
                   <Select value={newIncident.incidentType} onValueChange={handleIncidentTypeChange}>
-                    <SelectTrigger id="incidentType" name="incidentType" className="mt-2">
+                    <SelectTrigger id="incidentType" name="incidentType" className="w-full">
                       <SelectValue placeholder="Select Incident Type" />
                     </SelectTrigger>
                     <SelectContent>
@@ -4462,15 +4444,14 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     </SelectContent>
                   </Select>
                   {newIncident.incidentType && newIncident.incidentType.startsWith("Other (") && (
-                    <p className="mt-1 text-xs transition-colors duration-300 text-blue-600">
-                      ✅ Formatted as: {newIncident.incidentType}
+                    <p className="flex items-center gap-1 text-xs text-primary">
+                      <CheckCircle className="size-3.5" />
+                      Formatted as: {newIncident.incidentType}
                     </p>
                   )}
                 </div>
-                <div>
-                  <Label htmlFor="date" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    When *
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="date">When *</Label>
                   <Input
                     id="date"
                     name="date"
@@ -4478,16 +4459,13 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     placeholder="Enter date and time (e.g., January 15, 2024 2:30 PM)"
                     value={newIncident.date}
                     onChange={(e) => setNewIncident({...newIncident, date: e.target.value})}
-                    className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                     autoComplete="off"
                   />
                 </div>
-                <div>
-                  <Label htmlFor="district" className="text-sm font-semibold text-gray-700">
-                    District *
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="district">District *</Label>
                   <Select value={newIncident.district} onValueChange={handleDistrictChange}>
-                    <SelectTrigger id="district" name="district" className="mt-2">
+                    <SelectTrigger id="district" name="district" className="w-full">
                       <SelectValue placeholder="Select District" />
                     </SelectTrigger>
                     <SelectContent>
@@ -4499,12 +4477,10 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     </SelectContent>
                   </Select>
                 </div>
-                <div>
-                  <Label htmlFor="municipality" className="text-sm font-semibold text-gray-700">
-                    Municipality *
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="municipality">Municipality *</Label>
                   <Select value={newIncident.municipality} onValueChange={(value) => setNewIncident({...newIncident, municipality: value})}>
-                    <SelectTrigger id="municipality" name="municipality" className="mt-2">
+                    <SelectTrigger id="municipality" name="municipality" className="w-full">
                       <SelectValue placeholder="Select Municipality" />
                     </SelectTrigger>
                     <SelectContent>
@@ -4516,56 +4492,45 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     </SelectContent>
                   </Select>
                 </div>
-                <div>
-                  <Label htmlFor="location" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    Where *
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="location">Where *</Label>
                   <Input
                     id="location"
                     name="location"
                     value={newIncident.location}
                     onChange={(e) => setNewIncident({...newIncident, location: e.target.value})}
                     placeholder="Enter specific location"
-                    className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                     autoComplete="street-address"
                   />
                 </div>
-                <div>
-                  <Label htmlFor="officer" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    Who *
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="officer">Who *</Label>
                   <Input
                     id="officer"
                     name="officer"
                     value={newIncident.officer}
                     onChange={(e) => setNewIncident({...newIncident, officer: e.target.value})}
                     placeholder="Enter officer name"
-                    className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                     autoComplete="name"
                   />
                 </div>
-                <div>
-                  <Label htmlFor="why" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    Why
-                  </Label>
+                <div className="space-y-2">
+                  <Label htmlFor="why">Why</Label>
                   <Input
                     id="why"
                     name="why"
                     value={newIncident.why}
                     onChange={(e) => setNewIncident({...newIncident, why: e.target.value})}
                     placeholder="Enter reason or cause"
-                    className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                     autoComplete="off"
                   />
                 </div>
               </div>
-              
+
               {/* What - Full Width */}
-              <div>
-                <Label htmlFor="what" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                  What *
-                </Label>
-                <textarea
+              <div className="space-y-2">
+                <Label htmlFor="what">What *</Label>
+                <Textarea
                   id="what"
                   name="what"
                   value={newIncident.description}
@@ -4573,146 +4538,132 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   placeholder="Enter incident description"
                   autoComplete="off"
                   rows={3}
-                  className="mt-2 w-full p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
+                  className="resize-none"
                 />
               </div>
-              
+
               {/* Action Taken Section - Full Width */}
-              <div className="border-t border-gray-200 pt-6">
-                <h4 className="text-lg font-semibold text-gray-900 mb-4">Action Taken</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <Label htmlFor="actionType" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                      Action Type *
-                    </Label>
-                    <select
-                      id="actionType"
-                      name="actionType"
-                      value={newIncident.actionType}
-                      onChange={(e) => setNewIncident({...newIncident, actionType: e.target.value})}
-                      className="mt-2 w-full p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
+              <div className="border-t pt-5">
+                <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" className="mb-4" />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="actionType">Action type *</Label>
+                    <Select
+                      value={newIncident.actionType || "__none__"}
+                      onValueChange={(value) => setNewIncident({...newIncident, actionType: value === "__none__" ? "" : value})}
                     >
-                      <option value="">Select Action</option>
-                      {actionTypes.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger id="actionType" name="actionType" className="w-full">
+                        <SelectValue placeholder="Select Action" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">Select Action</SelectItem>
+                        {actionTypes.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {type}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div>
-                    <Label htmlFor="assignedOfficer" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                      Assigned Officer
-                    </Label>
+                  <div className="space-y-2">
+                    <Label htmlFor="assignedOfficer">Assigned officer</Label>
                     <Input
                       id="assignedOfficer"
                       name="assignedOfficer"
                       placeholder="Enter assigned officer name"
                       value={newIncident.assignedOfficer}
                       onChange={(e) => setNewIncident({...newIncident, assignedOfficer: e.target.value})}
-                      className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                       autoComplete="name"
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="actionDate" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                      Action Date
-                    </Label>
+                  <div className="space-y-2">
+                    <Label htmlFor="actionDate">Action date</Label>
                     <Input
                       id="actionDate"
                       name="actionDate"
                       type="date"
                       value={newIncident.actionDate}
                       onChange={(e) => setNewIncident({...newIncident, actionDate: e.target.value})}
-                      className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                       autoComplete="off"
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="how" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                      How
-                    </Label>
+                  <div className="space-y-2">
+                    <Label htmlFor="how">How</Label>
                     <Input
                       id="how"
                       name="how"
                       value={newIncident.actionDescription}
                       onChange={(e) => setNewIncident({...newIncident, actionDescription: e.target.value})}
                       placeholder="Enter action method"
-                      className="mt-2 p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
                       autoComplete="off"
                     />
                   </div>
                 </div>
-                <div className="mt-6">
-                  <Label htmlFor="actionDescription" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    Action Description
-                  </Label>
-                  <textarea
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor="actionDescription">Action description</Label>
+                  <Textarea
                     id="actionDescription"
                     name="actionDescription"
                     placeholder="Describe the action taken in detail..."
                     value={newIncident.actionDescription}
                     onChange={(e) => setNewIncident({...newIncident, actionDescription: e.target.value})}
                     rows={3}
-                    className="mt-2 w-full p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
+                    className="resize-none"
                   />
                 </div>
               </div>
-              
+
               {/* Other Information - Full Width */}
-              <div>
-                  <Label htmlFor="otherInfo" className="text-sm font-semibold transition-colors duration-300 text-gray-700">
-                    Other Information
-                  </Label>
-                  <textarea
-                    id="otherInfo"
-                    name="otherInfo"
-                    value={newIncident.followUpNotes}
-                    onChange={(e) => setNewIncident({...newIncident, followUpNotes: e.target.value})}
-                    placeholder="Additional details and notes..."
-                    rows={4}
-                    className="mt-2 w-full p-3 rounded-xl border-2 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500 hover:border-gray-400"
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="otherInfo">Other information</Label>
+                <Textarea
+                  id="otherInfo"
+                  name="otherInfo"
+                  value={newIncident.followUpNotes}
+                  onChange={(e) => setNewIncident({...newIncident, followUpNotes: e.target.value})}
+                  placeholder="Additional details and notes..."
+                  rows={4}
+                  className="resize-none"
+                />
               </div>
-            </div>
-            {/* Footer with solid background */}
-            <div className="flex justify-end gap-4 p-6 border-t border-gray-200 bg-gray-50">
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="px-6 py-3 rounded-xl font-semibold transition-all duration-300 hover:scale-105 border border-gray-300 text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddIncident}
-                className="px-6 py-3 rounded-xl font-semibold transition-all duration-300 hover:scale-105 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg hover:shadow-xl flex items-center"
-              >
-                <Save className="w-5 h-5 mr-2" />
-                Save Report
-              </button>
             </div>
           </div>
-        </div>
-      )}
+          {/* Footer */}
+          <DialogFooter className="border-t bg-slate-50 p-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowAddModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleAddIncident}>
+              <Save />
+              Save report
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* Summary Insights Modal */}
-      {showSummaryModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+      <Dialog
+        open={showSummaryModal}
+        onOpenChange={(open) => { if (!open) setShowSummaryModal(false); }}
+      >
+        <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl lg:max-w-6xl">
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg transition-all duration-300 bg-blue-100 border border-blue-200">
-                <BarChart3 className="w-6 h-6 transition-colors duration-300 text-blue-600" />
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                  <BarChart3 className="size-5" />
                 </div>
-                <div>
-                <h3 className="text-2xl font-bold transition-colors duration-300 text-gray-900">
-                    Summary Insights
-                  </h3>
-                <p className="text-sm transition-colors duration-300 text-gray-600">Comprehensive analysis of incident data</p>
+                <div className="text-left">
+                  <DialogTitle>Summary insights</DialogTitle>
+                  <DialogDescription>Comprehensive analysis of incident data</DialogDescription>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     const insights = generateSummaryInsights();
                     alert(`Detection Test Results:
@@ -4725,732 +4676,548 @@ Top District: ${insights.topDistrict}
 Top Municipality: ${insights.topMunicipality}
 Top Location: ${insights.topLocation}`);
                   }}
-                  className="p-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition-colors duration-200"
                   title="Test Detection"
                 >
-                  <Zap className="w-5 h-5" />
-                </button>
-                <button
+                  <Zap />
+                  Test detection
+                </Button>
+                <Button
+                  size="sm"
                   onClick={exportSummaryToPDF}
-                  className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors duration-200"
                   title="Export to PDF"
                 >
-                  <Download className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={() => setShowSummaryModal(false)}
-                  className="p-2 rounded-lg transition-all duration-300 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-gray-700"
-                >
-                  <X className="h-6 w-6" />
-                </button>
+                  <Download />
+                  Export PDF
+                </Button>
               </div>
             </div>
-            <div className="p-6 overflow-y-auto max-h-[75vh]">
-              {(() => {
-                const insights = generateSummaryInsights(filteredIncidents);
-                return (
-                  <div className="space-y-8">
-                    {/* Overview Section */}
-                    <div 
-                      className="p-6 rounded-xl border-2 bg-blue-50 border-blue-200">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="p-2 rounded-lg bg-blue-100">
-                          <AlertCircle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <h3 className="text-xl font-bold text-gray-900">📊 Data Overview {selectedMonth !== "all" && `(${selectedMonth})`}</h3>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                        <div className="p-4 rounded-lg bg-blue-100">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 rounded-full bg-blue-200">
-                              <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            </div>
-                            <p className="text-sm font-medium text-blue-600">Total Incidents</p>
-                          </div>
-                          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{insights.totalIncidents}</p>
-                          <p className="text-xs text-gray-600"></p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-red-100">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 rounded-full bg-red-200">
-                              <Shield className="w-4 h-4 text-red-600 dark:text-red-400" />
-                            </div>
-                            <p className="text-sm font-medium text-red-600">Drugs</p>
-                          </div>
-                          <p className="text-2xl font-bold text-red-600 dark:text-red-400">{insights.drugsIncidents}</p>
-                          <p className="text-xs text-gray-600">Drug-related incidents</p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-gray-100">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 rounded-full bg-gray-200">
-                              <MoreHorizontal className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-                            </div>
-                            <p className="text-sm font-medium text-gray-600">Others</p>
-                          </div>
-                          <p className="text-2xl font-bold text-gray-600 dark:text-gray-400">{insights.othersIncidents}</p>
-                          <p className="text-xs text-gray-600">Other incident types</p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-orange-100">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 rounded-full bg-orange-200">
-                              <Car className="w-4 h-4 text-orange-600 dark:text-orange-400" />
-                            </div>
-                            <p className="text-sm font-medium text-orange-600">Accidents</p>
-                          </div>
-                          <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{insights.accidentsIncidents}</p>
-                          <div className="mt-2 space-y-1">
-                            <div className="flex justify-between text-xs">
-                              <span className="text-gray-600">Traffic:</span>
-                              <span className="font-medium text-orange-600 dark:text-orange-400">{insights.trafficAccidents}</span>
-                        </div>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-gray-600">Other:</span>
-                              <span className="font-medium text-orange-600 dark:text-orange-400">{insights.otherAccidents}</span>
-                      </div>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto bg-canvas p-6">
+            {(() => {
+              const insights = generateSummaryInsights(filteredIncidents);
+              const districtCards = [
+                { key: '1ST DISTRICT', tone: 'blue', searches: 'Abucay, Orani, Samal, Hermosa' },
+                { key: '2ND DISTRICT', tone: 'emerald', searches: 'Balanga City, Pilar, Orion, Limay' },
+                { key: '3RD DISTRICT', tone: 'violet', searches: 'Bagac, Dinalupihan, Mariveles, Morong' },
+              ];
+              return (
+                <div className="space-y-6">
+                  {/* Overview Section */}
+                  <div className="space-y-3">
+                    <SectionTitle
+                      icon={AlertCircle}
+                      tone="blue"
+                      title={<>Data overview {selectedMonth !== "all" && `(${selectedMonth})`}</>}
+                    />
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+                      <StatCard label="Total incidents" value={insights.totalIncidents} icon={FileText} tone="blue" />
+                      <StatCard label="Drugs" value={insights.drugsIncidents} hint="Drug-related incidents" icon={Shield} tone="rose" />
+                      <StatCard label="Others" value={insights.othersIncidents} hint="Other incident types" icon={MoreHorizontal} tone="slate" />
+                      <StatCard
+                        label="Accidents"
+                        value={insights.accidentsIncidents}
+                        icon={Car}
+                        tone="amber"
+                        footer={
+                          <>
+                            <span>Traffic: <strong className="font-semibold text-slate-700">{insights.trafficAccidents}</strong></span>
+                            <span>Other: <strong className="font-semibold text-slate-700">{insights.otherAccidents}</strong></span>
+                          </>
+                        }
+                      />
+                      <StatCard label="Action taken" value={insights.actionTakenIncidents} hint="Actions completed" icon={CheckCircle} tone="emerald" />
                     </div>
-                          <p className="text-xs mt-2 text-gray-600">Accident breakdown</p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-yellow-100">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 rounded-full bg-yellow-200">
-                              <CheckCircle className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
-                            </div>
-                            <p className="text-sm font-medium text-yellow-600">Action Taken</p>
-                          </div>
-                          <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">{insights.actionTakenIncidents}</p>
-                          <p className="text-xs text-gray-600">Actions completed</p>
-                        </div>
-                      </div>
-                    </div>
-                    {/* Three Districts Analysis */}
-                    <div className="p-6 rounded-xl border-2 bg-green-50 border-green-200">
-                      <div className="flex items-center gap-3 mb-6">
-                        <div className="p-2 rounded-lg bg-green-100">
-                          <MapPin className="w-6 h-6 text-green-600 dark:text-green-400" />
-                        </div>
-                        <h3 className="text-xl font-bold text-gray-900">🗺️ Three Districts Analysis</h3>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* 1ST DISTRICT */}
-                        <div className="p-4 rounded-lg border-2 bg-blue-100 border-blue-200">
-                          <div className="flex items-center gap-2 mb-3">
-                            <div className="w-3 h-3 rounded-full bg-blue-600"></div>
-                            <h4 className="font-bold text-gray-900">1ST DISTRICT</h4>
-                          </div>
-                          <div className="space-y-3">
+                  </div>
+                  {/* Three Districts Analysis */}
+                  <Card className="gap-0 py-0">
+                    <CardContent className="space-y-5 p-5">
+                      <SectionTitle icon={MapPin} tone="emerald" title="Three districts analysis" />
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        {districtCards.map(({ key, tone: districtTone, searches }) => (
+                          <div key={key} className="space-y-3 rounded-xl border p-4">
+                            <Dot tone={districtTone} className="text-sm font-semibold text-slate-900">{key}</Dot>
                             <div className="text-center">
-                              <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{insights.threeDistricts['1ST DISTRICT'].count}</p>
-                              <p className="text-sm text-gray-600">Incidents Detected</p>
+                              <p className="text-3xl font-bold tabular-nums text-slate-900">{insights.threeDistricts[key].count}</p>
+                              <p className="text-xs text-muted-foreground">Incidents detected</p>
                             </div>
-                            <div className="p-3 rounded-lg bg-blue-50">
-                              <p className="text-sm font-semibold mb-2 text-blue-700">📍 Detected Municipalities:</p>
-                              {insights.threeDistricts['1ST DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                <div className="space-y-1">
-                                  {insights.threeDistricts['1ST DISTRICT'].detectedMunicipalities.map((municipality, index) => (
-                                    <div key={index} className="text-xs px-2 py-1 rounded bg-blue-200 text-blue-800">
-                                      ✓ {municipality}
-                                    </div>
+                            <div className="rounded-lg bg-slate-50 p-3">
+                              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                                <MapPin className="size-3.5" />
+                                Detected municipalities
+                              </p>
+                              {insights.threeDistricts[key].detectedMunicipalities.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {insights.threeDistricts[key].detectedMunicipalities.map((municipality, index) => (
+                                    <ToneBadge key={index} tone={districtTone} icon={CheckCircle}>
+                                      {municipality}
+                                    </ToneBadge>
                                   ))}
                                 </div>
                               ) : (
-                                <p className="text-xs text-gray-500">No municipalities detected</p>
+                                <p className="text-xs text-muted-foreground">No municipalities detected</p>
                               )}
                             </div>
-                            <div className="text-xs p-2 rounded bg-gray-100 text-gray-600">
-                              <p className="font-semibold mb-1">🔍 How it works:</p>
-                              <p>Searches for: Abucay, Orani, Samal, Hermosa</p>
+                            <div className="rounded-lg border border-dashed p-2.5 text-xs text-muted-foreground">
+                              <p className="mb-1 flex items-center gap-1.5 font-semibold text-slate-700">
+                                <Search className="size-3.5" />
+                                How it works
+                              </p>
+                              <p>Searches for: {searches}</p>
                               <p>in location descriptions</p>
                             </div>
                           </div>
-                        </div>
-                        {/* 2ND DISTRICT */}
-                        <div className="p-4 rounded-lg border-2 bg-green-100 border-green-200">
-                          <div className="flex items-center gap-2 mb-3">
-                            <div className="w-3 h-3 rounded-full bg-green-600"></div>
-                            <h4 className="font-bold text-gray-900">2ND DISTRICT</h4>
-                          </div>
-                          <div className="space-y-3">
-                            <div className="text-center">
-                              <p className="text-3xl font-bold text-green-600 dark:text-green-400">{insights.threeDistricts['2ND DISTRICT'].count}</p>
-                              <p className="text-sm text-gray-600">Incidents Detected</p>
-                            </div>
-                            <div className="p-3 rounded-lg bg-green-50">
-                              <p className="text-sm font-semibold mb-2 text-green-700">📍 Detected Municipalities:</p>
-                              {insights.threeDistricts['2ND DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                <div className="space-y-1">
-                                  {insights.threeDistricts['2ND DISTRICT'].detectedMunicipalities.map((municipality, index) => (
-                                    <div key={index} className="text-xs px-2 py-1 rounded bg-green-200 text-green-800">
-                                      ✓ {municipality}
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-gray-500">No municipalities detected</p>
-                              )}
-                            </div>
-                            <div className="text-xs p-2 rounded bg-gray-100 text-gray-600">
-                              <p className="font-semibold mb-1">🔍 How it works:</p>
-                              <p>Searches for: Balanga City, Pilar, Orion, Limay</p>
-                              <p>in location descriptions</p>
-                            </div>
-                          </div>
-                        </div>
-                        {/* 3RD DISTRICT */}
-                        <div className="p-4 rounded-lg border-2 bg-purple-100 border-purple-200">
-                          <div className="flex items-center gap-2 mb-3">
-                            <div className="w-3 h-3 rounded-full bg-purple-600"></div>
-                            <h4 className="font-bold text-gray-900">3RD DISTRICT</h4>
-                          </div>
-                          <div className="space-y-3">
-                            <div className="text-center">
-                              <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">{insights.threeDistricts['3RD DISTRICT'].count}</p>
-                              <p className="text-sm text-gray-600">Incidents Detected</p>
-                            </div>
-                            <div className="p-3 rounded-lg bg-purple-50">
-                              <p className="text-sm font-semibold mb-2 text-purple-700">📍 Detected Municipalities:</p>
-                              {insights.threeDistricts['3RD DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                <div className="space-y-1">
-                                  {insights.threeDistricts['3RD DISTRICT'].detectedMunicipalities.map((municipality, index) => (
-                                    <div key={index} className="text-xs px-2 py-1 rounded bg-purple-200 text-purple-800">
-                                      ✓ {municipality}
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-gray-500">No municipalities detected</p>
-                              )}
-                            </div>
-                            <div className="text-xs p-2 rounded bg-gray-100 text-gray-600">
-                              <p className="font-semibold mb-1">🔍 How it works:</p>
-                              <p>Searches for: Bagac, Dinalupihan, Mariveles, Morong</p>
-                              <p>in location descriptions</p>
-                            </div>
-                          </div>
-                        </div>
+                        ))}
                       </div>
                       {/* Explanation Section */}
-                      <div className="mt-6 p-4 rounded-lg bg-gray-50 border border-gray-200">
-                        <div className="flex items-center gap-2 mb-3">
-                          <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                          <h4 className="font-bold text-gray-900">💡 How Detection Works</h4>
+                      <div className="rounded-xl border bg-slate-50 p-4">
+                        <div className="mb-3 flex items-center gap-2">
+                          <AlertCircle className="size-4 text-primary" />
+                          <h4 className="text-sm font-semibold text-slate-900">How detection works</h4>
                         </div>
-                        <div className="text-sm space-y-2 text-gray-600">
-                          <p>• <strong>Location Analysis:</strong> The system reads the "Location" field from each incident</p>
-                          <p>• <strong>Municipality Search:</strong> It searches for municipality names within the location text</p>
-                          <p>• <strong>District Assignment:</strong> Each municipality is automatically assigned to its correct district</p>
-                          <p>• <strong>Counting:</strong> Incidents are counted based on detected municipalities, not the district field</p>
-                          <p>• <strong>Example:</strong> "Brgy. Mabuco, Hermosa, Bataan" → Detects "Hermosa" → Counts as 1ST DISTRICT</p>
+                        <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-600">
+                          <li><strong className="font-semibold text-slate-800">Location Analysis:</strong> The system reads the "Location" field from each incident</li>
+                          <li><strong className="font-semibold text-slate-800">Municipality Search:</strong> It searches for municipality names within the location text</li>
+                          <li><strong className="font-semibold text-slate-800">District Assignment:</strong> Each municipality is automatically assigned to its correct district</li>
+                          <li><strong className="font-semibold text-slate-800">Counting:</strong> Incidents are counted based on detected municipalities, not the district field</li>
+                          <li><strong className="font-semibold text-slate-800">Example:</strong> "Brgy. Mabuco, Hermosa, Bataan" → Detects "Hermosa" → Counts as 1ST DISTRICT</li>
+                        </ul>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  {/* Three Districts Overview */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Three districts overview</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        {districtCards.map(({ key }) => (
+                          <div key={key} className="rounded-xl border p-4 text-center">
+                            <div className="mb-2 flex items-center justify-center gap-2">
+                              <Building2 className="size-4 text-slate-500" />
+                              <span className="text-sm font-semibold text-slate-800">{key}</span>
+                            </div>
+                            <p className="text-3xl font-bold tabular-nums text-slate-900">{insights.threeDistricts[key].count}</p>
+                            <p className="text-xs text-muted-foreground">Incidents</p>
+                            <div className="mt-2 text-xs text-slate-600">
+                              <p className="font-semibold">Detected municipalities:</p>
+                              {insights.threeDistricts[key].detectedMunicipalities.length > 0 ? (
+                                <p>{insights.threeDistricts[key].detectedMunicipalities.join(', ')}</p>
+                              ) : (
+                                <p>No municipalities detected in locations</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  {/* Incident Type Analysis */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Incident type analysis</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {/* Summary Total */}
+                      <div className="mb-4 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+                        <span className="text-sm font-semibold text-slate-800">Total incidents by type</span>
+                        <Badge className="px-3 py-1 text-sm">
+                          {Object.values(insights.incidentTypeCounts).reduce((sum, count) => sum + count, 0)} Total
+                        </Badge>
+                      </div>
+                      <div className="space-y-2">
+                        {Object.entries(insights.incidentTypeCounts)
+                          .sort(([,a], [,b]) => b - a)
+                          .map(([type, count]) => (
+                            <div key={type} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                              <span className="text-sm font-medium text-slate-700">{type}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs tabular-nums text-muted-foreground">
+                                  {((count / Object.values(insights.incidentTypeCounts).reduce((sum, c) => sum + c, 0)) * 100).toFixed(1)}%
+                                </span>
+                                <ToneBadge tone="blue">
+                                  {count} incidents
+                                </ToneBadge>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  {/* Location Analysis */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Location analysis</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        {/* Top Municipalities */}
+                        <div>
+                          <h4 className="mb-3 text-sm font-semibold text-slate-700">Top municipalities</h4>
+                          <div className="space-y-2">
+                            {insights.topMunicipalities.length > 0 ? (
+                              insights.topMunicipalities.map((item, index) => (
+                                <div key={item.municipality} className="flex items-center justify-between gap-3 rounded-lg border p-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="flex size-6 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">#{index + 1}</span>
+                                    <span className="text-sm font-medium text-slate-700">{item.municipality}</span>
+                                  </div>
+                                  <ToneBadge tone="blue">
+                                    {item.count} incidents
+                                  </ToneBadge>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="py-4 text-center text-sm text-muted-foreground">
+                                No municipality data available
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {/* Top Specific Locations */}
+                        <div>
+                          <h4 className="mb-3 text-sm font-semibold text-slate-700">Top specific locations</h4>
+                          <div className="space-y-2">
+                            {insights.topLocations.length > 0 ? (
+                              insights.topLocations.map((item, index) => (
+                                <div key={item.location} className="flex items-center justify-between gap-3 rounded-lg border p-2.5">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">#{index + 1}</span>
+                                    <span className="truncate text-sm font-medium text-slate-700" title={item.location}>
+                                      {item.location.length > 25 ? item.location.substring(0, 25) + '...' : item.location}
+                                    </span>
+                                  </div>
+                                  <ToneBadge tone="emerald">
+                                    {item.count} incidents
+                                  </ToneBadge>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="py-4 text-center text-sm text-muted-foreground">
+                                No location data available
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    {/* Three Districts Overview */}
-                    <Card className="backdrop-blur-sm border-0 shadow-lg ${
-                      bg-white/80
-                    }">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-semibold transition-colors duration-300 text-gray-900">Three Districts Overview</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div className="text-center p-4 rounded-lg bg-blue-100 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
-                            <div className="flex items-center justify-center mb-2">
-                              <Building2 className="w-6 h-6 text-blue-600 dark:text-blue-400 mr-2" />
-                              <span className="font-semibold text-blue-700 dark:text-blue-300">1ST DISTRICT</span>
+                    </CardContent>
+                  </Card>
+                  {/* District Analysis */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">District activity</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {Object.entries(insights.districtCounts)
+                          .sort(([,a], [,b]) => b - a)
+                          .map(([district, count]) => (
+                            <div key={district} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                              <span className="text-sm font-medium text-slate-700">{district}</span>
+                              <ToneBadge tone="emerald">
+                                {count} incidents
+                              </ToneBadge>
                             </div>
-                            <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{insights.threeDistricts['1ST DISTRICT'].count}</p>
-                            <p className="text-sm transition-colors duration-300 text-gray-600">Incidents</p>
-                            <div className="mt-2 space-y-1">
-                              <div className="text-xs text-blue-600 dark:text-blue-400">
-                                <p className="font-semibold">Detected Municipalities:</p>
-                                {insights.threeDistricts['1ST DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                  <p>{insights.threeDistricts['1ST DISTRICT'].detectedMunicipalities.join(', ')}</p>
-                                ) : (
-                                  <p>No municipalities detected in locations</p>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-center p-4 rounded-lg bg-green-100 dark:bg-green-900/30 border border-green-200 dark:border-green-700">
-                            <div className="flex items-center justify-center mb-2">
-                              <Building2 className="w-6 h-6 text-green-600 dark:text-green-400 mr-2" />
-                              <span className="font-semibold text-green-700 dark:text-green-300">2ND DISTRICT</span>
-                            </div>
-                            <p className="text-3xl font-bold text-green-600 dark:text-green-400">{insights.threeDistricts['2ND DISTRICT'].count}</p>
-                            <p className="text-sm transition-colors duration-300 text-gray-600">Incidents</p>
-                            <div className="mt-2 space-y-1">
-                              <div className="text-xs text-green-600 dark:text-green-400">
-                                <p className="font-semibold">Detected Municipalities:</p>
-                                {insights.threeDistricts['2ND DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                  <p>{insights.threeDistricts['2ND DISTRICT'].detectedMunicipalities.join(', ')}</p>
-                                ) : (
-                                  <p>No municipalities detected in locations</p>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-center p-4 rounded-lg bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
-                            <div className="flex items-center justify-center mb-2">
-                              <Building2 className="w-6 h-6 text-purple-600 dark:text-purple-400 mr-2" />
-                              <span className="font-semibold text-purple-700 dark:text-purple-300">3RD DISTRICT</span>
-                            </div>
-                            <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">{insights.threeDistricts['3RD DISTRICT'].count}</p>
-                            <p className="text-sm transition-colors duration-300 text-gray-600">Incidents</p>
-                            <div className="mt-2 space-y-1">
-                              <div className="text-xs text-purple-600 dark:text-purple-400">
-                                <p className="font-semibold">Detected Municipalities:</p>
-                                {insights.threeDistricts['3RD DISTRICT'].detectedMunicipalities.length > 0 ? (
-                                  <p>{insights.threeDistricts['3RD DISTRICT'].detectedMunicipalities.join(', ')}</p>
-                                ) : (
-                                  <p>No municipalities detected in locations</p>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                    {/* Incident Type Analysis */}
-                    <Card className="backdrop-blur-sm border-0 shadow-lg ${
-                      bg-white/80
-                    }">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-semibold transition-colors duration-300 ${
-                          text-gray-900
-                        }">Incident Type Analysis</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {/* Summary Total */}
-                        <div className="mb-4 p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                          <div className="flex items-center justify-between">
-                            <span className="text-lg font-semibold transition-colors duration-300 ${
-                              text-blue-700
-                            }">Total Incidents by Type</span>
-                            <Badge variant="secondary" className="bg-blue-600 text-white dark:bg-blue-500 dark:text-white text-lg px-4 py-2">
-                              {Object.values(insights.incidentTypeCounts).reduce((sum, count) => sum + count, 0)} Total
-                            </Badge>
-                          </div>
-                        </div>
+                          ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  {/* Monthly Trends */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Calendar className="size-4 text-slate-500" />
+                        Monthly trends
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {Object.keys(insights.monthlyCounts).length > 0 ? (
                         <div className="space-y-3">
-                          {Object.entries(insights.incidentTypeCounts)
-                            .sort(([,a], [,b]) => b - a)
-                            .map(([type, count]) => (
-                              <div key={type} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
-                                <span className="font-medium transition-colors duration-300 ${
-                                  text-gray-700
-                                }">{type}</span>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm transition-colors duration-300 ${
-                                    text-gray-500
-                                  }">
-                                    {((count / Object.values(insights.incidentTypeCounts).reduce((sum, c) => sum + c, 0)) * 100).toFixed(1)}%
-                                  </span>
-                                  <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                          {/* Summary */}
+                          <div className="flex items-center justify-between rounded-lg border border-violet-100 bg-violet-50/60 p-3">
+                            <span className="text-sm font-medium text-slate-700">Most active month</span>
+                            <ToneBadge tone="violet">
+                              {insights.highestMonth}
+                            </ToneBadge>
+                          </div>
+                          {/* Monthly Breakdown */}
+                          <div className="space-y-2">
+                            {Object.entries(insights.monthlyCounts)
+                              .sort(([a], [b]) => {
+                                const monthOrder = [
+                                  'January', 'February', 'March', 'April', 'May', 'June',
+                                  'July', 'August', 'September', 'October', 'November', 'December'
+                                ];
+                                return monthOrder.indexOf(a) - monthOrder.indexOf(b);
+                              })
+                              .map(([month, count]) => (
+                                <div key={month} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                                  <Dot tone={month === insights.highestMonth ? 'violet' : 'slate'} className="text-sm font-medium text-slate-700">
+                                    {month}
+                                  </Dot>
+                                  <ToneBadge tone="violet">
                                     {count} incidents
-                                  </Badge>
+                                  </ToneBadge>
                                 </div>
-                              </div>
-                            ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    {/* Location Analysis */}
-                    <Card className="backdrop-blur-sm border-0 shadow-lg ${
-                      bg-white/80
-                    }">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-semibold transition-colors duration-300 ${
-                          text-gray-900
-                        }">Location Analysis</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                          {/* Top Municipalities */}
-                          <div>
-                            <h4 className="text-md font-semibold mb-3 transition-colors duration-300 ${
-                              text-gray-700
-                            }">Top Municipalities</h4>
-                            <div className="space-y-2">
-                              {insights.topMunicipalities.length > 0 ? (
-                                insights.topMunicipalities.map((item, index) => (
-                                  <div key={item.municipality} className="flex items-center justify-between p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-sm font-medium transition-colors duration-300 ${
-                                        text-blue-700
-                                      }">#{index + 1}</span>
-                                      <span className="font-medium transition-colors duration-300 ${
-                                        text-gray-700
-                                      }">{item.municipality}</span>
-                                    </div>
-                                    <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
-                                      {item.count} incidents
-                                    </Badge>
-                                  </div>
-                                ))
-                              ) : (
-                                <div className="text-center py-4 text-sm transition-colors duration-300 ${
-                                  text-gray-500
-                                }">
-                                  No municipality data available
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          {/* Top Specific Locations */}
-                          <div>
-                            <h4 className="text-md font-semibold mb-3 transition-colors duration-300 ${
-                              text-gray-700
-                            }">Top Specific Locations</h4>
-                            <div className="space-y-2">
-                              {insights.topLocations.length > 0 ? (
-                                insights.topLocations.map((item, index) => (
-                                  <div key={item.location} className="flex items-center justify-between p-2 rounded-lg bg-green-50 dark:bg-green-900/20">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-sm font-medium transition-colors duration-300 ${
-                                        text-green-700
-                                      }">#{index + 1}</span>
-                                      <span className="font-medium transition-colors duration-300 ${
-                                        text-gray-700
-                                      }" title={item.location}>
-                                        {item.location.length > 25 ? item.location.substring(0, 25) + '...' : item.location}
-                                      </span>
-                                    </div>
-                                    <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                      {item.count} incidents
-                                    </Badge>
-                                  </div>
-                                ))
-                              ) : (
-                                <div className="text-center py-4 text-sm transition-colors duration-300 ${
-                                  text-gray-500
-                                }">
-                                  No location data available
-                                </div>
-                              )}
-                            </div>
+                              ))}
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                    {/* District Analysis */}
-                    <Card className="backdrop-blur-sm border-0 shadow-lg ${
-                      bg-white/80
-                    }">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-semibold transition-colors duration-300 ${
-                          text-gray-900
-                        }">District Activity</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="space-y-3">
-                          {Object.entries(insights.districtCounts)
-                            .sort(([,a], [,b]) => b - a)
-                            .map(([district, count]) => (
-                              <div key={district} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
-                                <span className="font-medium transition-colors duration-300 ${
-                                  text-gray-700
-                                }">{district}</span>
-                                <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                  {count} incidents
-                                </Badge>
-                              </div>
-                            ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    {/* Monthly Trends */}
-                    <Card className="backdrop-blur-sm border-0 shadow-lg bg-white/80">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-semibold transition-colors duration-300 text-gray-900">📅 Monthly Trends</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {Object.keys(insights.monthlyCounts).length > 0 ? (
-                          <div className="space-y-3">
-                            {/* Summary */}
-                            <div className="p-3 rounded-lg bg-purple-50">
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium transition-colors duration-300 text-purple-700">Most Active Month</span>
-                                <Badge variant="secondary" className="bg-purple-600 text-white dark:bg-purple-500">
-                                  {insights.highestMonth}
-                                </Badge>
-                              </div>
-                            </div>
-                            {/* Monthly Breakdown */}
-                            <div className="space-y-2">
-                              {Object.entries(insights.monthlyCounts)
-                                .sort(([a], [b]) => {
-                                  const monthOrder = [
-                                    'January', 'February', 'March', 'April', 'May', 'June',
-                                    'July', 'August', 'September', 'October', 'November', 'December'
-                                  ];
-                                  return monthOrder.indexOf(a) - monthOrder.indexOf(b);
-                                })
-                                .map(([month, count]) => (
-                                  <div key={month} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
-                                    <div className="flex items-center gap-3">
-                                      <div className={`w-2 h-2 rounded-full ${
-                                        month === insights.highestMonth ? 'bg-purple-600' : 'bg-gray-400'
-                                      }`}></div>
-                                      <span className="font-medium transition-colors duration-300 ${
-                                        text-gray-700
-                                      }">{month}</span>
-                                    </div>
-                                    <Badge variant="secondary" className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300">
-                                      {count} incidents
-                                    </Badge>
-                                  </div>
-                                ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="text-center py-6 transition-colors duration-300 text-gray-500">
-                            <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-400" />
-                            <p className="text-sm">No monthly data available</p>
-                            <p className="text-xs mt-1">Add incidents with dates to see monthly trends</p>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </div>
-                );
-              })()}
-            </div>
-            <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-              <button
-                onClick={() => setShowSummaryModal(false)}
-                className="px-4 py-2 border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors duration-200"
-              >
-                Close
-              </button>
-            </div>
+                      ) : (
+                        <EmptyState
+                          icon={Calendar}
+                          title="No monthly data available"
+                          description="Add incidents with dates to see monthly trends"
+                        />
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              );
+            })()}
           </div>
-        </div>
-      )}
+          <DialogFooter className="border-t bg-slate-50 p-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowSummaryModal(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* PDF Edit Modal */}
-      {showPdfEditModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold transition-colors duration-300 text-gray-900">
-                  📄 Edit PDF Report
-                </h2>
-                <button
-                  onClick={() => setShowPdfEditModal(false)}
-                  className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-colors duration-200"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      <Dialog
+        open={showPdfEditModal}
+        onOpenChange={(open) => { if (!open) setShowPdfEditModal(false); }}
+      >
+        <DialogContent
+          className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl"
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <FileText className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>Edit PDF report</DialogTitle>
+                <DialogDescription>Set the memorandum details and choose which sections to include</DialogDescription>
               </div>
             </div>
-            <div className="p-6 space-y-6">
-              {/* Memorandum Details */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-medium transition-colors duration-300 text-gray-900">Memorandum Details</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="for" className="transition-colors duration-300 text-gray-700">FOR:</Label>
-                    <Input
-                      id="for"
-                      name="for"
-                      value={pdfReportData.memorandum.for}
-                      onChange={(e) => setPdfReportData(prev => ({
-                        ...prev,
-                        memorandum: { ...prev.memorandum, for: e.target.value }
-                      }))}
-                      className="mt-1 transition-colors duration-300 bg-white border-gray-300"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="from" className="transition-colors duration-300 text-gray-700">FROM:</Label>
-                    <Input
-                      id="from"
-                      name="from"
-                      value={pdfReportData.memorandum.from}
-                      onChange={(e) => setPdfReportData(prev => ({
-                        ...prev,
-                        memorandum: { ...prev.memorandum, from: e.target.value }
-                      }))}
-                      className="mt-1 transition-colors duration-300 bg-white border-gray-300"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div>
-                          <Label htmlFor="memo-date" className="transition-colors duration-300 text-gray-700">DATE:</Label>
-                    <Input
-                      id="memo-date"
-                      name="memo-date"
-                      value={pdfReportData.memorandum.date}
-                      onChange={(e) => setPdfReportData(prev => ({
-                        ...prev,
-                        memorandum: { ...prev.memorandum, date: e.target.value }
-                      }))}
-                      className="mt-1 transition-colors duration-300 bg-white border-gray-300"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="subject" className="transition-colors duration-300 text-gray-700">SUBJECT:</Label>
-                    <Input
-                      id="subject"
-                      name="subject"
-                      value={pdfReportData.memorandum.subject}
-                      autoComplete="off"
-                      onChange={(e) => setPdfReportData(prev => ({
-                        ...prev,
-                        memorandum: { ...prev.memorandum, subject: e.target.value }
-                      }))}
-                      className="mt-1 transition-colors duration-300 bg-white border-gray-300"
-                    />
-                  </div>
+          </DialogHeader>
+          <div className="flex-1 space-y-6 overflow-y-auto p-6">
+            {/* Memorandum Details */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-slate-900">Memorandum details</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="for">FOR:</Label>
+                  <Input
+                    id="for"
+                    name="for"
+                    value={pdfReportData.memorandum.for}
+                    onChange={(e) => setPdfReportData(prev => ({
+                      ...prev,
+                      memorandum: { ...prev.memorandum, for: e.target.value }
+                    }))}
+                    autoComplete="off"
+                  />
                 </div>
-              </div>
-              {/* Section Selection */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-medium transition-colors duration-300 text-gray-900">Include Sections</h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {Object.entries(pdfReportData.includeSections).map(([section, included]) => (
-                    <div key={section} className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id={section}
-                        name={section}
-                        checked={included}
-                        onChange={(e) => setPdfReportData(prev => ({
-                          ...prev,
-                          includeSections: {
-                            ...prev.includeSections,
-                            [section]: e.target.checked
-                          }
-                        }))}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      />
-                      <Label htmlFor={section} className="text-sm transition-colors duration-300 text-gray-700">
-                        {section === 'dataCleaning' && 'Data Cleaning & Categorization'}
-                        {section === 'summaryGeneration' && 'Summary Generation'}
-                        {section === 'trendAnalysis' && 'Trend & Pattern Analysis'}
-                        {section === 'rootCauses' && 'Root Cause & Contributing Factors'}
-                        {section === 'recommendations' && 'Actionable Recommendations'}
-                        {section === 'riskForecasting' && 'Risk Forecasting'}
-                      </Label>
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  <Label htmlFor="from">FROM:</Label>
+                  <Input
+                    id="from"
+                    name="from"
+                    value={pdfReportData.memorandum.from}
+                    onChange={(e) => setPdfReportData(prev => ({
+                      ...prev,
+                      memorandum: { ...prev.memorandum, from: e.target.value }
+                    }))}
+                    autoComplete="off"
+                  />
                 </div>
-              </div>
-              {/* Custom Notes */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-medium transition-colors duration-300 text-gray-900">Custom Notes (Optional)</h3>
-                <Textarea
-                  id="custom-notes"
-                  name="custom-notes"
-                  value={pdfReportData.customNotes}
-                  onChange={(e) => setPdfReportData(prev => ({
-                    ...prev,
-                    customNotes: e.target.value
-                  }))}
-                  placeholder="Add any additional notes or comments for the report..."
-                  rows={4}
-                  className="transition-colors duration-300 bg-white border-gray-300"
-                />
+                <div className="space-y-2">
+                  <Label htmlFor="memo-date">DATE:</Label>
+                  <Input
+                    id="memo-date"
+                    name="memo-date"
+                    value={pdfReportData.memorandum.date}
+                    onChange={(e) => setPdfReportData(prev => ({
+                      ...prev,
+                      memorandum: { ...prev.memorandum, date: e.target.value }
+                    }))}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="subject">SUBJECT:</Label>
+                  <Input
+                    id="subject"
+                    name="subject"
+                    value={pdfReportData.memorandum.subject}
+                    autoComplete="off"
+                    onChange={(e) => setPdfReportData(prev => ({
+                      ...prev,
+                      memorandum: { ...prev.memorandum, subject: e.target.value }
+                    }))}
+                  />
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-              <button
-                onClick={() => setShowPdfEditModal(false)}
-                className="px-4 py-2 border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowPdfEditModal(false);
-                  setShowPdfPreviewModal(true);
-                }}
-                className="px-4 py-2 border border-blue-600 text-blue-600 hover:bg-blue-50 rounded-md transition-colors duration-200"
-              >
-                Preview
-              </button>
-              <button
-                onClick={() => {
-                  setShowPdfEditModal(false);
-                  exportIncidentsToPDF();
-                }}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md transition-colors duration-200 flex items-center"
-              >
-                {isGeneratingPdf ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Generating...
-                  </>
-                ) : (
-                  'Generate PDF'
-                )}
-              </button>
+            {/* Section Selection */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-slate-900">Include sections</h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                {Object.entries(pdfReportData.includeSections).map(([section, included]) => (
+                  <label
+                    key={section}
+                    htmlFor={section}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-white p-3 transition-colors hover:bg-slate-50 has-[:checked]:border-blue-200 has-[:checked]:bg-blue-50/60"
+                  >
+                    <input
+                      type="checkbox"
+                      id={section}
+                      name={section}
+                      checked={included}
+                      onChange={(e) => setPdfReportData(prev => ({
+                        ...prev,
+                        includeSections: {
+                          ...prev.includeSections,
+                          [section]: e.target.checked
+                        }
+                      }))}
+                      className="size-4 rounded border-slate-300 accent-primary"
+                    />
+                    <span className="text-sm text-slate-700">
+                      {section === 'dataCleaning' && 'Data Cleaning & Categorization'}
+                      {section === 'summaryGeneration' && 'Summary Generation'}
+                      {section === 'trendAnalysis' && 'Trend & Pattern Analysis'}
+                      {section === 'rootCauses' && 'Root Cause & Contributing Factors'}
+                      {section === 'recommendations' && 'Actionable Recommendations'}
+                      {section === 'riskForecasting' && 'Risk Forecasting'}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            {/* Custom Notes */}
+            <div className="space-y-2">
+              <Label htmlFor="custom-notes">Custom notes (optional)</Label>
+              <Textarea
+                id="custom-notes"
+                name="custom-notes"
+                value={pdfReportData.customNotes}
+                onChange={(e) => setPdfReportData(prev => ({
+                  ...prev,
+                  customNotes: e.target.value
+                }))}
+                placeholder="Add any additional notes or comments for the report..."
+                rows={4}
+              />
             </div>
           </div>
-        </div>
-      )}
+          <DialogFooter className="border-t bg-slate-50 p-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowPdfEditModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowPdfEditModal(false);
+                setShowPdfPreviewModal(true);
+              }}
+            >
+              <Eye />
+              Preview
+            </Button>
+            <Button
+              onClick={() => {
+                setShowPdfEditModal(false);
+                exportIncidentsToPDF();
+              }}
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <RefreshCw className="animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Download />
+                  Generate PDF
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* PDF Preview Modal */}
-      {showPdfPreviewModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[95vh] overflow-y-auto transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold transition-colors duration-300 text-gray-900">
-                  📄 PDF Report Preview
-                </h2>
-                <button
-                  onClick={() => setShowPdfPreviewModal(false)}
-                  className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-colors duration-200"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      <Dialog
+        open={showPdfPreviewModal}
+        onOpenChange={(open) => { if (!open) setShowPdfPreviewModal(false); }}
+      >
+        <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl lg:max-w-5xl">
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <FileText className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>PDF report preview</DialogTitle>
+                <DialogDescription>Review the report content before generating the PDF</DialogDescription>
               </div>
             </div>
-            <div className="p-6 space-y-6">
-              {/* Memorandum Preview */}
-              <div className="p-6 border rounded-lg border-gray-200 bg-gray-50">
-                <h3 className="text-lg font-bold mb-4 text-gray-900">MEMORANDUM</h3>
-                <div className="space-y-3">
+          </DialogHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-6">
+            {/* Memorandum Preview */}
+            <Card className="gap-0 py-0">
+              <CardContent className="p-5">
+                <h3 className="mb-4 text-sm font-bold tracking-wide text-slate-900">MEMORANDUM</h3>
+                <div className="space-y-2 text-sm">
                   <div className="flex">
-                    <span className="font-semibold w-20 text-gray-700">FOR:</span>
-                    <span className="ml-4 text-gray-900">{pdfReportData.memorandum.for}</span>
+                    <span className="w-20 shrink-0 font-semibold text-slate-600">FOR:</span>
+                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.for}</span>
                   </div>
                   <div className="flex">
-                    <span className="font-semibold w-20 text-gray-700">FROM:</span>
-                    <span className="ml-4 text-gray-900">{pdfReportData.memorandum.from}</span>
+                    <span className="w-20 shrink-0 font-semibold text-slate-600">FROM:</span>
+                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.from}</span>
                   </div>
                   <div className="flex">
-                    <span className="font-semibold w-20 text-gray-700">DATE:</span>
-                    <span className="ml-4 text-gray-900">{pdfReportData.memorandum.date}</span>
+                    <span className="w-20 shrink-0 font-semibold text-slate-600">DATE:</span>
+                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.date}</span>
                   </div>
                   <div className="flex">
-                    <span className="font-semibold w-20 text-gray-700">SUBJECT:</span>
-                    <span className="ml-4 text-gray-900">{pdfReportData.memorandum.subject}</span>
+                    <span className="w-20 shrink-0 font-semibold text-slate-600">SUBJECT:</span>
+                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.subject}</span>
                   </div>
                 </div>
-              </div>
-              {/* Custom Notes Preview */}
-              {pdfReportData.customNotes && (
-                <div className="p-6 border rounded-lg border-gray-200 bg-gray-50">
-                  <h3 className="text-lg font-bold mb-4 text-gray-900">Custom Notes</h3>
-                  <p className="whitespace-pre-wrap text-gray-900">{pdfReportData.customNotes}</p>
-                </div>
-              )}
-              {/* Sections Preview */}
-              <div className="p-6 border rounded-lg border-gray-200 bg-gray-50">
-                <h3 className="text-lg font-bold mb-4 text-gray-900">Report Sections</h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              </CardContent>
+            </Card>
+            {/* Custom Notes Preview */}
+            {pdfReportData.customNotes && (
+              <Card className="gap-0 py-0">
+                <CardContent className="p-5">
+                  <h3 className="mb-3 text-sm font-semibold text-slate-900">Custom notes</h3>
+                  <p className="whitespace-pre-wrap text-sm text-slate-700">{pdfReportData.customNotes}</p>
+                </CardContent>
+              </Card>
+            )}
+            {/* Sections Preview */}
+            <Card className="gap-0 py-0">
+              <CardContent className="p-5">
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">Report sections</h3>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                   {Object.entries(pdfReportData.includeSections).map(([section, included]) => (
-                    <div key={section} className={`flex items-center space-x-2 p-2 rounded ${
-                      included 
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-red-100 text-red-800'
+                    <div key={section} className={`flex items-center gap-2 rounded-lg border p-2.5 text-sm ${
+                      included
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-rose-200 bg-rose-50 text-rose-800'
                     }`}>
-                      <span className="text-lg">
-                        {included ? '✓' : '✗'}
-                      </span>
-                      <span className="text-sm">
+                      {included ? <CheckCircle className="size-4 shrink-0" /> : <X className="size-4 shrink-0" />}
+                      <span>
                         {section === 'dataCleaning' && 'Data Cleaning & Categorization'}
                         {section === 'summaryGeneration' && 'Summary Generation'}
                         {section === 'trendAnalysis' && 'Trend & Pattern Analysis'}
@@ -5461,701 +5228,633 @@ Top Location: ${insights.topLocation}`);
                     </div>
                   ))}
                 </div>
-              </div>
-              {/* Data Summary Preview */}
-              <div className="p-6 border rounded-lg border-gray-200 bg-gray-50">
-                <h3 className="text-lg font-bold mb-4 text-gray-900">Data Summary</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-lg bg-white">
-                    <div className="text-2xl font-bold text-blue-600">
-                      {incidents.filter(incident => {
+              </CardContent>
+            </Card>
+            {/* Data Summary Preview */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <StatCard
+                label="Total incidents"
+                icon={FileText}
+                tone="blue"
+                value={incidents.filter(incident => {
+                  if (filterStatus !== "all" && incident.status !== filterStatus) return false;
+                  if (selectedMonth !== "all") {
+                    const incidentMonth = new Date(incident.date).toLocaleString('en-US', { month: 'long' });
+                    if (incidentMonth !== selectedMonth) return false;
+                  }
+                  if (searchTerm) {
+                    const searchLower = searchTerm.toLowerCase();
+                    return (
+                      incident.description?.toLowerCase().includes(searchLower) ||
+                      incident.location?.toLowerCase().includes(searchLower) ||
+                      incident.incidentType?.toLowerCase().includes(searchLower) ||
+                      incident.municipality?.toLowerCase().includes(searchLower)
+                    );
+                  }
+                  return true;
+                }).length}
+              />
+              <StatCard
+                label="Reporting period"
+                icon={Calendar}
+                tone="emerald"
+                value={selectedMonth === "all" ? "All Months" : selectedMonth}
+              />
+              <StatCard
+                label="Sections included"
+                icon={CheckCircle}
+                tone="violet"
+                value={Object.keys(pdfReportData.includeSections).filter(key => pdfReportData.includeSections[key]).length}
+              />
+            </div>
+            {/* Detailed Content Preview */}
+            <Card className="gap-0 py-0">
+              <CardContent className="space-y-3 p-5">
+                <h3 className="text-sm font-semibold text-slate-900">PDF content preview</h3>
+                {/* Sample Data Cleaning Section */}
+                {pdfReportData.includeSections.dataCleaning && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">1. Data Cleaning & Categorization</h4>
+                    <p className="text-sm text-slate-600">
+                      This report provides a comprehensive analysis of {incidents.filter(incident => {
                         if (filterStatus !== "all" && incident.status !== filterStatus) return false;
                         if (selectedMonth !== "all") {
                           const incidentMonth = new Date(incident.date).toLocaleString('en-US', { month: 'long' });
                           if (incidentMonth !== selectedMonth) return false;
                         }
-                        if (searchTerm) {
-                          const searchLower = searchTerm.toLowerCase();
-                          return (
-                            incident.description?.toLowerCase().includes(searchLower) ||
-                            incident.location?.toLowerCase().includes(searchLower) ||
-                            incident.incidentType?.toLowerCase().includes(searchLower) ||
-                            incident.municipality?.toLowerCase().includes(searchLower)
-                          );
-                        }
                         return true;
-                      }).length}
-                    </div>
-                    <div className="text-sm text-gray-600">Total Incidents</div>
+                      }).length} incidents recorded in the Province of Bataan for {selectedMonth === "all" ? "the reporting period" : selectedMonth} {new Date().getFullYear()}. All entries were reviewed for completeness and accuracy.
+                    </p>
                   </div>
-                  <div className="p-4 rounded-lg bg-white">
-                    <div className="text-2xl font-bold text-green-600">
-                      {selectedMonth === "all" ? "All Months" : selectedMonth}
-                    </div>
-                    <div className="text-sm text-gray-600">Reporting Period</div>
-                  </div>
-                  <div className="p-4 rounded-lg bg-white">
-                    <div className="text-2xl font-bold text-purple-600">
-                      {Object.keys(pdfReportData.includeSections).filter(key => pdfReportData.includeSections[key]).length}
-                    </div>
-                    <div className="text-sm text-gray-600">Sections Included</div>
-                  </div>
-                </div>
-              </div>
-              {/* Detailed Content Preview */}
-              <div className="p-6 border rounded-lg border-gray-200 bg-gray-50">
-                <h3 className="text-lg font-bold mb-4 text-gray-900">PDF Content Preview</h3>
-                <div className="space-y-4">
-                  {/* Sample Data Cleaning Section */}
-                  {pdfReportData.includeSections.dataCleaning && (
-                    <div className="p-4 border-l-4 border-blue-500 bg-blue-50">
-                      <h4 className="font-semibold mb-2 text-blue-700">1. Data Cleaning & Categorization</h4>
-                      <p className="text-sm text-gray-700">
-                        This report provides a comprehensive analysis of {incidents.filter(incident => {
-                          if (filterStatus !== "all" && incident.status !== filterStatus) return false;
-                          if (selectedMonth !== "all") {
-                            const incidentMonth = new Date(incident.date).toLocaleString('en-US', { month: 'long' });
-                            if (incidentMonth !== selectedMonth) return false;
-                          }
-                          return true;
-                        }).length} incidents recorded in the Province of Bataan for {selectedMonth === "all" ? "the reporting period" : selectedMonth} {new Date().getFullYear()}. All entries were reviewed for completeness and accuracy.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Summary Generation Section */}
-                  {pdfReportData.includeSections.summaryGeneration && (
-                    <div className="p-4 border-l-4 border-green-500 bg-green-50">
-                      <h4 className="font-semibold mb-2 text-green-700">2. Summary Generation</h4>
-                      <p className="text-sm text-gray-700">
-                        Municipality breakdown table with incident counts and detailed breakdowns by incident type. Dynamic summary content based on actual data analysis.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Trend Analysis Section */}
-                  {pdfReportData.includeSections.trendAnalysis && (
-                                         <div className="p-4 border-l-4 border-yellow-500 bg-yellow-50">
-                       <h4 className="font-semibold mb-2 text-yellow-700">3. Trend & Pattern Analysis</h4>
-                       <p className="text-sm text-gray-700">
-                        Dynamic trend analysis including temporal patterns, geographic hotspots, and incident type distributions. Statistical analysis of crime patterns and seasonal variations.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Root Causes Section */}
-                  {pdfReportData.includeSections.rootCauses && (
-                                         <div className="p-4 border-l-4 border-red-500 bg-red-50">
-                       <h4 className="font-semibold mb-2 text-red-700">4. Root Cause & Contributing Factors</h4>
-                       <p className="text-sm text-gray-700">
-                        Analysis of socioeconomic factors, vehicular incidents, mental health considerations, and firearms control issues. Inter-agency collaboration recommendations.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Recommendations Section */}
-                  {pdfReportData.includeSections.recommendations && (
-                                         <div className="p-4 border-l-4 border-purple-500 bg-purple-50">
-                       <h4 className="font-semibold mb-2 text-purple-700">5. Actionable Recommendations</h4>
-                       <p className="text-sm text-gray-700">
-                        Enhanced police visibility and patrols, targeted law enforcement operations, technology and infrastructure improvements, and inter-agency collaboration strategies.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Risk Forecasting Section */}
-                  {pdfReportData.includeSections.riskForecasting && (
-                    <div className="p-4 border-l-4 border-amber-500 bg-amber-50">
-                      <h4 className="font-semibold mb-2 text-amber-700">6. Risk Forecasting</h4>
-                      <p className="text-sm text-gray-700">
-                        Forward-looking assessment of potential high-risk areas and periods based on recent trends, incident density, and seasonality. Suggests proactive deployment and preventive actions.
-                      </p>
-                    </div>
-                  )}
-                  {/* Sample Municipality Table Preview */}
-                                     <div className="p-4 border-l-4 border-gray-500 bg-gray-50">
-                     <h4 className="font-semibold mb-2 text-gray-700">Municipality Breakdown Table</h4>
-                     <div className="text-xs border rounded border-gray-300">
-                       <div className="grid grid-cols-3 gap-2 p-2 font-semibold bg-gray-100 text-gray-700">
-                        <div>Municipality/City</div>
-                        <div>Total Incidents</div>
-                        <div>Breakdown</div>
-                      </div>
-                       <div className="grid grid-cols-3 gap-2 p-2 text-gray-700">
-                        <div>Balanga City</div>
-                        <div>15</div>
-                        <div>5 Traffic, 3 Theft, 2 Drug-related...</div>
-                      </div>
-                       <div className="grid grid-cols-3 gap-2 p-2 text-gray-700">
-                        <div>Dinalupihan</div>
-                        <div>12</div>
-                        <div>4 Traffic, 2 Theft, 1 Drug-related...</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-              <Button
-                variant="outline"
-                onClick={() => setShowPdfPreviewModal(false)}
-              >
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  setShowPdfPreviewModal(false);
-                  exportIncidentsToPDF();
-                }}
-                disabled={isGeneratingPdf}
-                className="bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                {isGeneratingPdf ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Generating PDF...
-                  </>
-                ) : (
-                  'Generate PDF'
                 )}
-              </Button>
-            </div>
+                {/* Sample Summary Generation Section */}
+                {pdfReportData.includeSections.summaryGeneration && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">2. Summary Generation</h4>
+                    <p className="text-sm text-slate-600">
+                      Municipality breakdown table with incident counts and detailed breakdowns by incident type. Dynamic summary content based on actual data analysis.
+                    </p>
+                  </div>
+                )}
+                {/* Sample Trend Analysis Section */}
+                {pdfReportData.includeSections.trendAnalysis && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">3. Trend & Pattern Analysis</h4>
+                    <p className="text-sm text-slate-600">
+                      Dynamic trend analysis including temporal patterns, geographic hotspots, and incident type distributions. Statistical analysis of crime patterns and seasonal variations.
+                    </p>
+                  </div>
+                )}
+                {/* Sample Root Causes Section */}
+                {pdfReportData.includeSections.rootCauses && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">4. Root Cause & Contributing Factors</h4>
+                    <p className="text-sm text-slate-600">
+                      Analysis of socioeconomic factors, vehicular incidents, mental health considerations, and firearms control issues. Inter-agency collaboration recommendations.
+                    </p>
+                  </div>
+                )}
+                {/* Sample Recommendations Section */}
+                {pdfReportData.includeSections.recommendations && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">5. Actionable Recommendations</h4>
+                    <p className="text-sm text-slate-600">
+                      Enhanced police visibility and patrols, targeted law enforcement operations, technology and infrastructure improvements, and inter-agency collaboration strategies.
+                    </p>
+                  </div>
+                )}
+                {/* Sample Risk Forecasting Section */}
+                {pdfReportData.includeSections.riskForecasting && (
+                  <div className="rounded-r-lg border-l-4 border-blue-500 bg-slate-50 p-4">
+                    <h4 className="mb-1.5 text-sm font-semibold text-slate-900">6. Risk Forecasting</h4>
+                    <p className="text-sm text-slate-600">
+                      Forward-looking assessment of potential high-risk areas and periods based on recent trends, incident density, and seasonality. Suggests proactive deployment and preventive actions.
+                    </p>
+                  </div>
+                )}
+                {/* Sample Municipality Table Preview */}
+                <div className="rounded-r-lg border-l-4 border-slate-400 bg-slate-50 p-4">
+                  <h4 className="mb-2 text-sm font-semibold text-slate-900">Municipality breakdown table</h4>
+                  <div className="overflow-x-auto rounded-lg border bg-white">
+                    <Table className="text-xs">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Municipality/City</TableHead>
+                          <TableHead>Total Incidents</TableHead>
+                          <TableHead>Breakdown</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell>Balanga City</TableCell>
+                          <TableCell>15</TableCell>
+                          <TableCell>5 Traffic, 3 Theft, 2 Drug-related...</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>Dinalupihan</TableCell>
+                          <TableCell>12</TableCell>
+                          <TableCell>4 Traffic, 2 Theft, 1 Drug-related...</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
-        </div>
-      )}
+          <DialogFooter className="border-t bg-slate-50 p-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowPdfPreviewModal(false)}
+            >
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                setShowPdfPreviewModal(false);
+                exportIncidentsToPDF();
+              }}
+              disabled={isGeneratingPdf}
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <RefreshCw className="animate-spin" />
+                  Generating PDF...
+                </>
+              ) : (
+                <>
+                  <Download />
+                  Generate PDF
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* View Details Modal */}
-      {showViewModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-gray-200">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-blue-100 rounded-lg">
-                  <Eye className="w-5 h-5 text-blue-600" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">View Incident Details</h3>
-                  <p className="text-sm text-gray-500">Detailed information about the selected incident report</p>
-                </div>
+      <Dialog
+        open={showViewModal}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowViewModal(false);
+            setViewingIncident(null);
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-3xl">
+          {/* Header */}
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <Eye className="size-5" />
               </div>
-              <button
-                onClick={() => {
-                  setShowViewModal(false);
-                  setViewingIncident(null);
-                }}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
-              >
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
+              <div className="text-left">
+                <DialogTitle>View incident details</DialogTitle>
+                <DialogDescription>Detailed information about the selected incident report</DialogDescription>
+              </div>
             </div>
-            
-            {/* Content */}
-            <div className="p-6 space-y-4 max-h-96 overflow-y-auto">
-              {viewingIncident && (
-                <div className="grid grid-cols-1 gap-4">
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Incident Type</div>
-                    <p className="text-base font-semibold text-gray-900 mt-1">
-                      {viewingIncident.incidentType || 'Not specified'}
-                    </p>
-                  </div>
-                    
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Date & Time</div>
-                    <p className="text-base font-semibold text-gray-900 mt-1">
-                      {viewingIncident.date || 'Not specified'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Location</div>
-                    <p className="text-sm text-gray-900 mt-2 leading-relaxed">
-                      {viewingIncident.location || 'Not specified'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">District & Municipality</div>
-                    <p className="text-base font-semibold text-gray-900 mt-1">
-                      {viewingIncident.district || 'Not specified'} - {viewingIncident.municipality || 'Not specified'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Reporting Officer</div>
-                    <p className="text-sm text-gray-900 mt-2 leading-relaxed">
-                      {viewingIncident.officer || 'Not specified'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Description</div>
-                    <p className="text-sm text-gray-900 mt-2 leading-relaxed">
-                      {viewingIncident.description || 'No description available'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Witnesses</div>
-                    <p className="text-sm text-gray-900 mt-2 leading-relaxed">
-                      {viewingIncident.witnesses || 'No witnesses recorded'}
-                    </p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="text-sm font-medium text-gray-600">Evidence</div>
-                    <p className="text-sm text-gray-900 mt-2 leading-relaxed">
-                      {viewingIncident.evidence || 'No evidence recorded'}
-                    </p>
-                  </div>
-                  
-                  {/* Action Taken */}
-                  {(viewingIncident.actionType || viewingIncident.actionDescription) && (
-                    <div className="border-t border-gray-200 pt-6">
-                      <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                        <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                        Action Taken
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <div className="block text-sm font-semibold text-gray-700 mb-2">Action Type</div>
-                          <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
-                            <p className="text-gray-900 break-words whitespace-pre-wrap">{viewingIncident.actionType || 'Not specified'}</p>
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <div className="block text-sm font-semibold text-gray-700 mb-2">Assigned Officer</div>
-                          <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
-                            <p className="text-gray-900 break-words whitespace-pre-wrap">{viewingIncident.assignedOfficer || 'Not assigned'}</p>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      {viewingIncident.actionDescription && (
-                        <div className="mt-4">
-                          <div className="block text-sm font-semibold text-gray-700 mb-2">Action Description</div>
-                          <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 min-h-[100px]">
-                            <p className="text-gray-900 break-words whitespace-pre-wrap leading-relaxed">{viewingIncident.actionDescription}</p>
-                          </div>
-                        </div>
-                      )}
+          </DialogHeader>
+
+          {/* Content */}
+          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+            {viewingIncident && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <DetailField label="Incident type">
+                  <span className="font-semibold">{viewingIncident.incidentType || 'Not specified'}</span>
+                </DetailField>
+
+                <DetailField label="Date & time">
+                  <span className="font-semibold">{viewingIncident.date || 'Not specified'}</span>
+                </DetailField>
+
+                <DetailField label="Location" className="sm:col-span-2">
+                  {viewingIncident.location || 'Not specified'}
+                </DetailField>
+
+                <DetailField label="District & municipality">
+                  <span className="font-semibold">
+                    {viewingIncident.district || 'Not specified'} - {viewingIncident.municipality || 'Not specified'}
+                  </span>
+                </DetailField>
+
+                <DetailField label="Reporting officer">
+                  {viewingIncident.officer || 'Not specified'}
+                </DetailField>
+
+                <DetailField label="Description" className="sm:col-span-2">
+                  {viewingIncident.description || 'No description available'}
+                </DetailField>
+
+                <DetailField label="Witnesses">
+                  {viewingIncident.witnesses || 'No witnesses recorded'}
+                </DetailField>
+
+                <DetailField label="Evidence">
+                  {viewingIncident.evidence || 'No evidence recorded'}
+                </DetailField>
+
+                {/* Action Taken */}
+                {(viewingIncident.actionType || viewingIncident.actionDescription) && (
+                  <div className="border-t pt-5 sm:col-span-2">
+                    <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" className="mb-4" />
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <DetailField label="Action type" className="border-emerald-100 bg-emerald-50/50">
+                        <span className="whitespace-pre-wrap">{viewingIncident.actionType || 'Not specified'}</span>
+                      </DetailField>
+
+                      <DetailField label="Assigned officer" className="border-emerald-100 bg-emerald-50/50">
+                        <span className="whitespace-pre-wrap">{viewingIncident.assignedOfficer || 'Not assigned'}</span>
+                      </DetailField>
                     </div>
-                  )}
-                  
-                  {/* Link */}
-                  {viewingIncident.link && (
-                    <div>
-                      <div className="block text-sm font-semibold text-gray-700 mb-2">Related Link</div>
-                      <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                        <a 
-                          href={viewingIncident.link} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-800 underline break-all font-medium"
-                        >
-                          {viewingIncident.link}
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                  
-                </div>
-              )}
-            </div>
-            
-            {/* Footer */}
-            <div className="p-6 border-t border-gray-200">
-              <button 
-                onClick={() => {
-                  setShowViewModal(false);
-                  setViewingIncident(null);
-                }} 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors duration-200"
-              >
-                <X className="w-4 h-4 mr-2 inline" />
-                Close
-              </button>
-            </div>
+
+                    {viewingIncident.actionDescription && (
+                      <DetailField label="Action description" className="mt-3 min-h-[100px] border-emerald-100 bg-emerald-50/50">
+                        <span className="whitespace-pre-wrap">{viewingIncident.actionDescription}</span>
+                      </DetailField>
+                    )}
+                  </div>
+                )}
+
+                {/* Link */}
+                {viewingIncident.link && (
+                  <DetailField label="Related link" className="sm:col-span-2">
+                    <a
+                      href={viewingIncident.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 break-all font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      <Link className="size-3.5 shrink-0" />
+                      {viewingIncident.link}
+                    </a>
+                  </DetailField>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+
+          {/* Footer */}
+          <DialogFooter className="border-t bg-slate-50 p-4">
+            <Button
+              className="w-full sm:w-auto"
+              onClick={() => {
+                setShowViewModal(false);
+                setViewingIncident(null);
+              }}
+            >
+              <X />
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Incident Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-gray-200">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <Edit className="w-5 h-5 text-green-600" />
+      <Dialog
+        open={showEditModal}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowEditModal(false);
+            setEditingIncident(null);
+          }
+        }}
+      >
+        <DialogContent
+          className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl"
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          {/* Header */}
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <Edit className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>Edit incident report</DialogTitle>
+                <DialogDescription>Update the details of the selected incident report</DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto">
+            {editingIncident && (
+              <div className="space-y-5 p-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {/* Incident Type */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-incident-type">Incident type *</Label>
+                    <div className="relative">
+                      <select
+                        id="edit-incident-type"
+                        name="incidentType"
+                        value={editingIncident.incidentType}
+                        onChange={(e) => setEditingIncident({...editingIncident, incidentType: e.target.value})}
+                        className={nativeSelectClass}
+                      >
+                        <option value="">Select Incident Type</option>
+                        {incidentTypes.map((type, index) => (
+                          <option key={index} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  </div>
+
+                  {/* Date */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-date">Date *</Label>
+                    <Input
+                      id="edit-date"
+                      name="date"
+                      type="date"
+                      value={editingIncident.date}
+                      onChange={(e) => setEditingIncident({...editingIncident, date: e.target.value})}
+                    />
+                  </div>
+
+                  {/* Time */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-time">Time</Label>
+                    <Input
+                      id="edit-time"
+                      name="time"
+                      type="time"
+                      value={editingIncident.time}
+                      onChange={(e) => setEditingIncident({...editingIncident, time: e.target.value})}
+                    />
+                  </div>
+
+                  {/* District */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-district">District *</Label>
+                    <div className="relative">
+                      <select
+                        id="edit-district"
+                        name="district"
+                        value={editingIncident.district}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const municipalitiesForDistrict = municipalitiesByDistrict[value] || [];
+                          const firstMunicipality = municipalitiesForDistrict[0] || "";
+                          setEditingIncident({
+                            ...editingIncident,
+                            district: value,
+                            municipality: firstMunicipality
+                          });
+                        }}
+                        className={nativeSelectClass}
+                      >
+                        <option value="">Select District</option>
+                        {districts.map((district, index) => (
+                          <option key={index} value={district}>
+                            {district}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  </div>
+
+                  {/* Municipality */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-municipality">Municipality *</Label>
+                    <div className="relative">
+                      <select
+                        id="edit-municipality"
+                        name="municipality"
+                        value={editingIncident.municipality}
+                        onChange={(e) => setEditingIncident({...editingIncident, municipality: e.target.value})}
+                        className={nativeSelectClass}
+                      >
+                        <option value="">Select Municipality</option>
+                        {(municipalitiesByDistrict[editingIncident.district] || []).map((municipality, index) => (
+                          <option key={index} value={municipality}>
+                            {municipality}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">Edit Incident Report</h3>
-                  <p className="text-sm text-gray-500">Update the details of the selected incident report</p>
+
+                {/* Location */}
+                <div className="space-y-2">
+                  <Label htmlFor="edit-location">Location *</Label>
+                  <Textarea
+                    id="edit-location"
+                    name="location"
+                    value={editingIncident.location}
+                    onChange={(e) => setEditingIncident({...editingIncident, location: e.target.value})}
+                    placeholder="Enter detailed location..."
+                    className="min-h-[100px] resize-y"
+                    rows={3}
+                  />
+                </div>
+
+                {/* Description */}
+                <div className="space-y-2">
+                  <Label htmlFor="edit-description">Description *</Label>
+                  <Textarea
+                    id="edit-description"
+                    name="description"
+                    value={editingIncident.description}
+                    onChange={(e) => setEditingIncident({...editingIncident, description: e.target.value})}
+                    placeholder="Enter incident description..."
+                    className="min-h-[140px] resize-y"
+                    rows={5}
+                  />
+                </div>
+
+                {/* Officer and Additional Info */}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-officer">Reporting officer</Label>
+                    <Input
+                      id="edit-officer"
+                      name="officer"
+                      type="text"
+                      value={editingIncident.officer}
+                      onChange={(e) => setEditingIncident({...editingIncident, officer: e.target.value})}
+                      placeholder="Enter officer name..."
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-link">Related link</Label>
+                    <Input
+                      id="edit-link"
+                      name="link"
+                      type="url"
+                      value={editingIncident.link}
+                      onChange={(e) => setEditingIncident({...editingIncident, link: e.target.value})}
+                      placeholder="Enter related link..."
+                    />
+                  </div>
+                </div>
+
+                {/* Witnesses */}
+                <div className="space-y-2">
+                  <Label htmlFor="edit-witnesses">Witnesses</Label>
+                  <Textarea
+                    id="edit-witnesses"
+                    name="witnesses"
+                    value={editingIncident.witnesses}
+                    onChange={(e) => setEditingIncident({...editingIncident, witnesses: e.target.value})}
+                    placeholder="Enter witness information..."
+                    className="min-h-[100px] resize-y"
+                    rows={3}
+                  />
+                </div>
+
+                {/* Evidence */}
+                <div className="space-y-2">
+                  <Label htmlFor="edit-evidence">Evidence</Label>
+                  <Textarea
+                    id="edit-evidence"
+                    name="evidence"
+                    value={editingIncident.evidence}
+                    onChange={(e) => setEditingIncident({...editingIncident, evidence: e.target.value})}
+                    placeholder="Enter evidence information..."
+                    className="min-h-[100px] resize-y"
+                    rows={3}
+                  />
+                </div>
+
+                {/* Action Taken Section */}
+                <div className="border-t pt-5">
+                  <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" className="mb-4" />
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-action-type">Action type</Label>
+                      <Input
+                        id="edit-action-type"
+                        name="actionType"
+                        type="text"
+                        value={editingIncident.actionType}
+                        onChange={(e) => setEditingIncident({...editingIncident, actionType: e.target.value})}
+                        placeholder="Enter action type..."
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-assigned-officer">Assigned officer</Label>
+                      <Input
+                        id="edit-assigned-officer"
+                        name="assignedOfficer"
+                        type="text"
+                        value={editingIncident.assignedOfficer}
+                        onChange={(e) => setEditingIncident({...editingIncident, assignedOfficer: e.target.value})}
+                        placeholder="Enter assigned officer..."
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="edit-action-description">Action description</Label>
+                    <Textarea
+                      id="edit-action-description"
+                      name="actionDescription"
+                      value={editingIncident.actionDescription}
+                      onChange={(e) => setEditingIncident({...editingIncident, actionDescription: e.target.value})}
+                      placeholder="Enter detailed action description..."
+                      className="min-h-[120px] resize-y"
+                      rows={4}
+                    />
+                  </div>
                 </div>
               </div>
-              <button
+            )}
+          </div>
+
+          {/* Action Buttons */}
+          {editingIncident && (
+            <DialogFooter className="border-t bg-slate-50 p-4">
+              <Button
+                variant="outline"
                 onClick={() => {
                   setShowEditModal(false);
                   setEditingIncident(null);
                 }}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
               >
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
-            
-            {/* Content */}
-            <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
-          
-              {editingIncident && (
-                <div className="p-6 space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Incident Type */}
-                    <div>
-                      <label htmlFor="edit-incident-type" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Incident Type *
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="edit-incident-type"
-                          name="incidentType"
-                          value={editingIncident.incidentType}
-                          onChange={(e) => setEditingIncident({...editingIncident, incidentType: e.target.value})}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 appearance-none"
-                        >
-                          <option value="">Select Incident Type</option>
-                          {incidentTypes.map((type, index) => (
-                            <option key={index} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                      </div>
-                    </div>
-                
-                    {/* Date */}
-                    <div>
-                      <label htmlFor="edit-date" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Date *
-                      </label>
-                      <input
-                        id="edit-date"
-                        name="date"
-                        type="date"
-                        value={editingIncident.date}
-                        onChange={(e) => setEditingIncident({...editingIncident, date: e.target.value})}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                      />
-                    </div>
-                    
-                    {/* Time */}
-                    <div>
-                      <label htmlFor="edit-time" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Time
-                      </label>
-                      <input
-                        id="edit-time"
-                        name="time"
-                        type="time"
-                        value={editingIncident.time}
-                        onChange={(e) => setEditingIncident({...editingIncident, time: e.target.value})}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                      />
-                    </div>
-                
-                    {/* District */}
-                    <div>
-                      <label htmlFor="edit-district" className="block text-sm font-semibold text-gray-700 mb-2">
-                        District *
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="edit-district"
-                          name="district"
-                          value={editingIncident.district}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            const municipalitiesForDistrict = municipalitiesByDistrict[value] || [];
-                            const firstMunicipality = municipalitiesForDistrict[0] || "";
-                            setEditingIncident({
-                              ...editingIncident, 
-                              district: value,
-                              municipality: firstMunicipality
-                            });
-                          }}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 appearance-none"
-                        >
-                          <option value="">Select District</option>
-                          {districts.map((district, index) => (
-                            <option key={index} value={district}>
-                              {district}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                      </div>
-                    </div>
-                    
-                    {/* Municipality */}
-                    <div>
-                      <label htmlFor="edit-municipality" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Municipality *
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="edit-municipality"
-                          name="municipality"
-                          value={editingIncident.municipality}
-                          onChange={(e) => setEditingIncident({...editingIncident, municipality: e.target.value})}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 appearance-none"
-                        >
-                          <option value="">Select Municipality</option>
-                          {(municipalitiesByDistrict[editingIncident.district] || []).map((municipality, index) => (
-                            <option key={index} value={municipality}>
-                              {municipality}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {/* Location */}
-                  <div>
-                    <label htmlFor="edit-location" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Location *
-                    </label>
-                    <textarea
-                      id="edit-location"
-                      name="location"
-                      value={editingIncident.location}
-                      onChange={(e) => setEditingIncident({...editingIncident, location: e.target.value})}
-                      placeholder="Enter detailed location..."
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 min-h-[100px] resize-y"
-                      rows={3}
-                    />
-                  </div>
-                  
-                  {/* Description */}
-                  <div>
-                    <label htmlFor="edit-description" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Description *
-                    </label>
-                    <textarea
-                      id="edit-description"
-                      name="description"
-                      value={editingIncident.description}
-                      onChange={(e) => setEditingIncident({...editingIncident, description: e.target.value})}
-                      placeholder="Enter incident description..."
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 min-h-[140px] resize-y"
-                      rows={5}
-                    />
-                  </div>
-              
-                  {/* Officer and Additional Info */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="edit-officer" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Reporting Officer
-                      </label>
-                      <input
-                        id="edit-officer"
-                        name="officer"
-                        type="text"
-                        value={editingIncident.officer}
-                        onChange={(e) => setEditingIncident({...editingIncident, officer: e.target.value})}
-                        placeholder="Enter officer name..."
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                      />
-                    </div>
-                    
-                    <div>
-                      <label htmlFor="edit-link" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Related Link
-                      </label>
-                      <input
-                        id="edit-link"
-                        name="link"
-                        type="url"
-                        value={editingIncident.link}
-                        onChange={(e) => setEditingIncident({...editingIncident, link: e.target.value})}
-                        placeholder="Enter related link..."
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                      />
-                    </div>
-                  </div>
-              
-                  {/* Witnesses */}
-                  <div>
-                    <label htmlFor="edit-witnesses" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Witnesses
-                    </label>
-                    <textarea
-                      id="edit-witnesses"
-                      name="witnesses"
-                      value={editingIncident.witnesses}
-                      onChange={(e) => setEditingIncident({...editingIncident, witnesses: e.target.value})}
-                      placeholder="Enter witness information..."
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 min-h-[100px] resize-y"
-                      rows={3}
-                    />
-                  </div>
-                  
-                  {/* Evidence */}
-                  <div>
-                    <label htmlFor="edit-evidence" className="block text-sm font-semibold text-gray-700 mb-2">
-                      Evidence
-                    </label>
-                    <textarea
-                      id="edit-evidence"
-                      name="evidence"
-                      value={editingIncident.evidence}
-                      onChange={(e) => setEditingIncident({...editingIncident, evidence: e.target.value})}
-                      placeholder="Enter evidence information..."
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 min-h-[100px] resize-y"
-                      rows={3}
-                    />
-                  </div>
-              
-                  {/* Action Taken Section */}
-                  <div className="border-t border-gray-200 pt-6">
-                    <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                      <div className="w-2 h-2 bg-green-600 rounded-full"></div>
-                      Action Taken
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <label htmlFor="edit-action-type" className="block text-sm font-semibold text-gray-700 mb-2">
-                          Action Type
-                        </label>
-                        <input
-                          id="edit-action-type"
-                          name="actionType"
-                          type="text"
-                          value={editingIncident.actionType}
-                          onChange={(e) => setEditingIncident({...editingIncident, actionType: e.target.value})}
-                          placeholder="Enter action type..."
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                        />
-                      </div>
-                      
-                      <div>
-                        <label htmlFor="edit-assigned-officer" className="block text-sm font-semibold text-gray-700 mb-2">
-                          Assigned Officer
-                        </label>
-                        <input
-                          id="edit-assigned-officer"
-                          name="assignedOfficer"
-                          type="text"
-                          value={editingIncident.assignedOfficer}
-                          onChange={(e) => setEditingIncident({...editingIncident, assignedOfficer: e.target.value})}
-                          placeholder="Enter assigned officer..."
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div className="mt-4">
-                      <label htmlFor="edit-action-description" className="block text-sm font-semibold text-gray-700 mb-2">
-                        Action Description
-                      </label>
-                      <textarea
-                        id="edit-action-description"
-                        name="actionDescription"
-                        value={editingIncident.actionDescription}
-                        onChange={(e) => setEditingIncident({...editingIncident, actionDescription: e.target.value})}
-                        placeholder="Enter detailed action description..."
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white text-gray-900 min-h-[120px] resize-y"
-                        rows={4}
-                      />
-                    </div>
-                  </div>
-              
-                  {/* Action Buttons */}
-                  <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
-                    <button
-                      onClick={() => {
-                        setShowEditModal(false);
-                        setEditingIncident(null);
-                      }}
-                      className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-colors duration-200"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={async () => {
-                        try {
-                          await updateIncident(editingIncident.id, editingIncident);
-                          await loadIncidents();
-                          setShowEditModal(false);
-                          setEditingIncident(null);
-                        } catch (error) {
-                          console.error('Error updating incident:', error);
-                          alert('Error updating incident. Please try again.');
-                        }
-                      }}
-                      className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-xl transition-colors duration-200"
-                    >
-                      Save Changes
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+                Cancel
+              </Button>
+              <Button
+                onClick={async () => {
+                  try {
+                    await updateIncident(editingIncident.id, editingIncident);
+                    await loadIncidents();
+                    setShowEditModal(false);
+                    setEditingIncident(null);
+                  } catch (error) {
+                    console.error('Error updating incident:', error);
+                    alert('Error updating incident. Please try again.');
+                  }
+                }}
+              >
+                <Save />
+                Save changes
+              </Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && deletingIncident && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-            {/* Header */}
-            <div className="p-6 border-b border-gray-200">
+      <Dialog
+        open={Boolean(showDeleteModal && deletingIncident)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowDeleteModal(false);
+            setDeletingIncident(null);
+          }
+        }}
+      >
+        {deletingIncident && (
+          <DialogContent className="sm:max-w-md lg:max-w-md">
+            <DialogHeader>
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-red-100">
-                  <Trash2 className="h-6 w-6 text-red-600" />
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-100">
+                  <Trash2 className="size-5" />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900">
-                  Delete Incident
-                </h3>
+                <div className="text-left">
+                  <DialogTitle>Delete incident</DialogTitle>
+                  <DialogDescription>
+                    Are you sure you want to delete this incident? This action cannot be undone.
+                  </DialogDescription>
+                </div>
               </div>
-            </div>
+            </DialogHeader>
 
-            {/* Content */}
-            <div className="p-6">
-              <p className="text-gray-600 mb-4">
-                Are you sure you want to delete this incident? This action cannot be undone.
+            <div className="space-y-1 rounded-xl border bg-slate-50 p-4 text-sm">
+              <p className="mb-2 font-semibold text-slate-900">Incident details</p>
+              <p className="text-slate-600">
+                <span className="font-medium text-slate-800">Type:</span> {deletingIncident.incidentType}
               </p>
-              <div className="bg-gray-50 p-4 rounded-lg">
-                <p className="text-sm font-medium text-gray-900 mb-1">Incident Details:</p>
-                <p className="text-sm text-gray-600">
-                  <strong>Type:</strong> {deletingIncident.incidentType}
-                </p>
-                <p className="text-sm text-gray-600">
-                  <strong>Location:</strong> {deletingIncident.location}
-                </p>
-                <p className="text-sm text-gray-600">
-                  <strong>Date:</strong> {deletingIncident.date}
-                </p>
-              </div>
+              <p className="text-slate-600">
+                <span className="font-medium text-slate-800">Location:</span> {deletingIncident.location}
+              </p>
+              <p className="text-slate-600">
+                <span className="font-medium text-slate-800">Date:</span> {deletingIncident.date}
+              </p>
             </div>
 
-            {/* Footer */}
-            <div className="flex justify-end gap-4 p-6 border-t border-gray-200">
-              <button
+            <DialogFooter>
+              <Button
+                variant="outline"
                 onClick={() => {
                   setShowDeleteModal(false);
                   setDeletingIncident(null);
                 }}
-                className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-colors duration-200"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={async () => {
                   try {
                     await deleteIncident(deletingIncident?.id);
@@ -6167,14 +5866,14 @@ Top Location: ${insights.topLocation}`);
                     alert('Error deleting incident. Please try again.');
                   }
                 }}
-                className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition-colors duration-200"
               >
-                Delete Incident
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <Trash2 />
+                Delete incident
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
       </div>
     </Layout>
   );

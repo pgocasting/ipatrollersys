@@ -45,8 +45,8 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm cursor-pointer !opacity-100 !text-black dark:!text-gray-100",
-        "placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400",
+        "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-xs cursor-pointer transition-[border-color,box-shadow] hover:border-slate-300 !opacity-100 !text-black dark:!text-gray-100",
+        "placeholder:text-gray-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 data-[state=open]:border-blue-500 data-[state=open]:ring-4 data-[state=open]:ring-blue-500/15",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "[&>span]:line-clamp-1",
         "[&_[data-slot=select-value]]:!opacity-100 [&_[data-slot=select-value]]:!text-black [&_[data-slot=select-value][data-placeholder]]:!text-gray-400",
@@ -72,7 +72,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-white !opacity-100 !text-black shadow-md dark:!text-gray-100",
+          "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-xl border border-slate-200 bg-white !opacity-100 !text-black shadow-elevated dark:!text-gray-100",
           "[&_[data-slot=select-item]]:!opacity-100 [&_[data-slot=select-item]]:!text-black [&_[data-slot=select-item]_span]:!text-black",
           "[&_[data-disabled]]:!text-gray-400 dark:[&_[data-disabled]]:!text-gray-500",
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
