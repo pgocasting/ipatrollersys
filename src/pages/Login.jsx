@@ -23,21 +23,9 @@ import ipatrollerLogo from "/images/Ipatroller_Logo.png";
 import logoFallback from "/images/logo.svg";
 
 const MODULES = [
-  {
-    icon: Car,
-    title: "I-Patroller operations",
-    description: "Daily patrol compliance across all 12 municipalities.",
-  },
-  {
-    icon: Building2,
-    title: "Command Center",
-    description: "Barangay weekly reports and concern tracking.",
-  },
-  {
-    icon: Siren,
-    title: "Public-safety incidents",
-    description: "Incident logs, actions taken and provincial reports.",
-  },
+  { icon: Car, title: "I-Patroller", description: "Daily patrol compliance" },
+  { icon: Building2, title: "Command Center", description: "Barangay weekly reports" },
+  { icon: Siren, title: "Incidents", description: "Public-safety logs" },
 ];
 
 function BrandLogo({ className }) {
@@ -103,204 +91,202 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-white lg:h-screen">
-      {/* ── Brand panel (desktop) ───────────────────────────── */}
-      <aside className="relative hidden w-[46%] max-w-[640px] flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex xl:p-14">
-        {/* Background: glow + subtle grid */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-950 to-slate-950" />
-        <div className="pointer-events-none absolute -left-32 -top-32 size-[28rem] rounded-full bg-blue-600/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 right-0 size-[24rem] rounded-full bg-indigo-500/15 blur-3xl" />
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
-            backgroundSize: "44px 44px",
-            maskImage: "radial-gradient(ellipse at top left, #000 30%, transparent 75%)",
-            WebkitMaskImage: "radial-gradient(ellipse at top left, #000 30%, transparent 75%)",
-          }}
-        />
+    <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-slate-950 text-white">
+      {/* ── Full-screen brand background ───────────────────── */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950" />
+      <div className="pointer-events-none absolute -left-40 -top-40 size-[36rem] rounded-full bg-blue-600/25 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-indigo-500/20 blur-3xl" />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.06]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at center, #000 40%, transparent 80%)",
+          WebkitMaskImage: "radial-gradient(ellipse at center, #000 40%, transparent 80%)",
+        }}
+      />
 
-        {/* Top: brand */}
-        <div className="relative flex items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-xl bg-white/10 p-1.5 ring-1 ring-white/15 backdrop-blur">
+      {/* ── Top bar ─────────────────────────────────────────── */}
+      <header className="relative z-10 flex items-center justify-between px-5 py-5 sm:px-10">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-white/10 p-1.5 ring-1 ring-white/15 backdrop-blur">
             <BrandLogo className="size-full object-contain" />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200/80">1Bataan</p>
-            <p className="text-lg font-bold leading-tight">I-Patroller</p>
+          <div className="leading-tight">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-200/80">1Bataan</p>
+            <p className="text-sm font-bold">I-Patroller</p>
           </div>
         </div>
+        <span className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-blue-100 backdrop-blur sm:inline-flex">
+          <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+          Secure government portal
+        </span>
+      </header>
 
-        {/* Middle: headline + modules */}
-        <div className="relative max-w-md space-y-10">
-          <div className="space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-blue-100">
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-              Secure government portal
-            </span>
-            <h1 className="text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
-              Provincial patrol and public-safety command, in one place.
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-300">
-              The unified monitoring system of the Provincial Government of Bataan.
-            </p>
-          </div>
+      {/* ── Centered card ───────────────────────────────────── */}
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-6 sm:px-6">
+        <div className="grid w-full max-w-[1000px] overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl shadow-black/40 ring-1 ring-white/10 lg:grid-cols-[1fr_1.05fr]">
+          {/* Brand side (desktop) */}
+          <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-10 text-white lg:flex">
+            <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
+            <div className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-sky-300/20 blur-3xl" />
 
-          <ul className="space-y-5">
-            {MODULES.map(({ icon: ModuleIcon, title, description }) => (
-              <li key={title} className="flex items-start gap-4">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-400/20">
-                  <ModuleIcon className="size-5" />
+            <div className="relative">
+              <div className="mb-8 inline-flex size-28 items-center justify-center rounded-3xl bg-white/15 p-3 shadow-lg ring-1 ring-white/25 backdrop-blur">
+                <BrandLogo className="size-full object-contain drop-shadow-xl" />
+              </div>
+              <h1 className="text-3xl font-bold leading-tight tracking-tight">
+                Provincial patrol and public-safety command.
+              </h1>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-blue-100">
+                The unified monitoring system of the Provincial Government of Bataan.
+              </p>
+            </div>
+
+            <div className="relative mt-10 grid grid-cols-3 gap-3">
+              {MODULES.map(({ icon: ModuleIcon, title, description }) => (
+                <div key={title} className="rounded-2xl bg-white/10 p-3.5 ring-1 ring-inset ring-white/15 backdrop-blur">
+                  <ModuleIcon className="mb-2.5 size-5 text-sky-200" />
+                  <p className="text-sm font-semibold leading-tight">{title}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-blue-100/80">{description}</p>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-white">{title}</p>
-                  <p className="text-sm text-slate-400">{description}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              ))}
+            </div>
+          </section>
 
-        {/* Bottom: footer */}
-        <div className="relative flex items-center justify-between gap-4 text-xs text-slate-400">
-          <p>© 2025 IPatroller System · Bataan Provincial Government</p>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5" />
-            Protected access
-          </span>
-        </div>
-      </aside>
-
-      {/* ── Sign-in panel ───────────────────────────────────── */}
-      <main className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto bg-white px-5 py-10 sm:px-8">
-        {/* Soft background accents (mobile/tablet) */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-blue-50 to-transparent lg:hidden" />
-
-        <div className="relative w-full max-w-sm">
-          {/* Mobile brand header */}
-          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
-            <BrandLogo className="mb-3 size-24 object-contain drop-shadow-lg" />
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">1Bataan</p>
-            <p className="text-xl font-bold text-slate-900">I-Patroller</p>
-          </div>
-
-          {/* Desktop logo */}
-          <BrandLogo className="mb-8 hidden size-20 object-contain drop-shadow-lg lg:block" />
-
-          <div className="mb-8 space-y-1.5 text-center lg:text-left">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h2>
-            <p className="text-sm text-muted-foreground">Sign in to continue to the provincial dashboard.</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Username field */}
-            <div className="group space-y-2">
-              <Label htmlFor="username" className="text-sm font-medium text-slate-700">
-                Username
-              </Label>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-primary" />
-                <Input
-                  id="username"
-                  name="username"
-                  type="text"
-                  value={formData.username}
-                  onChange={handleChange}
-                  required
-                  className="h-11 rounded-xl pl-10"
-                  placeholder="Enter your username"
-                  autoComplete="username"
-                  autoFocus
-                />
+          {/* Form side */}
+          <section className="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-14">
+            {/* Mobile/tablet logo */}
+            <div className="mb-6 flex justify-center lg:hidden">
+              <div className="flex size-20 items-center justify-center rounded-2xl bg-blue-50 p-2 ring-1 ring-blue-100">
+                <BrandLogo className="size-full object-contain" />
               </div>
             </div>
 
-            {/* Password field */}
-            <div className="group space-y-2">
-              <Label htmlFor="password" className="text-sm font-medium text-slate-700">
-                Password
-              </Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-primary" />
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                  className="h-11 rounded-xl pl-10 pr-12"
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </Button>
-              </div>
+            <div className="mb-8 text-center lg:text-left">
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Welcome back</h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">Sign in to continue to the provincial dashboard.</p>
             </div>
 
-            {/* Keep me logged in */}
-            <label htmlFor="keepLoggedIn" className="group flex w-fit cursor-pointer items-center gap-2.5">
-              <span className="relative flex items-center">
-                <input
-                  type="checkbox"
-                  id="keepLoggedIn"
-                  name="keepLoggedIn"
-                  checked={formData.keepLoggedIn}
-                  onChange={handleChange}
-                  className="peer size-4 cursor-pointer appearance-none rounded border border-input bg-white shadow-xs transition-all checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
-                />
-                <Check
-                  className="pointer-events-none absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100"
-                  strokeWidth={3.5}
-                />
-              </span>
-              <span className="text-sm text-slate-600 transition-colors group-hover:text-slate-900">Keep me signed in</span>
-            </label>
-
-            {/* Inline error message */}
-            {error && (
-              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-500" />
-                <p className="text-sm font-medium leading-snug">{error}</p>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Username field */}
+              <div className="group space-y-2">
+                <Label htmlFor="username" className="text-sm font-medium text-slate-700">
+                  Username
+                </Label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-primary" />
+                  <Input
+                    id="username"
+                    name="username"
+                    type="text"
+                    value={formData.username}
+                    onChange={handleChange}
+                    required
+                    className="h-12 rounded-xl bg-slate-50/60 pl-11 text-base focus-visible:bg-white"
+                    placeholder="Enter your username"
+                    autoComplete="username"
+                    autoFocus
+                  />
+                </div>
               </div>
-            )}
 
-            {/* Login button */}
-            <Button type="submit" size="lg" disabled={isLoading} className="group w-full">
-              {isLoading ? (
-                <>
-                  <Loader2 className="animate-spin" />
-                  <span>Signing in…</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign in</span>
-                  <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
-                </>
+              {/* Password field */}
+              <div className="group space-y-2">
+                <Label htmlFor="password" className="text-sm font-medium text-slate-700">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-primary" />
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={handleChange}
+                    required
+                    className="h-12 rounded-xl bg-slate-50/60 pl-11 pr-12 text-base focus-visible:bg-white"
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Keep me logged in */}
+              <label htmlFor="keepLoggedIn" className="group flex w-fit cursor-pointer items-center gap-2.5">
+                <span className="relative flex items-center">
+                  <input
+                    type="checkbox"
+                    id="keepLoggedIn"
+                    name="keepLoggedIn"
+                    checked={formData.keepLoggedIn}
+                    onChange={handleChange}
+                    className="peer size-4 cursor-pointer appearance-none rounded border border-input bg-white shadow-xs transition-all checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
+                  />
+                  <Check
+                    className="pointer-events-none absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100"
+                    strokeWidth={3.5}
+                  />
+                </span>
+                <span className="text-sm text-slate-600 transition-colors group-hover:text-slate-900">Keep me signed in</span>
+              </label>
+
+              {/* Inline error message */}
+              {error && (
+                <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-500" />
+                  <p className="text-sm font-medium leading-snug">{error}</p>
+                </div>
               )}
-            </Button>
-          </form>
 
-          <div className="mt-8 flex items-center justify-center gap-2 border-t pt-6 text-xs text-muted-foreground lg:justify-start">
-            <ShieldCheck className="size-3.5 text-emerald-600" />
-            <span>Authorized personnel only. Activity is logged.</span>
-          </div>
+              {/* Login button */}
+              <Button
+                type="submit"
+                size="lg"
+                disabled={isLoading}
+                className="group h-12 w-full rounded-xl text-base shadow-lg shadow-blue-600/25"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    <span>Signing in…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign in</span>
+                    <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </Button>
+            </form>
 
-          {/* Mobile footer */}
-          <p className="mt-6 text-center text-xs text-slate-400 lg:hidden">
-            © 2025 IPatroller System · Bataan Provincial Government
-          </p>
+            <div className="mt-8 flex items-center justify-center gap-2 border-t pt-6 text-xs text-muted-foreground lg:justify-start">
+              <ShieldCheck className="size-4 text-emerald-600" />
+              <span>Authorized personnel only. Activity is logged.</span>
+            </div>
+          </section>
         </div>
       </main>
+
+      {/* ── Footer ──────────────────────────────────────────── */}
+      <footer className="relative z-10 flex flex-col items-center justify-between gap-2 px-5 py-5 text-xs text-slate-400 sm:flex-row sm:px-10">
+        <p>© 2025 IPatroller System · Bataan Provincial Government</p>
+        <span className="flex items-center gap-1.5">
+          <ShieldCheck className="size-3.5" />
+          Protected access
+        </span>
+      </footer>
 
       <style dangerouslySetInnerHTML={{ __html: `
         /* Hide browser-native password reveal buttons */

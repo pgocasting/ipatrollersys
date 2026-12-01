@@ -9,6 +9,15 @@
 
 export const CHANGELOG = [
   {
+    version: "3.1.1",
+    date: "2026-12-01",
+    title: "New login page",
+    changes: [
+      { type: "improved", text: "Redesigned login page: full-screen brand background with a centered sign-in card that fits every screen size." },
+      { type: "improved", text: "Bigger logo, larger input fields and a larger Sign in button for easier use." },
+    ],
+  },
+  {
     version: "3.1.0",
     date: "2026-12-01",
     title: "Top Performers rank in Command Center",
