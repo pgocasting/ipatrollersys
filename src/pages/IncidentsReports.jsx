@@ -140,8 +140,11 @@ import {
   Mouse as MouseIcon,
   Keyboard as KeyboardIcon,
   MonitorSpeaker as MonitorSpeakerIcon,
-  Menu
+  Menu,
+  ClipboardPaste,
+  WandSparkles
 } from "lucide-react";
+import { parseViberReport } from '../utils/viberReportParser';
 // Enhanced Tailwind utility classes for black and white theme
 const enhancedClasses = {
   // Black and white gradient backgrounds
@@ -472,6 +475,9 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   const [loading, setLoading] = useState(false);
   const [firestoreStatus, setFirestoreStatus] = useState('connecting');
   const [showAddModal, setShowAddModal] = useState(false);
+  // Paste-from-Viber helper for the Add Incident form
+  const [viberText, setViberText] = useState("");
+  const [viberFilled, setViberFilled] = useState(null); // { labels: string[], unlabeled: boolean }
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
@@ -532,6 +538,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     witnesses: "",
     evidence: "",
     why: "",
+    how: "",
     link: "",
     // New Action Taken fields
     actionType: "",
@@ -1140,6 +1147,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       witnesses: "",
       evidence: "",
       why: "",
+      how: "",
       link: "",
       // Reset new Action Taken fields
       actionType: "",
@@ -1179,6 +1187,83 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       incidentType: finalIncidentType
     });
   };
+  // ── Paste from Viber ─────────────────────────────────────────────
+  const VIBER_FIELD_LABELS = {
+    incidentType: "Department",
+    description: "What",
+    date: "When",
+    location: "Where",
+    officer: "Who",
+    why: "Why",
+    district: "District",
+    municipality: "Municipality",
+    actionType: "Action type",
+    actionDate: "Action date",
+    how: "How",
+    actionDescription: "Action taken",
+    assignedOfficer: "Assigned officer",
+    followUpNotes: "Other information",
+    link: "Link",
+  };
+
+  const applyViberReport = (text) => {
+    const source = String(text ?? "").trim();
+    if (!source) {
+      toast.error("Paste a report message first.");
+      return;
+    }
+    const { fields, unlabeled } = parseViberReport(source, { incidentTypes, actionTypes });
+
+    // Guess the department from the description when the message has none
+    if (!fields.incidentType && fields.description) {
+      const guessed = identifyIncidentType(fields.description);
+      if (guessed && guessed !== "Other" && incidentTypes.includes(guessed)) {
+        fields.incidentType = guessed;
+      }
+    }
+
+    if (Object.keys(fields).length === 0) {
+      setViberFilled({ labels: [], unlabeled });
+      toast.error("Couldn't find any report details in the pasted text.");
+      return;
+    }
+
+    setNewIncident((prev) => {
+      const next = { ...prev, ...fields };
+      // Keep the existing "Other (description)" formatting rule
+      if (next.incidentType === "Other" || (next.incidentType || "").startsWith("Other (")) {
+        next.incidentType = next.description ? `Other (${next.description})` : "Other";
+      }
+      return next;
+    });
+
+    const labels = Object.keys(fields).map((k) => VIBER_FIELD_LABELS[k]).filter(Boolean);
+    setViberFilled({ labels, unlabeled });
+    toast.success(`Filled ${labels.length} field${labels.length === 1 ? "" : "s"} from the pasted report. Please review before saving.`);
+  };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text || !text.trim()) {
+        toast.error("Your clipboard is empty. Copy the report from Viber first.");
+        return;
+      }
+      setViberText(text);
+      applyViberReport(text);
+    } catch {
+      toast.error("Couldn't read the clipboard. Click the box below and press Ctrl+V instead.");
+    }
+  };
+
+  // Clear the paste box each time the Add form opens
+  useEffect(() => {
+    if (showAddModal) {
+      setViberText("");
+      setViberFilled(null);
+    }
+  }, [showAddModal]);
+
   // Function to handle description change and update "Other" type formatting
   const handleDescriptionChange = (description) => {
     let finalIncidentType = newIncident.incidentType;
@@ -1411,6 +1496,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               witnesses: values[headers.indexOf('Witnesses')] || values[headers.indexOf('WITNESSES')] || '',
               evidence: values[headers.indexOf('Evidence')] || values[headers.indexOf('EVIDENCE')] || '',
               why: values[headers.indexOf('WHY')] || values[headers.indexOf('Why')] || '',
+              how: values[headers.indexOf('HOW')] || values[headers.indexOf('How')] || '',
               link: values[headers.indexOf('LINK')] || values[headers.indexOf('Link')] || '',
               month: extractMonthFromDate(values[headers.indexOf('WHEN')] || ''),
               // Map ACTION TAKEN to new action fields
@@ -1486,6 +1572,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 witnesses: values[headers.indexOf('Witnesses')] || values[headers.indexOf('WITNESSES')] || '',
                 evidence: values[headers.indexOf('Evidence')] || values[headers.indexOf('EVIDENCE')] || '',
                 why: values[headers.indexOf('WHY')] || values[headers.indexOf('Why')] || '',
+                how: values[headers.indexOf('HOW')] || values[headers.indexOf('How')] || '',
                 link: values[headers.indexOf('LINK')] || values[headers.indexOf('Link')] || '',
                 month: month || '',
                 year: year || '',
@@ -1895,6 +1982,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         'Officer': incident.officer,
         'Description': incident.description,
         'Why': incident.why,
+        'How': incident.how || '',
         'Action Type': incident.actionType,
         'Action Description': incident.actionDescription,
         'Assigned Officer': incident.assignedOfficer,
@@ -1942,7 +2030,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     try {
       const headers = [
         'Incident Type', 'Date', 'Time', 'Location', 'District', 'Municipality',
-        'Officer', 'Description', 'Why', 'Action Type', 'Action Description',
+        'Officer', 'Description', 'Why', 'How', 'Action Type', 'Action Description',
         'Assigned Officer', 'Action Date', 'Priority', 'Status', 'Follow-up Notes', 'Link'
       ];
       const csvData = incidents
@@ -1959,6 +2047,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         incident.officer,
         incident.description,
         incident.why,
+        incident.how || '',
         incident.actionType,
         incident.actionDescription,
         incident.assignedOfficer,
@@ -4428,6 +4517,76 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           {/* Content */}
           <div className="flex-1 overflow-y-auto p-6">
             <div className="space-y-5">
+              {/* Paste from Viber */}
+              <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700 ring-1 ring-inset ring-violet-200">
+                      <ClipboardPaste className="size-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Paste from Viber</p>
+                      <p className="text-xs text-muted-foreground">
+                        Copy the report message in Viber, then paste it here to fill the form automatically.
+                      </p>
+                    </div>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={handlePasteFromClipboard} className="shrink-0 border-violet-200 bg-white text-violet-700 hover:bg-violet-50 hover:text-violet-800">
+                    <ClipboardPaste />
+                    Paste report
+                  </Button>
+                </div>
+
+                <Textarea
+                  id="viberReport"
+                  name="viberReport"
+                  value={viberText}
+                  onChange={(e) => setViberText(e.target.value)}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData("text");
+                    if (pasted && pasted.trim()) {
+                      e.preventDefault();
+                      setViberText(pasted);
+                      applyViberReport(pasted);
+                    }
+                  }}
+                  placeholder={"…or click here and press Ctrl+V. Example:\nWHAT: …\nWHEN: …\nWHERE: …\nWHO: …\nACTION TAKEN: …"}
+                  rows={3}
+                  className="mt-3 resize-y bg-white text-sm"
+                  autoComplete="off"
+                />
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  {viberFilled && viberFilled.labels.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                        <CheckCircle className="size-3.5" />
+                        Filled:
+                      </span>
+                      {viberFilled.labels.map((label) => (
+                        <Badge key={label} variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{label}</Badge>
+                      ))}
+                      {viberFilled.unlabeled && (
+                        <span className="text-muted-foreground">(no labels found — text placed in “What”)</span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Recognises WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN and OTHER INFORMATION.</span>
+                  )}
+                  <div className="flex items-center gap-2">
+                    {viberText && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => { setViberText(""); setViberFilled(null); }}>
+                        Clear
+                      </Button>
+                    )}
+                    <Button type="button" size="sm" onClick={() => applyViberReport(viberText)} disabled={!viberText.trim()}>
+                      <WandSparkles />
+                      Fill form
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="incidentType">Department *</Label>
@@ -4503,15 +4662,17 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     autoComplete="street-address"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 md:order-last md:col-span-2">
                   <Label htmlFor="officer">Who *</Label>
-                  <Input
+                  <Textarea
                     id="officer"
                     name="officer"
                     value={newIncident.officer}
                     onChange={(e) => setNewIncident({...newIncident, officer: e.target.value})}
-                    placeholder="Enter officer name"
-                    autoComplete="name"
+                    placeholder="Persons, vehicles or officers involved"
+                    autoComplete="off"
+                    rows={2}
+                    className="max-h-60 resize-y"
                   />
                 </div>
                 <div className="space-y-2">
@@ -4587,20 +4748,21 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       autoComplete="off"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="how">How</Label>
-                    <Input
-                      id="how"
-                      name="how"
-                      value={newIncident.actionDescription}
-                      onChange={(e) => setNewIncident({...newIncident, actionDescription: e.target.value})}
-                      placeholder="Enter action method"
-                      autoComplete="off"
-                    />
-                  </div>
                 </div>
                 <div className="mt-4 space-y-2">
-                  <Label htmlFor="actionDescription">Action description</Label>
+                  <Label htmlFor="how">How</Label>
+                  <Textarea
+                    id="how"
+                    name="how"
+                    value={newIncident.how}
+                    onChange={(e) => setNewIncident({...newIncident, how: e.target.value})}
+                    placeholder="How did the incident happen?"
+                    rows={3}
+                    className="max-h-72 resize-y"
+                  />
+                </div>
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor="actionDescription">Action taken</Label>
                   <Textarea
                     id="actionDescription"
                     name="actionDescription"
@@ -5455,7 +5617,7 @@ Top Location: ${insights.topLocation}`);
                 </DetailField>
 
                 {/* Action Taken */}
-                {(viewingIncident.actionType || viewingIncident.actionDescription) && (
+                {(viewingIncident.actionType || viewingIncident.actionDescription || viewingIncident.how) && (
                   <div className="border-t pt-5 sm:col-span-2">
                     <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" className="mb-4" />
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -5468,8 +5630,14 @@ Top Location: ${insights.topLocation}`);
                       </DetailField>
                     </div>
 
+                    {viewingIncident.how && (
+                      <DetailField label="How" className="mt-3 border-emerald-100 bg-emerald-50/50">
+                        <span className="whitespace-pre-wrap">{viewingIncident.how}</span>
+                      </DetailField>
+                    )}
+
                     {viewingIncident.actionDescription && (
-                      <DetailField label="Action description" className="mt-3 min-h-[100px] border-emerald-100 bg-emerald-50/50">
+                      <DetailField label="Action taken" className="mt-3 min-h-[100px] border-emerald-100 bg-emerald-50/50">
                         <span className="whitespace-pre-wrap">{viewingIncident.actionDescription}</span>
                       </DetailField>
                     )}
@@ -5755,7 +5923,20 @@ Top Location: ${insights.topLocation}`);
                   </div>
 
                   <div className="mt-4 space-y-2">
-                    <Label htmlFor="edit-action-description">Action description</Label>
+                    <Label htmlFor="edit-how">How</Label>
+                    <Textarea
+                      id="edit-how"
+                      name="how"
+                      value={editingIncident.how || ""}
+                      onChange={(e) => setEditingIncident({...editingIncident, how: e.target.value})}
+                      placeholder="How did the incident happen?"
+                      className="min-h-[100px] resize-y"
+                      rows={3}
+                    />
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="edit-action-description">Action taken</Label>
                     <Textarea
                       id="edit-action-description"
                       name="actionDescription"

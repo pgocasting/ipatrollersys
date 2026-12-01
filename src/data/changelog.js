@@ -9,6 +9,18 @@
 
 export const CHANGELOG = [
   {
+    version: "3.2.0",
+    date: "2026-12-01",
+    title: "Paste incident reports from Viber",
+    changes: [
+      { type: "new", text: "Incidents: \"Paste from Viber\" in Add new action report — paste a WHAT / WHEN / WHERE / WHO / WHY / HOW / ACTION TAKEN message and every field fills in automatically." },
+      { type: "new", text: "Also fills Assigned officer and Other information when the message includes them, plus municipality, district, action date, department and action type." },
+      { type: "new", text: "New \"How\" field saved separately from Action taken; shown when viewing, editing and in Excel/CSV exports." },
+      { type: "improved", text: "Who and How are now multi-line boxes, and pasted paragraphs keep their line breaks." },
+      { type: "fixed", text: "Action type is no longer wrongly set to \"Mediation\" for words like \"immediately\"." },
+    ],
+  },
+  {
     version: "3.1.2",
     date: "2026-12-01",
     title: "Cleaner Command Center toolbar",
