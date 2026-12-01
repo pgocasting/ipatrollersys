@@ -6,7 +6,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/t
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Badge } from "./ui/badge";
-import { ChevronLeft, ChevronRight, Settings, X, User, LogOut, Menu, Shield, HelpCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, X, User, LogOut, Menu, Shield, HelpCircle, Sparkles } from "lucide-react";
+import WhatsNewDialog from "./WhatsNewDialog";
+import { APP_VERSION, CURRENT_RELEASE, formatReleaseDate } from "../data/changelog";
+
+const WHATS_NEW_SEEN_KEY = "ipatroller:whatsNewSeenVersion";
+const readSeenVersion = () => {
+  try { return localStorage.getItem(WHATS_NEW_SEEN_KEY); } catch { return null; }
+};
 import { useFirebase } from "../hooks/useFirebase";
 import { useAuth } from "../contexts/AuthContext";
 import SidebarToggle from "./SidebarToggle";
@@ -40,6 +47,17 @@ const Sidebar = React.memo(({
   };
   
   const initials = userInfo.name.split(' ').map(n => n[0]).join('').toUpperCase();
+
+  // What's new: show a dot until the user opens the latest release notes
+  const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
+  const [hasUnseenUpdate, setHasUnseenUpdate] = React.useState(() => readSeenVersion() !== APP_VERSION);
+  const openWhatsNew = () => {
+    setWhatsNewOpen(true);
+    setHasUnseenUpdate(false);
+    try { localStorage.setItem(WHATS_NEW_SEEN_KEY, APP_VERSION); } catch { /* storage unavailable */ }
+  };
+  const updatedLabel = formatReleaseDate(CURRENT_RELEASE.date);
+
   return (
     <TooltipProvider>
       <aside className={`flex h-screen flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
@@ -176,6 +194,23 @@ const Sidebar = React.memo(({
               <>
                 <Button
                   variant="ghost"
+                  className="w-full h-9 font-semibold hover:bg-blue-50 text-slate-600 hover:text-blue-700 px-3 justify-start rounded-lg transition-all duration-200"
+                  onClick={openWhatsNew}
+                >
+                  <span className="relative mr-2.5 flex">
+                    <Sparkles className="h-4 w-4 text-blue-500" />
+                    {hasUnseenUpdate && (
+                      <span className="absolute -right-1 -top-1 size-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                    )}
+                  </span>
+                  <span className="text-xs">What's new</span>
+                  <span className="ml-auto rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-blue-700">
+                    v{APP_VERSION}
+                  </span>
+                </Button>
+
+                <Button
+                  variant="ghost"
                   className="w-full h-9 font-semibold hover:bg-slate-100 text-slate-600 hover:text-slate-900 px-3 justify-start rounded-lg transition-all duration-200"
                   onClick={() => handleNavigation('settings')}
                 >
@@ -198,6 +233,24 @@ const Sidebar = React.memo(({
           {/* Modern User Profile */}
           {isCollapsed && !isMobile ? (
             <div className="flex flex-col items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={openWhatsNew}
+                    aria-label={`What's new — version ${APP_VERSION}`}
+                    className="relative flex size-10 items-center justify-center rounded-xl text-blue-500 transition-colors hover:bg-blue-50"
+                  >
+                    <Sparkles className="size-5" />
+                    {hasUnseenUpdate && (
+                      <span className="absolute right-2 top-2 size-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  <p>What's new · v{APP_VERSION}</p>
+                </TooltipContent>
+              </Tooltip>
+
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 hover:border-blue-400 transition-all duration-200 p-0 overflow-hidden shadow-sm hover:shadow-md">
@@ -266,17 +319,23 @@ const Sidebar = React.memo(({
 
           {/* System Version & Copyright */}
           {(!isCollapsed || isMobile) && (
-            <div className="mt-4 px-2 text-center pb-1">
-              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider leading-none mb-1">
-                v2.5.4-STABLE
+            <button
+              type="button"
+              onClick={openWhatsNew}
+              className="mt-4 block w-full rounded-lg px-2 pb-1 pt-1 text-center transition-colors hover:bg-slate-50"
+              title="See what's new in this version"
+            >
+              <p className="mb-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-slate-500">
+                Version {APP_VERSION}
               </p>
-              <p className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">
-                EST. 2025 • UPDATED 2026
+              <p className="text-[10px] text-slate-400">
+                Updated {updatedLabel}
               </p>
-            </div>
+            </button>
           )}
         </div>
       </aside>
+      <WhatsNewDialog open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
     </TooltipProvider>
   );
 });

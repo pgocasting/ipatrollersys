@@ -1,0 +1,100 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  WHAT'S NEW / CHANGELOG
+//  Add each new release at the TOP of this list (newest first).
+//  The first entry is treated as the current system version everywhere
+//  (sidebar badge, "What's new" dialog).
+//
+//  change types: "new" | "improved" | "fixed"
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const CHANGELOG = [
+  {
+    version: "3.1.0",
+    date: "2026-12-01",
+    title: "Top Performers rank in Command Center",
+    changes: [
+      { type: "new", text: "Command Center shows each municipality's Top Performers rank (#1–#12) on its button, based on the selected month and year." },
+      { type: "new", text: "The selected municipality shows a \"Rank #N of 12\" badge next to its name." },
+      { type: "new", text: "\"What's new\" panel in the sidebar showing the system version and the history of updates." },
+      { type: "improved", text: "Command Center and I-Patroller now share the same ranking calculation, so the rank always matches the Top Performers list." },
+      { type: "improved", text: "Ranks refresh automatically after saving a weekly report." },
+    ],
+  },
+  {
+    version: "3.0.0",
+    date: "2026-12-01",
+    title: "Full system redesign",
+    changes: [
+      { type: "new", text: "New look for every page: Dashboard, I-Patroller, Command Center, Incidents, Reports, Users, Logs and Settings." },
+      { type: "new", text: "Redesigned login page with a split-screen layout." },
+      { type: "new", text: "Settings now shows an account summary card (name, role, email, municipality)." },
+      { type: "improved", text: "Popups now use consistent dialogs that close with Esc; forms with typed data ignore accidental outside clicks." },
+      { type: "improved", text: "Search boxes have a clear button, filters use one segmented control, and empty lists show a friendly message." },
+      { type: "improved", text: "Better mobile layout: tables scroll sideways and pages no longer overflow the screen." },
+      { type: "fixed", text: "Dashboard \"Refresh all\" now reloads every section." },
+      { type: "fixed", text: "Command Center \"Clear barangays\" button works again." },
+      { type: "fixed", text: "Buttons, badges and dropdown menus that were invisible or transparent now display correctly." },
+      { type: "fixed", text: "Incidents PDF preview no longer crashes when opened." },
+    ],
+  },
+  {
+    version: "2.5.4",
+    date: "2026-11-17",
+    title: "Concern per municipality report",
+    changes: [
+      { type: "new", text: "Reports: new \"Concern per municipality\" report with a downloadable infographic." },
+    ],
+  },
+  {
+    version: "2.5.3",
+    date: "2026-10-21",
+    title: "Dashboard and loading screen updates",
+    changes: [
+      { type: "improved", text: "Updated Dashboard page." },
+      { type: "improved", text: "All loading screens combined into one unified loading screen." },
+      { type: "fixed", text: "Removed the false \"Could not load from Firestore\" warning when switching municipality tabs." },
+    ],
+  },
+  {
+    version: "2.5.2",
+    date: "2026-10-12",
+    title: "Action Taken accuracy",
+    changes: [
+      { type: "improved", text: "Action Taken and performance figures match across pages for all future months and years (2026–2030+)." },
+      { type: "improved", text: "Only new or modified entries are saved to the database, instead of re-saving everything." },
+      { type: "fixed", text: "Top Performers, Criteria and Reports now read split weekly reports, fixing missing Action Taken counts." },
+      { type: "fixed", text: "Dates are strictly filtered by month and year when counting Action Taken." },
+      { type: "fixed", text: "Photo uploads no longer fail with an authorization error." },
+    ],
+  },
+  {
+    version: "2.5.1",
+    date: "2026-08-27",
+    title: "Photo upload reliability",
+    changes: [
+      { type: "fixed", text: "Uploaded before/after photos stay saved after refreshing." },
+      { type: "fixed", text: "Large weekly reports split across several documents now load correctly." },
+    ],
+  },
+  {
+    version: "2.5.0",
+    date: "2026-07-30",
+    title: "Cross-device saving",
+    changes: [
+      { type: "new", text: "Command Center \"Save Data\" button so changes are shared across devices." },
+      { type: "improved", text: "The database is now the only source of truth — data looks the same on every device." },
+      { type: "improved", text: "Help & Guide updated to explain the Save Data step." },
+      { type: "fixed", text: "Before/after photos are kept when saving Command Center data." },
+    ],
+  },
+];
+
+export const CURRENT_RELEASE = CHANGELOG[0];
+export const APP_VERSION = CURRENT_RELEASE.version;
+
+/** "2026-12-01" → "Dec 1, 2026" */
+export function formatReleaseDate(isoDate, options = { month: "short", day: "numeric", year: "numeric" }) {
+  const [y, m, d] = String(isoDate).split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", options);
+}
