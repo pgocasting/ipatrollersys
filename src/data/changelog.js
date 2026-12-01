@@ -9,6 +9,17 @@
 
 export const CHANGELOG = [
   {
+    version: "3.1.2",
+    date: "2026-12-01",
+    title: "Cleaner Command Center toolbar",
+    changes: [
+      { type: "improved", text: "Command Center filters (month, year, barangay, search) now sit in one compact row." },
+      { type: "improved", text: "Import Excel, Duplicate, Save all months and Clear data are grouped in a new Tools menu." },
+      { type: "improved", text: "A \"Save all months\" reminder button appears after importing an Excel file." },
+      { type: "improved", text: "Smaller, compact Action Taken card." },
+    ],
+  },
+  {
     version: "3.1.1",
     date: "2026-12-01",
     title: "New login page",

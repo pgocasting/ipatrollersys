@@ -46,7 +46,9 @@ import {
   Lightbulb,
   Loader2,
   NotebookPen,
-Trophy
+Trophy,
+CalendarDays,
+Wrench
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
@@ -67,6 +69,7 @@ import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
 import { Separator } from "../components/ui/separator";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "../components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
@@ -4948,17 +4951,26 @@ Are you absolutely sure you want to proceed?`;
                       {(isAdmin || isReadOnly || isCommandUser) && (
                         <div className="flex w-full flex-col gap-3 lg:ml-auto lg:w-auto lg:flex-row lg:items-start">
                           {/* Action Taken Count Card */}
-                          <StatCard
-                            className="shrink-0 lg:w-72"
-                            label="Action Taken"
-                            value={getActionTakenCount().count}
-                            suffix={activeMunicipalityTab ? ` · ${getCriteriaOverallPercentage()}%` : undefined}
-                            hint={activeMunicipalityTab ? `overall avg (${activeMunicipalityTab})` : undefined}
-                            icon={CheckCircle}
-                            tone="emerald"
+                          <button
+                            type="button"
                             onClick={() => setShowActionTakenModal(true)}
-                            footer={<span>with after photos</span>}
-                          />
+                            title={activeMunicipalityTab ? `Action taken with after photos — overall average for ${activeMunicipalityTab}` : "Action taken with after photos"}
+                            className="group flex shrink-0 items-center gap-3 rounded-xl border bg-white px-3 py-2 text-left shadow-xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/15 lg:w-56"
+                          >
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+                              <CheckCircle className="size-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[11px] font-medium leading-tight text-muted-foreground">Action taken</span>
+                              <span className="flex items-baseline gap-1.5">
+                                <span className="text-base font-bold tabular-nums text-slate-900">{getActionTakenCount().count}</span>
+                                {activeMunicipalityTab && (
+                                  <span className="text-xs font-semibold tabular-nums text-emerald-600">{getCriteriaOverallPercentage()}% avg</span>
+                                )}
+                              </span>
+                            </span>
+                            <ChevronRight className="size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                          </button>
 
                           {/* Municipality Tabs */}
                           {(isAdmin || isReadOnly) && (
@@ -5019,11 +5031,12 @@ Are you absolutely sure you want to proceed?`;
 
                     <Separator />
 
-                    {/* Month/Year Selection */}
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                      <div className="grid w-full grid-cols-1 gap-2 sm:gap-3 md:grid-cols-2 lg:w-auto lg:max-w-none lg:grid-cols-4">
-                        <div className="space-y-1.5 lg:w-[200px]">
-                          <Label htmlFor="month-select">Select Month</Label>
+                    {/* Filters & actions */}
+                    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                      <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-1">
+                        <div className="relative w-[calc(50%-0.25rem)] sm:w-40">
+                          <Label htmlFor="month-select" className="sr-only">Month</Label>
+                          <CalendarDays className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
                           <select
                             id="month-select"
                             name="month-select"
@@ -5048,15 +5061,16 @@ Are you absolutely sure you want to proceed?`;
                               setSelectedMonth(newMonth);
                             }}
                             disabled={isFilterReadOnly}
-                            className={NATIVE_SELECT}
+                            className={cn(NATIVE_SELECT, "pl-9")}
                           >
                             {months.map((month) => (
                               <option key={month} value={month}>{month}</option>
                             ))}
                           </select>
                         </div>
-                        <div className="space-y-1.5 lg:w-[160px]">
-                          <Label htmlFor="year-select">Select Year</Label>
+                        <div className="relative w-[calc(50%-0.25rem)] sm:w-28">
+                          <Label htmlFor="year-select" className="sr-only">Year</Label>
+                          <CalendarDays className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
                           <select
                             id="year-select"
                             name="year-select"
@@ -5080,22 +5094,23 @@ Are you absolutely sure you want to proceed?`;
                               setSelectedYear(newYear);
                             }}
                             disabled={isFilterReadOnly}
-                            className={NATIVE_SELECT}
+                            className={cn(NATIVE_SELECT, "pl-9")}
                           >
                             {years.map((year) => (
                               <option key={year} value={year}>{year}</option>
                             ))}
                           </select>
                         </div>
-                        <div className="space-y-1.5 lg:w-[240px]">
-                          <Label htmlFor="barangay-filter">Select Barangay</Label>
+                        <div className="relative w-full sm:w-56">
+                          <Label htmlFor="barangay-filter" className="sr-only">Barangay</Label>
+                          <MapPin className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
                           <select
                             id="barangay-filter"
                             name="barangay-filter"
                             value={selectedBarangayFilter}
                             onChange={(e) => setSelectedBarangayFilter(e.target.value)}
                             disabled={isFilterReadOnly}
-                            className={NATIVE_SELECT}
+                            className={cn(NATIVE_SELECT, "pl-9")}
                           >
                             <option value="">All Barangays</option>
                             {importedBarangays
@@ -5112,10 +5127,8 @@ Are you absolutely sure you want to proceed?`;
                               ))}
                           </select>
                         </div>
-
-                        {/* Search Bar */}
-                        <div className="space-y-1.5 lg:w-[260px]">
-                          <Label>Search</Label>
+                        <div className="w-full sm:min-w-[200px] sm:flex-1 xl:max-w-xs">
+                          <Label className="sr-only">Search</Label>
                           <SearchInput
                             value={searchTerm}
                             onChange={(value) => setSearchTerm(value)}
@@ -5125,56 +5138,86 @@ Are you absolutely sure you want to proceed?`;
                         </div>
                       </div>
 
-                      <div className="flex w-full flex-col items-start gap-2 lg:w-auto lg:items-end">
-                        {isAdmin && (
-                          <div className="flex items-center gap-3">
-                            <Label htmlFor="import-all-months" className="cursor-pointer text-xs font-normal text-slate-700 sm:text-sm">
-                              <input
-                                id="import-all-months"
-                                name="import-all-months"
-                                type="checkbox"
-                                checked={importAllMonths}
-                                onChange={(e) => setImportAllMonths(e.target.checked)}
-                                className={CHECKBOX}
-                              />
-                              <span>Import all months at once</span>
-                            </Label>
-                          </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {isAdmin && Object.keys(allMonthsData || {}).length > 0 && (
+                          <Button
+                            variant="outline"
+                            onClick={handleSaveAllMonths}
+                            disabled={isSavingAllMonths}
+                            title="Save All Imported Months"
+                            className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:text-amber-900"
+                          >
+                            {isSavingAllMonths ? <Loader2 className="animate-spin" /> : <Save />}
+                            {isSavingAllMonths
+                              ? `Saving ${saveAllProgress.current}/${saveAllProgress.total}`
+                              : `Save all months (${Object.keys(allMonthsData || {}).length})`}
+                          </Button>
                         )}
 
-                        <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:justify-end">
-                          {isAdmin && (
-                            <Button
-                              variant="outline"
-                              onClick={() => document.getElementById('excel-file-input').click()}
-                              title={importAllMonths ? "Import All Months" : "Import Excel"}
-                              disabled={isImportingExcel || isImportingAllMonths}
-                            >
-                              {(isImportingExcel || isImportingAllMonths) ? (
-                                <Loader2 className="animate-spin" />
-                              ) : (
+                        {isAdmin && (
+                          <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" title="Import, duplicate and clear data">
+                                {(isImportingExcel || isImportingAllMonths || isDuplicatingJan) ? <Loader2 className="animate-spin" /> : <Wrench />}
+                                {isImportingExcel ? 'Importing…' : isImportingAllMonths ? 'Importing all…' : isDuplicatingJan ? 'Duplicating…' : 'Tools'}
+                                <ChevronDown className="opacity-60" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64">
+                              <DropdownMenuLabel className="text-xs text-muted-foreground">Data tools</DropdownMenuLabel>
+                              <DropdownMenuItem
+                                disabled={isImportingExcel || isImportingAllMonths}
+                                onSelect={() => document.getElementById('excel-file-input').click()}
+                              >
                                 <FileSpreadsheet className="text-emerald-600" />
-                              )}
-                              {isImportingExcel ? 'Importing...' : isImportingAllMonths ? 'Importing All...' : importAllMonths ? 'Import All Months' : 'Import Excel'}
-                            </Button>
-                          )}
-
-                          {isAdmin && (
-                            <Button
-                              variant="outline"
-                              onClick={() => setShowDuplicateJanModal(true)}
-                              disabled={isDuplicatingJan}
-                              title={`Duplicate ${duplicateFromMonth} ${duplicateFromYear} → ${duplicateToMonth} ${duplicateToYear}`}
-                            >
-                              {isDuplicatingJan ? (
-                                <Loader2 className="animate-spin" />
-                              ) : (
+                                {importAllMonths ? 'Import all months (Excel)' : 'Import Excel'}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                role="menuitemcheckbox"
+                                aria-checked={importAllMonths}
+                                onSelect={(e) => { e.preventDefault(); setImportAllMonths(!importAllMonths); }}
+                              >
+                                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border", importAllMonths ? "border-primary bg-primary" : "border-slate-300 bg-white")}>
+                                  {importAllMonths && <Check className="size-3 text-white" strokeWidth={3} />}
+                                </span>
+                                Import all months at once
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={isDuplicatingJan}
+                                onSelect={() => setShowDuplicateJanModal(true)}
+                              >
                                 <Copy />
-                              )}
-                              {isDuplicatingJan ? 'Duplicating…' : 'Duplicate'}
-                            </Button>
-                          )}
+                                Duplicate month…
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={isSavingAllMonths || !Object.keys(allMonthsData || {}).length}
+                                onSelect={handleSaveAllMonths}
+                              >
+                                <Save />
+                                Save all imported months
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem variant="destructive" onSelect={() => setShowClearModal(true)}>
+                                <AlertTriangle />
+                                Clear data…
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
 
+                        {/* MANUAL SAVE DATA BUTTON - Added back for cross-device sync */}
+                        <Button
+                          onClick={() => handleSaveWeeklyReport(false)}
+                          disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
+                          title="Save current data to Firestore for cross-device sync"
+                        >
+                          {isLoadingWeeklyReports ? <Loader2 className="animate-spin" /> : <Save />}
+                          Save data
+                        </Button>
+
+                        {/* Dialogs opened from the Tools menu */}
+                        <div className="contents">
                           {isAdmin && (
                             <Dialog open={showDuplicateJanModal} onOpenChange={setShowDuplicateJanModal}>
                               <DialogContent className="max-w-md">
@@ -5268,49 +5311,7 @@ Are you absolutely sure you want to proceed?`;
                           )}
 
                           {isAdmin && (
-                            <Button
-                              variant="outline"
-                              onClick={handleSaveAllMonths}
-                              disabled={isSavingAllMonths || !Object.keys(allMonthsData || {}).length}
-                              title="Save All Imported Months"
-                            >
-                              {isSavingAllMonths ? (
-                                <Loader2 className="animate-spin" />
-                              ) : (
-                                <Save />
-                              )}
-                              {isSavingAllMonths
-                                ? `Saving ${saveAllProgress.current}/${saveAllProgress.total}`
-                                : 'Save All Months'}
-                            </Button>
-                          )}
-
-                          {/* MANUAL SAVE DATA BUTTON - Added back for cross-device sync */}
-                          <Button
-                            onClick={() => handleSaveWeeklyReport(false)}
-                            disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
-                            title="Save current data to Firestore for cross-device sync"
-                          >
-                            {isLoadingWeeklyReports ? (
-                              <Loader2 className="animate-spin" />
-                            ) : (
-                              <Save />
-                            )}
-                            Save Data
-                          </Button>
-
-                          {isAdmin && (
                             <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
-                              <DialogTrigger asChild>
-                                <Button
-                                  variant="outline"
-                                  className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                                  title="Clear Data"
-                                >
-                                  <AlertTriangle />
-                                  Clear Data
-                                </Button>
-                              </DialogTrigger>
 
                               <DialogContent className="sm:max-w-md">
                                 <DialogHeader>
