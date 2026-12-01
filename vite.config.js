@@ -15,6 +15,9 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+    // Always use a single copy of React (prevents "Invalid hook call" when a
+    // parent folder also has its own node_modules)
+    dedupe: ["react", "react-dom"],
   },
   server: {
     historyApiFallback: true,

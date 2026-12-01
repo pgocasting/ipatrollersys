@@ -235,6 +235,15 @@ select[data-slot="input"] {
   -webkit-text-fill-color: #000 !important;
 }
 
+/* Keep placeholders light so they don't look like typed text */
+input[data-slot="input"]::placeholder,
+textarea[data-slot="input"]::placeholder,
+textarea[data-slot="textarea"]::placeholder {
+  color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+  opacity: 1;
+}
+
 input[data-slot="input"]:-webkit-autofill,
 input[data-slot="input"]:-webkit-autofill:hover,
 input[data-slot="input"]:-webkit-autofill:focus,

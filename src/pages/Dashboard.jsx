@@ -6,6 +6,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { Label } from '../components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { PageHeader, PageBody, ToneBadge } from '../components/app';
 import { Bar } from 'react-chartjs-2';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -62,7 +65,8 @@ import {
   ExternalLink,
   AlertCircle,
   ArrowRight,
-  Info
+  Info,
+  LayoutDashboard
 } from 'lucide-react';
 
 export default function Dashboard({ onLogout, onNavigate, currentPage }) {
@@ -1986,213 +1990,145 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
 
   const instructionContent = getInstructionContent();
 
+  const isRefreshing = ipatrollerLoading || isLoadingCommandCenter || isLoadingIncidents;
+
+  const handleRefreshAll = () => {
+    dashboardLog('🔄 Refreshing all dashboard systems...');
+    loadIPatrollerData();
+    fetchActionCenterData();
+    fetchIncidentsData();
+    fetchCommandCenterData();
+    showSuccess(`All systems refreshed for ${currentMonthYearLabel}`);
+  };
+
+  const dashboardTabs = [
+    { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { value: 'ipatroller', label: 'I-Patroller', icon: Car, count: `${activeCount}/12` },
+    { value: 'commandcenter', label: 'Command Center', icon: Building2, count: commandCenterData.totalReports.toLocaleString() },
+    { value: 'incidents', label: 'Incidents', icon: AlertTriangle, count: getCurrentMonthIncidentsCount() },
+  ];
+
   return (
     <Layout onLogout={handleLogout} onNavigate={onNavigate} currentPage={currentPage}>
-      {/* Instruction Modal */}
-      {showInstructions && instructionContent && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-violet-50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-white rounded-xl shadow-md">
-                    {instructionContent.icon}
-                  </div>
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900">{instructionContent.title}</h2>
-                    <p className="text-sm text-slate-600 mt-1">Quick guide to get you started</p>
-                  </div>
+      {/* Getting-started guide */}
+      <Dialog
+        open={Boolean(showInstructions && instructionContent)}
+        onOpenChange={(open) => { if (!open) handleCloseInstructions(); }}
+      >
+        {instructionContent && (
+          <DialogContent className="gap-0 p-0 sm:max-w-2xl lg:max-w-2xl">
+            <DialogHeader className="border-b p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex size-12 items-center justify-center rounded-xl bg-blue-50 ring-1 ring-inset ring-blue-100">
+                  {instructionContent.icon}
                 </div>
-                <button
-                  onClick={handleCloseInstructions}
-                  className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  <X className="w-5 h-5 text-slate-500" />
-                </button>
+                <div className="text-left">
+                  <DialogTitle className="text-xl">{instructionContent.title}</DialogTitle>
+                  <DialogDescription>Quick guide to get you started</DialogDescription>
+                </div>
               </div>
-            </div>
-            
-            <div className="p-6 space-y-4">
+            </DialogHeader>
+
+            <div className="space-y-3 p-6">
               {instructionContent.steps.map((step, index) => (
-                <div key={index} className="flex gap-4 p-4 rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all duration-200 bg-white">
-                  <div className="flex-shrink-0">
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
-                      <span className="text-lg font-black text-slate-700">{index + 1}</span>
-                    </div>
+                <div key={index} className="flex gap-4 rounded-xl border p-4">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">
+                    {index + 1}
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                  <div className="min-w-0">
+                    <div className="mb-1 flex items-center gap-2">
                       {step.icon}
-                      <h3 className="text-sm font-bold text-slate-900">{step.title}</h3>
+                      <h3 className="text-sm font-semibold text-slate-900">{step.title}</h3>
                     </div>
-                    <p className="text-sm text-slate-600">{step.description}</p>
+                    <p className="text-sm text-muted-foreground">{step.description}</p>
                   </div>
                 </div>
               ))}
             </div>
-            
-            <div className="p-6 border-t border-slate-200 bg-slate-50">
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-500">You can view this guide anytime from Settings</p>
-                <Button
-                  onClick={handleCloseInstructions}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6"
-                >
-                  Got it, Let's Start!
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
-      <div className="h-full flex flex-col overflow-hidden bg-slate-50/60">
-        {/* Executive Header */}
-        <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm px-4 sm:px-6 lg:px-8 py-4 transition-all">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-blue-100 text-blue-700">
-                  <Shield className="w-3 h-3 mr-1" />
-                  1Bataan Command
-                </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1"></span>
-                  Operational
-                </span>
-                <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-                  {currentMonthYearLabel}
+            <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
+              <p className="text-xs text-muted-foreground">You can view this guide anytime from Settings</p>
+              <Button onClick={handleCloseInstructions}>Got it, let's start</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <div className="flex h-full flex-col overflow-hidden">
+        <PageHeader
+          icon={LayoutDashboard}
+          eyebrow={
+            <>
+              <ToneBadge tone="blue" icon={Shield}>1Bataan Command</ToneBadge>
+              <ToneBadge tone="emerald">
+                <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Operational
+              </ToneBadge>
+              <span className="hidden text-xs text-muted-foreground sm:inline">{currentMonthYearLabel}</span>
+            </>
+          }
+          title="Unified Provincial Dashboard"
+          description="I-Patroller operations, Command Center reports and emergency incidents in one place."
+          actions={
+            <>
+              <div className="hidden h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground sm:flex">
+                <Calendar className="size-3.5 text-primary" />
+                <span>
+                  Audit date:{' '}
+                  <strong className="font-semibold text-slate-800">
+                    {getDashboardReferenceDate().date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </strong>
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                Unified Provincial Dashboard
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Integrated monitoring for I-Patroller operations, Command Center dispatches, and emergency incidents.
-              </p>
-            </div>
-
-            {/* Quick Actions & Meta */}
-            <div className="flex items-center flex-wrap gap-2.5">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs text-slate-600">
-                <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                <span>Audit: <strong className="text-slate-800">{getDashboardReferenceDate().date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</strong></span>
-              </div>
-
-              <Button
-                onClick={() => {
-                  dashboardLog('🔄 Refreshing all dashboard systems...');
-                  loadIPatrollerData();
-                  fetchActionCenterData();
-                  fetchIncidentsData();
-                  fetchCommandCenterData();
-                  showSuccess(`All systems refreshed for ${currentMonthYearLabel}`);
-                }}
-                disabled={ipatrollerLoading || isLoadingCommandCenter || isLoadingIncidents}
-                className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-sm hover:shadow transition-all"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${(ipatrollerLoading || isLoadingCommandCenter || isLoadingIncidents) ? 'animate-spin' : ''}`} />
-                <span>{(ipatrollerLoading || isLoadingCommandCenter || isLoadingIncidents) ? 'Refreshing...' : 'Refresh All'}</span>
-              </Button>
 
               {instructionContent && (
-                <Button
-                  onClick={() => setShowInstructions(true)}
-                  variant="outline"
-                  className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 border-slate-200 px-3 py-2 rounded-xl"
-                >
-                  <Info className="w-3.5 h-3.5" />
+                <Button variant="outline" onClick={() => setShowInstructions(true)}>
+                  <Info />
                   <span className="hidden sm:inline">Guide</span>
                 </Button>
               )}
 
               {(!ipatrollerPatrolData || ipatrollerPatrolData.length === 0) && (
                 <Button
+                  variant="outline"
                   onClick={() => {
                     createSampleIPatrollerData();
                     showSuccess('Sample IPatroller data populated');
                   }}
-                  variant="outline"
-                  className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 px-3 py-2 rounded-xl"
                 >
-                  <FileText className="w-3.5 h-3.5 mr-1" />
-                  Load Sample
+                  <FileText />
+                  Load sample
                 </Button>
               )}
-            </div>
-          </div>
 
-          {/* Tab Navigation Switcher */}
+              <Button onClick={handleRefreshAll} disabled={isRefreshing}>
+                <RefreshCw className={isRefreshing ? 'animate-spin' : ''} />
+                {isRefreshing ? 'Refreshing…' : 'Refresh all'}
+              </Button>
+            </>
+          }
+        >
           {userAccessLevel !== 'quarry-monitoring' && (
-            <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-100 overflow-x-auto no-scrollbar">
-              <button
-                onClick={() => setActiveTab('overview')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap ${
-                  activeTab === 'overview'
-                    ? 'bg-slate-900 text-white shadow-md shadow-slate-900/10'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Sparkles className={`w-4 h-4 ${activeTab === 'overview' ? 'text-amber-400' : 'text-slate-400'}`} />
-                <span>Overview Hub</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('ipatroller')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap ${
-                  activeTab === 'ipatroller'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Car className="w-4 h-4" />
-                <span>I-Patroller</span>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  activeTab === 'ipatroller' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
-                }`}>
-                  {activeCount}/12 Active
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('commandcenter')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap ${
-                  activeTab === 'commandcenter'
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Building2 className="w-4 h-4" />
-                <span>Command Center</span>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  activeTab === 'commandcenter' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
-                }`}>
-                  {commandCenterData.totalReports.toLocaleString()}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('incidents')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap ${
-                  activeTab === 'incidents'
-                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <AlertTriangle className="w-4 h-4" />
-                <span>Incidents</span>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  activeTab === 'incidents' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'
-                }`}>
-                  {getCurrentMonthIncidentsCount()} Logged
-                </span>
-              </button>
-            </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+                {dashboardTabs.map(({ value, label, icon: TabIcon, count }) => (
+                  <TabsTrigger key={value} value={value} className="flex-none gap-2 px-3 py-1.5">
+                    <TabIcon />
+                    {label}
+                    {count !== undefined && (
+                      <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600">
+                        {count}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           )}
-        </div>
+        </PageHeader>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+        <PageBody>
           <ExecutiveHub
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -2230,7 +2166,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
             userAccessLevel={userAccessLevel}
             quarryData={quarryData}
           />
-        </div>
+        </PageBody>
       </div>
       <NotificationContainer notifications={notifications} onRemove={removeNotification} />
     </Layout>

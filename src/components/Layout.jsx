@@ -187,7 +187,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-auto bg-canvas dark:bg-slate-900">
+      <main className="flex-1 min-w-0 overflow-auto bg-canvas dark:bg-slate-900">
         <div className="h-full">
           {children}
         </div>
