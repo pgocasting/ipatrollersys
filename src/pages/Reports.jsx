@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Layout from "../components/Layout";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
@@ -8,6 +8,12 @@ import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Separator } from "../components/ui/separator";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../components/ui/dialog";
+import { Progress } from "../components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, FilterChips, SectionTitle, EmptyState } from "../components/app";
+import { tone } from "../components/app/tones";
+import { cn } from "@/lib/utils";
 import { useData } from "../contexts/DataContext";
 import { useFirebase } from "../hooks/useFirebase";
 import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
@@ -58,7 +64,9 @@ import {
   CigaretteOff,
   LightbulbOff,
   Wine,
-  Beer
+  Beer,
+  Loader2,
+  Medal
 } from "lucide-react";
 
 const MONTH_NAMES = [
@@ -4494,16 +4502,27 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
     }
   };
 
+  // UI-only lookups for the redesigned report cards (no effect on report generation)
+  const REPORT_SECTION_TONES = { ipatroller: "blue", commandcenter: "emerald", incidents: "rose" };
+  const REPORT_FORMAT_TONES = { PDF: "rose", Modal: "blue", Excel: "emerald", CSV: "slate", PNG: "violet", JPG: "violet" };
+
   // Show loading state while data is being fetched
   if (dataLoading) {
     return (
       <Layout onLogout={handleLogout} onNavigate={onNavigate} currentPage={currentPage}>
-        <div className="min-h-screen bg-white flex items-center justify-center">
-          <div className="text-center space-y-4">
-            <div className="animate-spin rounded-full h-16 w-16 border-4 border-gray-200 border-t-black mx-auto"></div>
-            <p className="text-black text-xl font-semibold">Loading report data...</p>
-            <p className="text-gray-600">Please wait while we fetch your reports</p>
-          </div>
+        <div className="flex h-full flex-col overflow-hidden">
+          <PageHeader
+            icon={FileText}
+            title="Reports Center"
+            description="Generate comprehensive reports across all system modules"
+          />
+          <PageBody>
+            <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+              <Loader2 className="size-8 animate-spin text-primary" />
+              <p className="text-base font-semibold text-slate-900">Loading report data...</p>
+              <p className="text-sm text-muted-foreground">Please wait while we fetch your reports</p>
+            </div>
+          </PageBody>
         </div>
       </Layout>
     );
@@ -4511,17 +4530,34 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
 
   return (
     <Layout onLogout={handleLogout} onNavigate={onNavigate} currentPage={currentPage}>
-      <div className="h-full flex flex-col overflow-hidden">
-        {/* Header/Navbar */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 w-full px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 py-3 border-b border-slate-200 sticky top-0 z-50">
-          <div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">Reports Center</h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1">Generate comprehensive reports across all system modules</p>
-          </div>
-        </div>
+      <div className="flex h-full flex-col overflow-hidden">
+        <PageHeader
+          icon={FileText}
+          eyebrow={
+            <>
+              <ToneBadge tone="blue" icon={Shield}>1Bataan Command</ToneBadge>
+              <span className="hidden text-xs text-muted-foreground sm:inline">Report generation</span>
+            </>
+          }
+          title="Reports Center"
+          description="Generate comprehensive reports across all system modules"
+          actions={
+            <div className="flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground">
+              <Calendar className="size-3.5 text-primary" />
+              <span>
+                Period:{' '}
+                <strong className="font-semibold text-slate-800">
+                  {fromMonth === toMonth && fromYear === toYear
+                    ? `${months[fromMonth]} ${fromYear}`
+                    : `${months[fromMonth]} ${fromYear} - ${months[toMonth]} ${toYear}`}
+                </strong>
+              </span>
+            </div>
+          }
+        />
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <PageBody className="space-y-6">
           {/* Quick Stats - Hidden as requested */}
 
           {/* Quick Stats - Hidden as requested */}
@@ -4611,29 +4647,29 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
         */}
 
           {/* Month and Year Filters */}
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardHeader className="pb-4 border-b border-gray-100">
-              <CardTitle className="text-lg font-semibold text-black flex items-center gap-2">
-                <Filter className="w-5 h-5" />
-                Report Filters
+          <Card className="gap-0 py-0">
+            <CardHeader className="border-b px-5 py-4 sm:px-6">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Filter className="size-4 text-primary" />
+                Report filters
               </CardTitle>
-              <p className="text-gray-700 font-medium">Select month and year for report generation</p>
+              <CardDescription>Select month and year for report generation</CardDescription>
             </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <CardContent className="p-5 sm:p-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* From Date Section */}
-                <div className="space-y-4">
-                  <Label className="text-sm font-semibold text-gray-900 block">From</Label>
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                      <Label htmlFor="from-month-filter" className="text-sm font-semibold text-gray-900 mb-2 block">
+                <div className="space-y-3">
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">From</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="from-month-filter" className="text-sm font-medium text-slate-700">
                         Month
                       </Label>
                       <Select
                         value={fromMonth.toString()}
                         onValueChange={(value) => setFromMonth(parseInt(value))}
                       >
-                        <SelectTrigger id="from-month-filter" className="w-full bg-white border border-gray-300 !text-black">
+                        <SelectTrigger id="from-month-filter" className="w-full bg-white">
                           <span>{months[fromMonth]}</span>
                         </SelectTrigger>
                         <SelectContent>
@@ -4646,15 +4682,15 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                       </Select>
                     </div>
 
-                    <div className="flex-1">
-                      <Label htmlFor="from-year-filter" className="text-sm font-semibold text-gray-900 mb-2 block">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="from-year-filter" className="text-sm font-medium text-slate-700">
                         Year
                       </Label>
                       <Select
                         value={fromYear.toString()}
                         onValueChange={(value) => setFromYear(parseInt(value))}
                       >
-                        <SelectTrigger id="from-year-filter" className="w-full bg-white border border-gray-300 !text-black">
+                        <SelectTrigger id="from-year-filter" className="w-full bg-white">
                           <span>{fromYear}</span>
                         </SelectTrigger>
                         <SelectContent>
@@ -4670,18 +4706,18 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                 </div>
 
                 {/* To Date Section */}
-                <div className="space-y-4">
-                  <Label className="text-sm font-semibold text-gray-900 block">To</Label>
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                      <Label htmlFor="to-month-filter" className="text-sm font-semibold text-gray-900 mb-2 block">
+                <div className="space-y-3">
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">To</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="to-month-filter" className="text-sm font-medium text-slate-700">
                         Month
                       </Label>
                       <Select
                         value={toMonth.toString()}
                         onValueChange={(value) => setToMonth(parseInt(value))}
                       >
-                        <SelectTrigger id="to-month-filter" className="w-full bg-white border border-gray-300 !text-black">
+                        <SelectTrigger id="to-month-filter" className="w-full bg-white">
                           <span>{months[toMonth]}</span>
                         </SelectTrigger>
                         <SelectContent>
@@ -4694,15 +4730,15 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                       </Select>
                     </div>
 
-                    <div className="flex-1">
-                      <Label htmlFor="to-year-filter" className="text-sm font-semibold text-gray-900 mb-2 block">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="to-year-filter" className="text-sm font-medium text-slate-700">
                         Year
                       </Label>
                       <Select
                         value={toYear.toString()}
                         onValueChange={(value) => setToYear(parseInt(value))}
                       >
-                        <SelectTrigger id="to-year-filter" className="w-full bg-white border border-gray-300 !text-black">
+                        <SelectTrigger id="to-year-filter" className="w-full bg-white">
                           <span>{toYear}</span>
                         </SelectTrigger>
                         <SelectContent>
@@ -4719,176 +4755,158 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
               </div>
 
               {/* Current Selection Display */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <Label className="text-sm font-semibold text-gray-900 mb-2 block">
-                  Current Selection
+              <div className="mt-6 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <Label className="text-sm font-medium text-slate-700">
+                  Current selection
                 </Label>
-                <div className="bg-gray-50 border border-gray-200 rounded-md px-4 py-3 text-sm text-gray-900">
+                <div className="inline-flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2 text-sm text-slate-900">
+                  <Calendar className="size-4 text-primary" />
                   {fromMonth === toMonth && fromYear === toYear ? (
-                    <span className="font-medium">{months[fromMonth]} {fromYear}</span>
+                    <span className="font-semibold">{months[fromMonth]} {fromYear}</span>
                   ) : (
-                    <span className="font-medium">{months[fromMonth]} {fromYear} - {months[toMonth]} {toYear}</span>
+                    <span className="font-semibold">{months[fromMonth]} {fromYear} - {months[toMonth]} {toYear}</span>
                   )}
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Reports Table */}
-          <Card className="bg-white shadow-sm border border-gray-200">
-            <CardHeader className="pb-4 border-b border-gray-100">
-              <CardTitle className="text-xl font-bold text-black">Available Reports</CardTitle>
-              <p className="text-gray-600">Generate individual reports or all reports at once</p>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-b-2 border-gray-200 bg-gray-50">
-                    <TableHead className="font-bold text-black py-4 px-6 text-center w-1/4">Report Type</TableHead>
-                    <TableHead className="font-bold text-black py-4 px-6 text-center w-2/5">Description</TableHead>
-                    <TableHead className="font-bold text-black py-4 px-6 text-center w-1/6">Formats</TableHead>
-                    <TableHead className="font-bold text-black py-4 px-6 text-center w-1/4">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {reportSections.map((section) =>
-                    section.reports.map((report, index) => (
-                      <TableRow key={`${section.id}-${index}`} className="border-b border-gray-200 hover:bg-gray-50 transition-colors">
-                        <TableCell className="font-semibold py-4 px-6">
-                          <div className="flex items-center justify-start gap-3">
-                            <div className="p-2 bg-black rounded-lg">
-                              {React.cloneElement(section.icon, { className: "w-5 h-5 text-white" })}
-                            </div>
-                            <span className="text-black">{report.name}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-4 px-4 text-gray-700 text-sm">{report.description}</TableCell>
-                        <TableCell className="py-4 px-4 text-center">
-                          <div className="flex flex-wrap gap-2 justify-center">
-                            {report.formats.map((format) => (
-                              <Badge
-                                key={format}
-                                variant="outline"
-                                className={`text-xs px-3 py-1 font-semibold border-2 transition-colors ${getFormatColor(format)}`}
+          {/* Available Reports */}
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Available reports</h2>
+              <p className="text-sm text-muted-foreground">Generate individual reports or all reports at once</p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {reportSections.map((section) =>
+                section.reports.map((report, index) => (
+                  <Card key={`${section.id}-${index}`} className="gap-0 py-0 transition-shadow hover:shadow-elevated">
+                    <CardContent className="flex h-full flex-col gap-4 p-5">
+                      <div className="flex items-start gap-3">
+                        <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(REPORT_SECTION_TONES[section.id]).icon)}>
+                          {React.cloneElement(section.icon, { className: "size-5" })}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-muted-foreground">{section.title}</p>
+                          <h3 className="text-sm font-semibold text-slate-900">{report.name}</h3>
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {report.formats.map((format) => (
+                            <ToneBadge key={format} tone={REPORT_FORMAT_TONES[format] || "slate"}>
+                              {format}
+                            </ToneBadge>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{report.description}</p>
+                      <div className="mt-auto border-t pt-4">
+                        {report.actions ? (
+                          <div className="flex flex-wrap gap-2">
+                            {report.actions.map((actionItem, actionIndex) => (
+                              <Button
+                                key={actionIndex}
+                                onClick={async () => {
+                                  if ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report" || actionItem.name === "Top Barangay" || actionItem.name === "Concern by Municipality") && section.id === "commandcenter") {
+                                    // Handle Command Center report generation with its own loading state
+                                    await actionItem.action();
+                                  } else {
+                                    setIsGenerating(true);
+                                    try {
+                                      await actionItem.action();
+                                    } finally {
+                                      setTimeout(() => setIsGenerating(false), 1000);
+                                    }
+                                  }
+                                }}
+                                disabled={isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)}
+                                size="sm"
+                                variant={actionIndex === 0 ? "default" : "outline"}
                               >
-                                {format}
-                              </Badge>
+                                {(isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)) ? (
+                                  <>
+                                    <Loader2 className="animate-spin" />
+                                    <span>{isLoadingConcernModal ? 'Loading...' : isLoadingCommandCenter ? 'Loading...' : 'Generating...'}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    {actionItem.name === "Generate Report" ? (
+                                      <FileText />
+                                    ) : actionItem.name === "Quarterly Report" ? (
+                                      <BarChart3 />
+                                    ) : actionItem.name === "Top Barangay" ? (
+                                      <MapPin />
+                                    ) : actionItem.name === "Concern by Municipality" ? (
+                                      <BarChart3 />
+                                    ) : actionItem.name === "Daily Summary" ? (
+                                      <Calendar />
+                                    ) : actionItem.name === "Preview Report" ? (
+                                      <Eye />
+                                    ) : actionItem.name === "Summary" ? (
+                                      <Activity />
+                                    ) : actionItem.name === "Generate PDF" ? (
+                                      <Download />
+                                    ) : actionItem.name === "View Summary" ? (
+                                      <BarChart3 />
+                                    ) : (
+                                      <Printer />
+                                    )}
+                                    <span>{actionItem.name}</span>
+                                  </>
+                                )}
+                              </Button>
                             ))}
                           </div>
-                        </TableCell>
-                        <TableCell className="py-4 px-4 text-center">
-                          {report.actions ? (
-                            <div className="flex flex-wrap gap-1 justify-center">
-                              {report.actions.map((actionItem, actionIndex) => (
-                                <Button
-                                  key={actionIndex}
-                                  onClick={async () => {
-                                    if ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report" || actionItem.name === "Top Barangay" || actionItem.name === "Concern by Municipality") && section.id === "commandcenter") {
-                                      // Handle Command Center report generation with its own loading state
-                                      await actionItem.action();
-                                    } else {
-                                      setIsGenerating(true);
-                                      try {
-                                        await actionItem.action();
-                                      } finally {
-                                        setTimeout(() => setIsGenerating(false), 1000);
-                                      }
-                                    }
-                                  }}
-                                  disabled={isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)}
-                                  size="sm"
-                                  className="bg-black hover:bg-gray-800 text-white border border-black hover:border-gray-800 transition-all duration-200 px-3 py-2 text-xs font-medium min-w-[140px] h-8 whitespace-nowrap"
-                                >
-                                  {(isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)) ? (
-                                    <>
-                                      <div className="animate-spin rounded-full h-3 w-3 border-b border-white mr-1"></div>
-                                      <span>{isLoadingConcernModal ? 'Loading...' : isLoadingCommandCenter ? 'Loading...' : 'Gen...'}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      {actionItem.name === "Generate Report" ? (
-                                        <FileText className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Quarterly Report" ? (
-                                        <BarChart3 className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Top Barangay" ? (
-                                        <MapPin className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Concern by Municipality" ? (
-                                        <BarChart3 className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Daily Summary" ? (
-                                        <Calendar className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Preview Report" ? (
-                                        <Eye className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Summary" ? (
-                                        <Activity className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "Generate PDF" ? (
-                                        <Download className="w-3 h-3 mr-1" />
-                                      ) : actionItem.name === "View Summary" ? (
-                                        <BarChart3 className="w-3 h-3 mr-1" />
-                                      ) : (
-                                        <Printer className="w-3 h-3 mr-1" />
-                                      )}
-                                      <span>{actionItem.name}</span>
-                                    </>
-                                  )}
-                                </Button>
-                              ))}
-                            </div>
-                          ) : (
-                            <Button
-                              onClick={() => {
-                                setIsGenerating(true);
-                                try {
-                                  report.action();
-                                } finally {
-                                  setTimeout(() => setIsGenerating(false), 1000);
-                                }
-                              }}
-                              disabled={isGenerating}
-                              size="sm"
-                              className="bg-black hover:bg-gray-800 text-white border border-black hover:border-gray-800 transition-all duration-200 px-3 py-2 text-xs font-medium w-[140px] h-8"
-                            >
-                              {isGenerating ? (
-                                <>
-                                  <div className="animate-spin rounded-full h-3 w-3 border-b border-white mr-1"></div>
-                                  <span>Gen...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Printer className="w-3 h-3 mr-1" />
-                                  <span>Generate Report</span>
-                                </>
-                              )}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                        ) : (
+                          <Button
+                            onClick={() => {
+                              setIsGenerating(true);
+                              try {
+                                report.action();
+                              } finally {
+                                setTimeout(() => setIsGenerating(false), 1000);
+                              }
+                            }}
+                            disabled={isGenerating}
+                            size="sm"
+                          >
+                            {isGenerating ? (
+                              <>
+                                <Loader2 className="animate-spin" />
+                                <span>Generating...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Printer />
+                                <span>Generate Report</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </div>
 
-        </div>
+        </PageBody>
 
         {/* Summary Modal */}
         {showSummaryModal && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg transition-all duration-300 bg-blue-100 border border-blue-200">
-                    <BarChart3 className="w-6 h-6 transition-colors duration-300 text-blue-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold transition-colors duration-300 text-gray-900">
-                      Summary
-                    </h3>
-                    <p className="text-sm transition-colors duration-300 text-gray-600">Comprehensive analysis of incident data</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
+          <Dialog open={showSummaryModal} onOpenChange={(open) => { if (!open) setShowSummaryModal(false); }}>
+            <DialogContent
+              showCloseButton={false}
+              className="flex max-h-[95vh] max-w-[min(72rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-2rem))] lg:max-w-[min(72rem,calc(100%-2rem))]"
+            >
+              <ReportDialogHeader
+                icon={BarChart3}
+                tone="blue"
+                title="Summary"
+                description="Comprehensive analysis of incident data"
+                actions={
+                  <>
+                    <Button
                     onClick={() => {
                       const insights = generateSummaryInsights();
                       alert(`Detection Test Results:
@@ -4901,27 +4919,32 @@ Top District: ${insights.mostActiveDistrict}
 Top Municipality: ${insights.topMunicipalities[0]?.municipality || 'N/A'}
 Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                     }}
-                    className="p-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition-colors duration-200"
-                    title="Test Detection"
-                  >
-                    <Zap className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={exportSummaryToPDF}
-                    className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors duration-200"
-                    title="Generate PDF"
-                  >
-                    <Download className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setShowSummaryModal(false)}
-                    className="p-2 rounded-lg transition-all duration-300 hover:bg-gray-100 text-gray-500 hover:text-gray-700"
-                  >
-                    <X className="h-6 w-6" />
-                  </button>
-                </div>
-              </div>
-              <div className="p-6 overflow-y-auto max-h-[75vh]">
+                      variant="outline"
+                      size="icon-sm"
+                      title="Test Detection"
+                    >
+                      <Zap />
+                    </Button>
+                    <Button
+                      onClick={exportSummaryToPDF}
+                      size="sm"
+                      title="Generate PDF"
+                    >
+                      <Download />
+                      PDF
+                    </Button>
+                    <Button
+                      onClick={() => setShowSummaryModal(false)}
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Close"
+                    >
+                      <X />
+                    </Button>
+                  </>
+                }
+              />
+              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
                 {(() => {
                   const filteredIncidents = incidents.filter(incident => {
                     // Filter by status if not "all"
@@ -4952,348 +4975,193 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   return (
                     <div className="space-y-6">
                       {/* Summary Statistics Header */}
-                      <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-6 text-white">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3 className="text-2xl font-bold">Incidents Summary Report</h3>
-                            <p className="text-blue-100 mt-1">
+                      <Card className="gap-0 py-0">
+                        <CardContent className="flex items-center justify-between gap-4 p-5">
+                          <div className="min-w-0">
+                            <h3 className="text-lg font-semibold text-slate-900">Incidents Summary Report</h3>
+                            <p className="text-sm text-muted-foreground">
                               {selectedMonth !== "all" ? `${months[selectedMonth]} ${selectedYear}` : `Full Year ${selectedYear}`} Analysis
                             </p>
                           </div>
                           <div className="text-right">
-                            <div className="text-3xl font-bold">{insights.totalIncidents}</div>
-                            <div className="text-blue-100 text-sm">Total Incidents</div>
+                            <div className="text-3xl font-bold tabular-nums text-slate-900">{insights.totalIncidents}</div>
+                            <div className="text-xs text-muted-foreground">Total Incidents</div>
                           </div>
-                        </div>
-                      </div>
+                        </CardContent>
+                      </Card>
 
                       {/* Main Overview Cards */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="bg-white rounded-lg border border-red-200 p-4 hover:shadow-lg transition-shadow">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="p-2 bg-red-100 rounded-lg">
-                              <Shield className="w-5 h-5 text-red-600" />
-                            </div>
-                            <div className="text-right">
-                              <div className="text-2xl font-bold text-red-600">{insights.drugsIncidents}</div>
-                              <div className="text-xs text-gray-500">
-                                {insights.totalIncidents > 0 ? Math.round((insights.drugsIncidents / insights.totalIncidents) * 100) : 0}%
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-sm font-medium text-gray-900">Drug-Related</div>
-                          <div className="text-xs text-gray-600">Illegal drugs, substances</div>
-                        </div>
-
-                        <div className="bg-white rounded-lg border border-orange-200 p-4 hover:shadow-lg transition-shadow">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="p-2 bg-orange-100 rounded-lg">
-                              <Car className="w-5 h-5 text-orange-600" />
-                            </div>
-                            <div className="text-right">
-                              <div className="text-2xl font-bold text-orange-600">{insights.accidentsIncidents}</div>
-                              <div className="text-xs text-gray-500">
-                                {insights.totalIncidents > 0 ? Math.round((insights.accidentsIncidents / insights.totalIncidents) * 100) : 0}%
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-sm font-medium text-gray-900">Accidents</div>
-                          <div className="text-xs text-gray-600">Traffic: {insights.trafficAccidents} | Work: {insights.workAccidents} | Other: {insights.otherAccidents}</div>
-                        </div>
-
-                        <div className="bg-white rounded-lg border border-green-200 p-4 hover:shadow-lg transition-shadow">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="p-2 bg-green-100 rounded-lg">
-                              <CheckCircle className="w-5 h-5 text-green-600" />
-                            </div>
-                            <div className="text-right">
-                              <div className="text-2xl font-bold text-green-600">{insights.actionTakenIncidents}</div>
-                              <div className="text-xs text-gray-500">
-                                {insights.totalIncidents > 0 ? Math.round((insights.actionTakenIncidents / insights.totalIncidents) * 100) : 0}%
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-sm font-medium text-gray-900">Action Taken</div>
-                          <div className="text-xs text-gray-600">Resolved, arrested, filed</div>
-                        </div>
-
-                        <div className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-lg transition-shadow">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="p-2 bg-gray-100 rounded-lg">
-                              <MoreHorizontal className="w-5 h-5 text-gray-600" />
-                            </div>
-                            <div className="text-right">
-                              <div className="text-2xl font-bold text-gray-600">{insights.othersIncidents}</div>
-                              <div className="text-xs text-gray-500">
-                                {insights.totalIncidents > 0 ? Math.round((insights.othersIncidents / insights.totalIncidents) * 100) : 0}%
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-sm font-medium text-gray-900">Other Types</div>
-                          <div className="text-xs text-gray-600">Theft, assault, etc.</div>
-                        </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <StatCard
+                          label="Drug-related"
+                          value={insights.drugsIncidents}
+                          hint={`${insights.totalIncidents > 0 ? Math.round((insights.drugsIncidents / insights.totalIncidents) * 100) : 0}% of incidents`}
+                          icon={Shield}
+                          tone="rose"
+                          footer={<span>Illegal drugs, substances</span>}
+                        />
+                        <StatCard
+                          label="Accidents"
+                          value={insights.accidentsIncidents}
+                          hint={`${insights.totalIncidents > 0 ? Math.round((insights.accidentsIncidents / insights.totalIncidents) * 100) : 0}% of incidents`}
+                          icon={Car}
+                          tone="amber"
+                          footer={<span>Traffic: {insights.trafficAccidents} | Work: {insights.workAccidents} | Other: {insights.otherAccidents}</span>}
+                        />
+                        <StatCard
+                          label="Action taken"
+                          value={insights.actionTakenIncidents}
+                          hint={`${insights.totalIncidents > 0 ? Math.round((insights.actionTakenIncidents / insights.totalIncidents) * 100) : 0}% of incidents`}
+                          icon={CheckCircle}
+                          tone="emerald"
+                          footer={<span>Resolved, arrested, filed</span>}
+                        />
+                        <StatCard
+                          label="Other types"
+                          value={insights.othersIncidents}
+                          hint={`${insights.totalIncidents > 0 ? Math.round((insights.othersIncidents / insights.totalIncidents) * 100) : 0}% of incidents`}
+                          icon={MoreHorizontal}
+                          tone="slate"
+                          footer={<span>Theft, assault, etc.</span>}
+                        />
                       </div>
 
                       {/* Status Overview */}
-                      <div className="bg-white rounded-xl border border-gray-200 p-6">
-                        <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <Activity className="w-5 h-5 text-blue-600" />
-                          Status Overview
-                        </h4>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div className="text-center p-4 bg-blue-50 rounded-lg">
-                            <div className="text-2xl font-bold text-blue-600">{insights.completedIncidents}</div>
-                            <div className="text-sm text-gray-600">Completed/Resolved</div>
-                            <div className="text-xs text-gray-500 mt-1">
-                              {insights.totalIncidents > 0 ? Math.round((insights.completedIncidents / insights.totalIncidents) * 100) : 0}% completion rate
+                      <Card className="gap-0 py-0">
+                        <CardContent className="space-y-4 p-5">
+                          <SectionTitle icon={Activity} tone="blue" title="Status overview" />
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            <div className="rounded-xl border p-4">
+                              <Dot tone="blue" className="text-xs font-medium text-muted-foreground">Completed/Resolved</Dot>
+                              <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">{insights.completedIncidents}</div>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                {insights.totalIncidents > 0 ? Math.round((insights.completedIncidents / insights.totalIncidents) * 100) : 0}% completion rate
+                              </div>
+                            </div>
+                            <div className="rounded-xl border p-4">
+                              <Dot tone="amber" className="text-xs font-medium text-muted-foreground">Under Investigation</Dot>
+                              <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">{insights.underInvestigation}</div>
+                              <div className="mt-1 text-xs text-muted-foreground">Ongoing cases</div>
+                            </div>
+                            <div className="rounded-xl border p-4">
+                              <Dot tone="slate" className="text-xs font-medium text-muted-foreground">Other Status</Dot>
+                              <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+                                {insights.totalIncidents - insights.completedIncidents - insights.underInvestigation}
+                              </div>
+                              <div className="mt-1 text-xs text-muted-foreground">Pending, new, etc.</div>
                             </div>
                           </div>
-                          <div className="text-center p-4 bg-yellow-50 rounded-lg">
-                            <div className="text-2xl font-bold text-yellow-600">{insights.underInvestigation}</div>
-                            <div className="text-sm text-gray-600">Under Investigation</div>
-                            <div className="text-xs text-gray-500 mt-1">Ongoing cases</div>
-                          </div>
-                          <div className="text-center p-4 bg-gray-50 rounded-lg">
-                            <div className="text-2xl font-bold text-gray-600">
-                              {insights.totalIncidents - insights.completedIncidents - insights.underInvestigation}
-                            </div>
-                            <div className="text-sm text-gray-600">Other Status</div>
-                            <div className="text-xs text-gray-500 mt-1">Pending, new, etc.</div>
-                          </div>
-                        </div>
-                      </div>
+                        </CardContent>
+                      </Card>
 
                       {/* Three Districts Analysis */}
-                      <div className="p-6 rounded-xl border-2 bg-green-50 border-green-200">
-                        <div className="flex items-center gap-3 mb-6">
-                          <div className="p-2 rounded-lg bg-green-100">
-                            <MapPin className="w-6 h-6 text-green-600" />
-                          </div>
-                          <h3 className="text-xl font-bold text-gray-900">🗺️ Three Districts Analysis</h3>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                          {/* 1ST DISTRICT */}
-                          <div className="p-4 rounded-lg border-2 bg-blue-100 border-blue-200">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-3 h-3 rounded-full bg-blue-600"></div>
-                              <h4 className="font-bold text-gray-900">1ST DISTRICT</h4>
-                            </div>
-                            <div className="space-y-3">
-                              <div className="text-center">
-                                <p className="text-3xl font-bold text-blue-600">{insights.threeDistricts['1ST DISTRICT'].count}</p>
-                                <p className="text-sm text-gray-600">Total Incidents</p>
-                              </div>
-                              <div className="space-y-2">
-                                <p className="text-sm font-medium text-gray-700">Municipalities:</p>
-                                <div className="flex flex-wrap gap-1">
-                                  {insights.threeDistricts['1ST DISTRICT'].municipalities.map(municipality => (
-                                    <span key={municipality} className="px-2 py-1 bg-blue-200 text-blue-800 text-xs rounded-full">
-                                      {municipality}
-                                    </span>
-                                  ))}
+                      <Card className="gap-0 py-0">
+                        <CardContent className="space-y-4 p-5">
+                          <SectionTitle icon={MapPin} tone="emerald" title="Three districts analysis" />
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            {[
+                              { key: '1ST DISTRICT', tone: 'blue' },
+                              { key: '2ND DISTRICT', tone: 'emerald' },
+                              { key: '3RD DISTRICT', tone: 'rose' }
+                            ].map(({ key, tone: districtTone }) => (
+                              <div key={key} className="rounded-xl border p-4">
+                                <Dot tone={districtTone} className="text-sm font-semibold text-slate-900">{key}</Dot>
+                                <div className="mt-3">
+                                  <p className={cn("text-3xl font-bold tabular-nums", tone(districtTone).text)}>{insights.threeDistricts[key].count}</p>
+                                  <p className="text-xs text-muted-foreground">Total Incidents</p>
+                                </div>
+                                <div className="mt-3 space-y-2">
+                                  <p className="text-xs font-medium text-slate-700">Municipalities:</p>
+                                  <div className="flex flex-wrap gap-1">
+                                    {insights.threeDistricts[key].municipalities.map(municipality => (
+                                      <ToneBadge key={municipality} tone={districtTone}>
+                                        {municipality}
+                                      </ToneBadge>
+                                    ))}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
+                            ))}
                           </div>
-
-                          {/* 2ND DISTRICT */}
-                          <div className="p-4 rounded-lg border-2 bg-green-100 border-green-200">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-3 h-3 rounded-full bg-green-600"></div>
-                              <h4 className="font-bold text-gray-900">2ND DISTRICT</h4>
-                            </div>
-                            <div className="space-y-3">
-                              <div className="text-center">
-                                <p className="text-3xl font-bold text-green-600">{insights.threeDistricts['2ND DISTRICT'].count}</p>
-                                <p className="text-sm text-gray-600">Total Incidents</p>
-                              </div>
-                              <div className="space-y-2">
-                                <p className="text-sm font-medium text-gray-700">Municipalities:</p>
-                                <div className="flex flex-wrap gap-1">
-                                  {insights.threeDistricts['2ND DISTRICT'].municipalities.map(municipality => (
-                                    <span key={municipality} className="px-2 py-1 bg-green-200 text-green-800 text-xs rounded-full">
-                                      {municipality}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* 3RD DISTRICT */}
-                          <div className="p-4 rounded-lg border-2 bg-red-100 border-red-200">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-3 h-3 rounded-full bg-red-600"></div>
-                              <h4 className="font-bold text-gray-900">3RD DISTRICT</h4>
-                            </div>
-                            <div className="space-y-3">
-                              <div className="text-center">
-                                <p className="text-3xl font-bold text-red-600">{insights.threeDistricts['3RD DISTRICT'].count}</p>
-                                <p className="text-sm text-gray-600">Total Incidents</p>
-                              </div>
-                              <div className="space-y-2">
-                                <p className="text-sm font-medium text-gray-700">Municipalities:</p>
-                                <div className="flex flex-wrap gap-1">
-                                  {insights.threeDistricts['3RD DISTRICT'].municipalities.map(municipality => (
-                                    <span key={municipality} className="px-2 py-1 bg-red-200 text-red-800 text-xs rounded-full">
-                                      {municipality}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                        </CardContent>
+                      </Card>
                     </div>
                   );
                 })()}
               </div>
-              <div className="flex justify-end gap-3 p-6 border-t border-gray-200">
-                <button
+              <DialogFooter className="border-t bg-slate-50 px-5 py-3 sm:px-6">
+                <Button
                   onClick={() => setShowSummaryModal(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors duration-200"
+                  variant="outline"
                 >
                   Close
-                </button>
-              </div>
-            </div>
-          </div>
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Command Center Summary Modal */}
         {showCommandCenterSummary && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl shadow-xl max-w-6xl w-full max-h-[95vh] overflow-hidden border border-gray-200">
-              <div className="flex items-center justify-between p-8 border-b border-gray-100">
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-emerald-500/20 rounded-xl blur-sm"></div>
-                    <div className="relative p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                      <Command className="w-6 h-6 text-emerald-600" />
-                    </div>
-                  </div>
-                  <div>
-                    <h3 className="text-3xl font-semibold tracking-tight text-gray-900">
-                      {summaryViewType === "quarterly" ? "Quarterly Report" : "Weekly Report"}
-                    </h3>
-                    <p className="text-gray-500 mt-1">Command Center operational insights</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  {/* View Type Toggle */}
-                  <div className="flex bg-gray-50 rounded-xl p-1 border border-gray-200">
-                    <button
-                      onClick={() => setSummaryViewType("monthly")}
-                      className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${summaryViewType === "monthly"
-                        ? "bg-white text-emerald-600 shadow-sm border border-gray-200"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-                        }`}
+          <Dialog open={showCommandCenterSummary} onOpenChange={(open) => { if (!open) setShowCommandCenterSummary(false); }}>
+            <DialogContent
+              showCloseButton={false}
+              className="flex max-h-[95vh] max-w-[min(72rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-2rem))] lg:max-w-[min(72rem,calc(100%-2rem))]"
+            >
+              <ReportDialogHeader
+                icon={Command}
+                tone="emerald"
+                title={summaryViewType === "quarterly" ? "Quarterly Report" : "Weekly Report"}
+                description="Command Center operational insights"
+                actions={
+                  <>
+                    {/* View Type Toggle */}
+                    <FilterChips
+                      options={[
+                        { value: "monthly", label: "Monthly" },
+                        { value: "quarterly", label: "Quarterly" }
+                      ]}
+                      value={summaryViewType}
+                      onChange={setSummaryViewType}
+                    />
+                    <Button
+                      onClick={() => setShowCommandCenterSummary(false)}
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Close"
                     >
-                      Monthly
-                    </button>
-                    <button
-                      onClick={() => setSummaryViewType("quarterly")}
-                      className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${summaryViewType === "quarterly"
-                        ? "bg-white text-emerald-600 shadow-sm border border-gray-200"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-                        }`}
-                    >
-                      Quarterly
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => setShowCommandCenterSummary(false)}
-                    className="p-2 rounded-xl transition-all duration-200 hover:bg-gray-100 text-gray-400 hover:text-gray-600 border border-gray-200"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-              <div className="p-8 overflow-y-auto max-h-[75vh] bg-gray-50/30">
+                      <X />
+                    </Button>
+                  </>
+                }
+              />
+              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
                 {(() => {
                   const summary = summaryViewType === "quarterly"
                     ? calculateQuarterlySummary()
                     : calculateWeeklyReportSummary();
                   return (
-                    <div className="space-y-10">
+                    <div className="space-y-6">
                       {/* Overview Stats */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-blue-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-blue-200/50 rounded-2xl p-6 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <p className="text-sm font-medium text-blue-600/80 mb-2">Total Entries</p>
-                                <p className="text-3xl font-bold text-blue-900">{summary.totalEntries}</p>
-                              </div>
-                              <div className="p-3 bg-blue-100 rounded-xl">
-                                <FileText className="h-6 w-6 text-blue-600" />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-emerald-200/50 rounded-2xl p-6 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <p className="text-sm font-medium text-emerald-600/80 mb-2">Total Weekly Sum</p>
-                                <p className="text-3xl font-bold text-emerald-900">{summary.totalWeeklySum}</p>
-                              </div>
-                              <div className="p-3 bg-emerald-100 rounded-xl">
-                                <BarChart3 className="h-6 w-6 text-emerald-600" />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 to-violet-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-violet-200/50 rounded-2xl p-6 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <p className="text-sm font-medium text-violet-600/80 mb-2">Unique Barangays</p>
-                                <p className="text-3xl font-bold text-violet-900">{summary.uniqueBarangays}</p>
-                              </div>
-                              <div className="p-3 bg-violet-100 rounded-xl">
-                                <MapPin className="h-6 w-6 text-violet-600" />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-amber-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-amber-200/50 rounded-2xl p-6 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <p className="text-sm font-medium text-amber-600/80 mb-2">Concern Types</p>
-                                <p className="text-3xl font-bold text-amber-900">{summary.uniqueConcernTypes}</p>
-                              </div>
-                              <div className="p-3 bg-amber-100 rounded-xl">
-                                <AlertTriangle className="h-6 w-6 text-amber-600" />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <StatCard label="Total entries" value={summary.totalEntries} icon={FileText} tone="blue" />
+                        <StatCard label="Total weekly sum" value={summary.totalWeeklySum} icon={BarChart3} tone="emerald" />
+                        <StatCard label="Unique barangays" value={summary.uniqueBarangays} icon={MapPin} tone="violet" />
+                        <StatCard label="Concern types" value={summary.uniqueConcernTypes} icon={AlertTriangle} tone="amber" />
                       </div>
 
                       {/* Breakdown Section */}
-                      <div className="bg-white/60 backdrop-blur-sm border border-gray-200/50 rounded-2xl p-8 shadow-sm">
-                        <div className="flex items-center gap-3 mb-8">
-                          <div className="p-2 bg-gray-100 rounded-xl">
-                            <BarChart3 className="h-5 w-5 text-gray-600" />
-                          </div>
-                          <h3 className="text-xl font-semibold text-gray-900">
-                            {summaryViewType === "quarterly" ? "Quarterly Breakdown" : "Weekly Breakdown"}
-                          </h3>
-                        </div>
+                      <Card className="gap-0 py-0">
+                        <CardContent className="space-y-4 p-5">
+                          <SectionTitle
+                            icon={BarChart3}
+                            tone="slate"
+                            title={summaryViewType === "quarterly" ? "Quarterly Breakdown" : "Weekly Breakdown"}
+                          />
 
-                        {summaryViewType === "quarterly" ? (
-                          // Quarterly View
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                          {summaryViewType === "quarterly" ? (
+                            // Quarterly View
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             {summary.quarterlyStats && summary.quarterlyStats.map((quarter, index) => {
                               const getQuarterStyles = (color) => {
                                 switch (color) {
@@ -5346,11 +5214,10 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               };
                               const styles = getQuarterStyles(quarter.color);
 
-                              return (
-                                <div key={quarter.name} className="text-center">
-                                  <div className={`${styles.bg} border ${styles.border} rounded-lg p-4`}>
-                                    <p className={`text-sm font-medium ${styles.textMedium}`}>{quarter.name}</p>
-                                    <p className={`text-2xl font-bold ${styles.textBold} mb-2`}>{quarter.entries}</p>
+                                return (
+                                  <div key={quarter.name} className={`rounded-xl border ${styles.border} ${styles.bg} p-4 text-center`}>
+                                    <p className={`text-sm font-semibold ${styles.textMedium}`}>{quarter.name}</p>
+                                    <p className={`mb-2 text-2xl font-bold tabular-nums ${styles.textBold}`}>{quarter.entries}</p>
                                     <div className="space-y-1">
                                       <p className={`text-xs ${styles.textSmall}`}>
                                         Weekly Sum: <span className="font-semibold">{quarter.weeklySum}</span>
@@ -5362,635 +5229,551 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                         Concerns: <span className="font-semibold">{quarter.concernTypes}</span>
                                       </p>
                                     </div>
-                                    <p className={`text-xs ${styles.textXs} mt-2 font-medium`}>
+                                    <p className={`mt-2 text-xs font-medium ${styles.textXs}`}>
                                       {quarter.months.join(", ")}
                                     </p>
                                   </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            // Weekly View
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                              {[
+                                { label: "Week 1", value: summary.totalWeek1, range: `${months[selectedMonth]} 1-7`, tone: "amber" },
+                                { label: "Week 2", value: summary.totalWeek2, range: `${months[selectedMonth]} 8-14`, tone: "emerald" },
+                                { label: "Week 3", value: summary.totalWeek3, range: `${months[selectedMonth]} 15-21`, tone: "blue" },
+                                { label: "Week 4", value: summary.totalWeek4, range: `${months[selectedMonth]} 22-${new Date(selectedYear, selectedMonth + 1, 0).getDate()}`, tone: "violet" }
+                              ].map((week) => (
+                                <div key={week.label} className="rounded-xl border bg-white p-4 text-center">
+                                  <Dot tone={week.tone} className="text-xs font-semibold text-slate-700">{week.label}</Dot>
+                                  <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">{week.value}</p>
+                                  <p className="text-xs text-muted-foreground">{week.range}</p>
                                 </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          // Weekly View
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                            <div className="group relative">
-                              <div className="absolute inset-0 bg-gradient-to-br from-yellow-400/20 to-yellow-500/10 rounded-xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                              <div className="relative bg-white/90 backdrop-blur-sm border border-yellow-200/60 rounded-xl p-5 text-center hover:shadow-md transition-all duration-300">
-                                <p className="text-sm font-semibold text-yellow-700 mb-2">Week 1</p>
-                                <p className="text-2xl font-bold text-yellow-900 mb-1">{summary.totalWeek1}</p>
-                                <p className="text-xs text-yellow-600">{months[selectedMonth]} 1-7</p>
-                              </div>
+                              ))}
                             </div>
-                            <div className="group relative">
-                              <div className="absolute inset-0 bg-gradient-to-br from-emerald-400/20 to-emerald-500/10 rounded-xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                              <div className="relative bg-white/90 backdrop-blur-sm border border-emerald-200/60 rounded-xl p-5 text-center hover:shadow-md transition-all duration-300">
-                                <p className="text-sm font-semibold text-emerald-700 mb-2">Week 2</p>
-                                <p className="text-2xl font-bold text-emerald-900 mb-1">{summary.totalWeek2}</p>
-                                <p className="text-xs text-emerald-600">{months[selectedMonth]} 8-14</p>
-                              </div>
-                            </div>
-                            <div className="group relative">
-                              <div className="absolute inset-0 bg-gradient-to-br from-blue-400/20 to-blue-500/10 rounded-xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                              <div className="relative bg-white/90 backdrop-blur-sm border border-blue-200/60 rounded-xl p-5 text-center hover:shadow-md transition-all duration-300">
-                                <p className="text-sm font-semibold text-blue-700 mb-2">Week 3</p>
-                                <p className="text-2xl font-bold text-blue-900 mb-1">{summary.totalWeek3}</p>
-                                <p className="text-xs text-blue-600">{months[selectedMonth]} 15-21</p>
-                              </div>
-                            </div>
-                            <div className="group relative">
-                              <div className="absolute inset-0 bg-gradient-to-br from-violet-400/20 to-violet-500/10 rounded-xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                              <div className="relative bg-white/90 backdrop-blur-sm border border-violet-200/60 rounded-xl p-5 text-center hover:shadow-md transition-all duration-300">
-                                <p className="text-sm font-semibold text-violet-700 mb-2">Week 4</p>
-                                <p className="text-2xl font-bold text-violet-900 mb-1">{summary.totalWeek4}</p>
-                                <p className="text-xs text-violet-600">{months[selectedMonth]} 22-{new Date(selectedYear, selectedMonth + 1, 0).getDate()}</p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                          )}
+                        </CardContent>
+                      </Card>
 
                       {/* Completion Stats */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="bg-white border border-gray-200 rounded-lg p-6">
-                          <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-600" />
-                            Completion Rate
-                          </h3>
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                              <span className="text-sm text-gray-600">Entries with Action Taken</span>
-                              <span className="font-semibold">{summary.entriesWithAction} / {summary.totalEntries}</span>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Card className="gap-0 py-0">
+                          <CardContent className="space-y-3 p-5">
+                            <SectionTitle icon={CheckCircle} tone="emerald" title="Completion rate" />
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm text-muted-foreground">Entries with Action Taken</span>
+                              <span className="text-sm font-semibold tabular-nums text-slate-900">{summary.entriesWithAction} / {summary.totalEntries}</span>
                             </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2">
-                              <div
-                                className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${summary.completionRate}%` }}
-                              ></div>
-                            </div>
-                            <p className="text-sm text-gray-600">{summary.completionRate}% completion rate</p>
-                          </div>
-                        </div>
+                            <Progress value={Number(summary.completionRate) || 0} indicatorClassName="bg-emerald-500" />
+                            <p className="text-xs text-muted-foreground">{summary.completionRate}% completion rate</p>
+                          </CardContent>
+                        </Card>
 
-                        <div className="bg-white border border-gray-200 rounded-lg p-6">
-                          <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <MessageSquare className="h-5 w-5 text-blue-600" />
-                            Remarks Rate
-                          </h3>
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                              <span className="text-sm text-gray-600">Entries with Remarks</span>
-                              <span className="font-semibold">{summary.entriesWithRemarks} / {summary.totalEntries}</span>
+                        <Card className="gap-0 py-0">
+                          <CardContent className="space-y-3 p-5">
+                            <SectionTitle icon={MessageSquare} tone="blue" title="Remarks rate" />
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm text-muted-foreground">Entries with Remarks</span>
+                              <span className="text-sm font-semibold tabular-nums text-slate-900">{summary.entriesWithRemarks} / {summary.totalEntries}</span>
                             </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2">
-                              <div
-                                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${summary.remarksRate}%` }}
-                              ></div>
-                            </div>
-                            <p className="text-sm text-gray-600">{summary.remarksRate}% remarks rate</p>
-                          </div>
-                        </div>
+                            <Progress value={Number(summary.remarksRate) || 0} indicatorClassName="bg-blue-500" />
+                            <p className="text-xs text-muted-foreground">{summary.remarksRate}% remarks rate</p>
+                          </CardContent>
+                        </Card>
                       </div>
 
                       {/* Top Lists */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-amber-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-amber-200/50 rounded-2xl p-8 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-center gap-3 mb-6">
-                              <div className="p-2 bg-amber-100 rounded-xl">
-                                <AlertTriangle className="h-5 w-5 text-amber-600" />
-                              </div>
-                              <h3 className="text-lg font-semibold text-gray-900">Top Concern Types</h3>
-                            </div>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Card className="gap-0 py-0">
+                          <CardContent className="space-y-4 p-5">
+                            <SectionTitle icon={AlertTriangle} tone="amber" title="Top concern types" />
                             {summary.topConcernTypes.length > 0 ? (
-                              <div className="space-y-3">
+                              <div className="divide-y rounded-xl border">
                                 {summary.topConcernTypes.map((item, index) => (
-                                  <div key={item.type} className="flex justify-between items-center p-4 bg-gradient-to-r from-amber-50 to-amber-100/50 rounded-xl border border-amber-200/30 hover:shadow-sm transition-all duration-200">
-                                    <span className="text-sm font-medium text-amber-900">{item.type}</span>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-sm font-bold text-amber-700 bg-amber-200/50 px-2 py-1 rounded-lg">{item.count}</span>
-                                    </div>
+                                  <div key={item.type} className="flex items-center justify-between gap-3 px-4 py-3">
+                                    <span className="text-sm font-medium text-slate-800">{item.type}</span>
+                                    <ToneBadge tone="amber">{item.count}</ToneBadge>
                                   </div>
                                 ))}
                               </div>
                             ) : (
-                              <div className="text-center py-8">
-                                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                  <AlertTriangle className="h-6 w-6 text-gray-400" />
-                                </div>
-                                <p className="text-sm text-gray-500">No concern types recorded</p>
-                              </div>
+                              <EmptyState icon={AlertTriangle} title="No concern types recorded" className="py-8" />
                             )}
-                          </div>
-                        </div>
+                          </CardContent>
+                        </Card>
 
-                        <div className="group relative">
-                          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 to-violet-600/5 rounded-2xl blur-sm group-hover:blur-none transition-all duration-300"></div>
-                          <div className="relative bg-white/80 backdrop-blur-sm border border-violet-200/50 rounded-2xl p-8 hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-center gap-3 mb-6">
-                              <div className="p-2 bg-violet-100 rounded-xl">
-                                <MapPin className="h-5 w-5 text-violet-600" />
-                              </div>
-                              <h3 className="text-lg font-semibold text-gray-900">Top Barangays</h3>
-                            </div>
+                        <Card className="gap-0 py-0">
+                          <CardContent className="space-y-4 p-5">
+                            <SectionTitle icon={MapPin} tone="violet" title="Top barangays" />
                             {summary.topBarangays.length > 0 ? (
-                              <div className="space-y-3">
+                              <div className="divide-y rounded-xl border">
                                 {summary.topBarangays.map((item, index) => (
-                                  <div key={item.barangay} className="flex justify-between items-center p-4 bg-gradient-to-r from-violet-50 to-violet-100/50 rounded-xl border border-violet-200/30 hover:shadow-sm transition-all duration-200">
-                                    <span className="text-sm font-medium text-violet-900">{item.barangay}</span>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-sm font-bold text-violet-700 bg-violet-200/50 px-2 py-1 rounded-lg">{item.count}</span>
-                                    </div>
+                                  <div key={item.barangay} className="flex items-center justify-between gap-3 px-4 py-3">
+                                    <span className="text-sm font-medium text-slate-800">{item.barangay}</span>
+                                    <ToneBadge tone="violet">{item.count}</ToneBadge>
                                   </div>
                                 ))}
                               </div>
                             ) : (
-                              <div className="text-center py-8">
-                                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                  <MapPin className="h-6 w-6 text-gray-400" />
-                                </div>
-                                <p className="text-sm text-gray-500">No barangays recorded</p>
-                              </div>
+                              <EmptyState icon={MapPin} title="No barangays recorded" className="py-8" />
                             )}
-                          </div>
-                        </div>
+                          </CardContent>
+                        </Card>
                       </div>
 
                       {/* Summary Info */}
-                      <div className="relative">
-                        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 rounded-2xl blur-sm"></div>
-                        <div className="relative bg-white/80 backdrop-blur-sm border border-emerald-200/50 rounded-2xl p-8">
+                      <Card className="gap-0 py-0">
+                        <CardContent className="p-5">
                           <div className="flex items-start gap-4">
-                            <div className="p-3 bg-emerald-100 rounded-xl">
-                              <BarChart3 className="h-6 w-6 text-emerald-600" />
+                            <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("emerald").icon)}>
+                              <BarChart3 className="size-5" />
                             </div>
                             <div className="flex-1">
-                              <h4 className="text-xl font-semibold text-gray-900 mb-3">
+                              <h4 className="mb-3 text-base font-semibold text-slate-900">
                                 {summaryViewType === "quarterly"
                                   ? `Quarterly Summary for ${summary.year || selectedYear}`
                                   : `Summary for ${months[selectedMonth]} ${selectedYear}`
                                 }
                               </h4>
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
+                              <div className="grid grid-cols-1 gap-4 text-sm text-muted-foreground md:grid-cols-2">
                                 <div className="space-y-2">
-                                  <p><span className="font-medium text-gray-900">Municipality:</span> {summary.municipality}</p>
-                                  <p><span className="font-medium text-gray-900">Total Entries:</span> {summary.totalEntries}</p>
+                                  <p><span className="font-medium text-slate-900">Municipality:</span> {summary.municipality}</p>
+                                  <p><span className="font-medium text-slate-900">Total Entries:</span> {summary.totalEntries}</p>
                                 </div>
                                 <div className="space-y-2">
-                                  <p><span className="font-medium text-gray-900">Weekly Sum:</span> {summary.totalWeeklySum}</p>
-                                  <p><span className="font-medium text-gray-900">Completion Rate:</span> {summary.completionRate}%</p>
+                                  <p><span className="font-medium text-slate-900">Weekly Sum:</span> {summary.totalWeeklySum}</p>
+                                  <p><span className="font-medium text-slate-900">Completion Rate:</span> {summary.completionRate}%</p>
                                   {summaryViewType === "quarterly" && summary.quarterlyStats && (
-                                    <p><span className="font-medium text-gray-900">Quarters Analyzed:</span> {summary.quarterlyStats.length}</p>
+                                    <p><span className="font-medium text-slate-900">Quarters Analyzed:</span> {summary.quarterlyStats.length}</p>
                                   )}
                                 </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      </div>
+                        </CardContent>
+                      </Card>
                     </div>
                   );
                 })()}
               </div>
-              <div className="flex justify-end gap-4 p-8 border-t border-gray-100 bg-gray-50/50">
-                <button
+              <DialogFooter className="border-t bg-slate-50 px-5 py-3 sm:px-6">
+                <Button
                   onClick={() => setShowCommandCenterSummary(false)}
-                  className="px-6 py-3 border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 rounded-xl transition-all duration-200 font-medium shadow-sm hover:shadow-md"
+                  variant="outline"
                 >
                   Close
-                </button>
-              </div>
-            </div>
-          </div>
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* IPatroller Daily Summary Modal */}
         {showIPatrollerDailySummary && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-auto max-h-[90vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
+          <Dialog open={showIPatrollerDailySummary} onOpenChange={(open) => { if (!open) setShowIPatrollerDailySummary(false); }}>
+            <DialogContent
+              showCloseButton={false}
+              className="flex max-h-[90vh] max-w-[min(56rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))] lg:max-w-[min(56rem,calc(100%-2rem))]"
+            >
               {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-orange-100 rounded-lg">
-                    <BarChart3 className="w-6 h-6 text-orange-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Daily Summary</h3>
-                    <p className="text-sm text-gray-600">
-                      {new Date(selectedYear, selectedMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={generateDailySummaryPdf}
-                    variant="default"
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    size="sm"
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    PDF
-                  </Button>
-                  <Button
-                    onClick={() => setShowIPatrollerDailySummary(false)}
-                    variant="outline"
-                    size="sm"
-                    className="text-gray-600 border-gray-200 hover:bg-gray-50"
-                  >
-                    <X className="w-4 h-4 mr-2" />
-                    Close
-                  </Button>
-                </div>
-              </div>
+              <ReportDialogHeader
+                icon={BarChart3}
+                tone="amber"
+                title="Daily Summary"
+                description={new Date(selectedYear, selectedMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                actions={
+                  <>
+                    <Button
+                      onClick={generateDailySummaryPdf}
+                      size="sm"
+                    >
+                      <FileText />
+                      PDF
+                    </Button>
+                    <Button
+                      onClick={() => setShowIPatrollerDailySummary(false)}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <X />
+                      Close
+                    </Button>
+                  </>
+                }
+              />
 
               {/* Date Selector */}
-              <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-purple-50">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="border-b bg-slate-50 px-5 py-4 sm:px-6">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-100 rounded-lg">
-                      <Calendar className="w-5 h-5 text-blue-600" />
+                    <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", tone("blue").icon)}>
+                      <Calendar className="size-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-medium text-gray-500">Selected Date</h3>
-                      <p className="text-lg font-semibold text-gray-900">
+                      <h3 className="text-xs font-medium text-muted-foreground">Selected Date</h3>
+                      <p className="text-base font-semibold text-slate-900">
                         {generateDates(selectedMonth, selectedYear)[ipatrollerSelectedDayIndex]?.fullDate}
                       </p>
                     </div>
                   </div>
-                  <div className="relative">
-                    <select
-                      id="date-select"
+                  <div className="space-y-1.5">
+                    <Label htmlFor="date-select" className="sr-only">Select date</Label>
+                    <Select
                       name="date-select"
-                      value={ipatrollerSelectedDayIndex}
-                      onChange={(e) => setIpatrollerSelectedDayIndex(parseInt(e.target.value))}
-                      className="appearance-none bg-white pl-4 pr-10 py-2.5 rounded-lg border border-gray-200 shadow-sm 
-                      text-gray-900 font-medium hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 
-                      focus:border-blue-500 transition-all duration-200 min-w-[200px]"
+                      value={String(ipatrollerSelectedDayIndex)}
+                      onValueChange={(value) => setIpatrollerSelectedDayIndex(parseInt(value))}
                     >
-                      {generateDates(selectedMonth, selectedYear).map((date, index) => (
-                        <option key={index} value={index} className="py-2">
-                          {date.fullDate}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <ChevronDown className="w-4 h-4 text-gray-500" />
-                    </div>
+                      <SelectTrigger id="date-select" className="w-full min-w-[220px] bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-72">
+                        {generateDates(selectedMonth, selectedYear).map((date, index) => (
+                          <SelectItem key={index} value={String(index)}>
+                            {date.fullDate}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>
 
               {/* Modal Content */}
-              <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
+              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
                 {/* Legend */}
-                <div className="mb-4 text-xs text-gray-600 flex items-center gap-4">
-                  <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-green-500" /> Active ≥ 14</span>
-                  <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-yellow-500" /> Warning = 13</span>
-                  <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-red-500" /> Inactive ≤ 12</span>
+                <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                  <Dot tone="emerald">Active ≥ 14</Dot>
+                  <Dot tone="amber">Warning = 13</Dot>
+                  <Dot tone="rose">Inactive ≤ 12</Dot>
                 </div>
-                <div className="space-y-6">
+                <div className="space-y-4">
                   {Object.entries(getDailySummaryData(ipatrollerSelectedDayIndex)).map(([district, municipalities]) => (
-                    <div key={district} className="border border-gray-200 rounded-lg overflow-hidden">
-                      <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-                        <h2 className="text-lg font-semibold text-gray-900">{district}</h2>
+                    <Card key={district} className="gap-0 overflow-hidden py-0">
+                      <div className="border-b px-4 py-3">
+                        <h2 className="text-sm font-semibold text-slate-900">{district}</h2>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full">
-                          <thead>
-                            <tr className="bg-gray-50">
-                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-600">Municipality</th>
-                              <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Daily Count</th>
-                              <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Status</th>
-                              <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Progress (Daily Target)</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-200">
-                            {municipalities.map((data) => (
-                              <tr key={data.municipality}>
-                                <td className="px-4 py-2 text-sm font-medium text-gray-900">{data.municipality}</td>
-                                <td className="px-4 py-2 text-sm text-center font-medium text-gray-900">{data.dailyCount}</td>
-                                <td className="px-4 py-2 text-center">
-                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                                    ${data.status === 'Active' ? 'bg-green-100 text-green-800' : data.status === 'Warning' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>
-                                    {data.status}
-                                  </span>
-                                </td>
-                                <td className="px-4 py-2">
-                                  <div className="flex flex-col gap-1">
-                                    <div className="flex items-center gap-2">
-                                      <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                          className={`h-full rounded-full ${data.status === 'Active' ? 'bg-green-500' :
-                                            data.status === 'Warning' ? 'bg-yellow-500' :
-                                              'bg-red-500'
-                                            }`}
-                                          style={{ width: `${data.percentage}%` }}
-                                        />
-                                      </div>
-                                      <span className="text-sm font-medium text-gray-900">{data.percentage}%</span>
-                                    </div>
-                                    <div className="text-xs text-gray-500 text-center">
-                                      {Math.min(data.dailyCount, data.totalTarget)} / {data.totalTarget} total
-                                    </div>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="px-4">Municipality</TableHead>
+                            <TableHead className="px-4 text-center">Daily Count</TableHead>
+                            <TableHead className="px-4 text-center">Status</TableHead>
+                            <TableHead className="px-4 text-center">Progress (Daily Target)</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {municipalities.map((data) => (
+                            <TableRow key={data.municipality}>
+                              <TableCell className="px-4 font-medium text-slate-900">{data.municipality}</TableCell>
+                              <TableCell className="px-4 text-center font-semibold tabular-nums text-slate-900">{data.dailyCount}</TableCell>
+                              <TableCell className="px-4 text-center">
+                                <ToneBadge tone={data.status === 'Active' ? 'emerald' : data.status === 'Warning' ? 'amber' : 'rose'}>
+                                  {data.status}
+                                </ToneBadge>
+                              </TableCell>
+                              <TableCell className="min-w-[180px] px-4">
+                                <div className="flex flex-col gap-1">
+                                  <div className="flex items-center gap-2">
+                                    <Progress
+                                      value={Math.min(100, Number(data.percentage) || 0)}
+                                      className="flex-1"
+                                      indicatorClassName={data.status === 'Active' ? 'bg-emerald-500' :
+                                        data.status === 'Warning' ? 'bg-amber-500' :
+                                          'bg-rose-500'}
+                                    />
+                                    <span className="w-10 text-right text-xs font-semibold tabular-nums text-slate-900">{data.percentage}%</span>
                                   </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                                  <div className="text-center text-xs text-muted-foreground">
+                                    {Math.min(data.dailyCount, data.totalTarget)} / {data.totalTarget} total
+                                  </div>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </Card>
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* IPatroller Preview Report Modal */}
         {showIPatrollerPreview && ipatrollerPreviewData && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-auto max-h-[90vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
+          <Dialog
+            open={showIPatrollerPreview}
+            onOpenChange={(open) => {
+              if (!open) {
+                setShowIPatrollerPreview(false);
+                setIpatrollerPreviewData(null);
+              }
+            }}
+          >
+            <DialogContent
+              showCloseButton={false}
+              className="flex max-h-[90vh] max-w-[min(56rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))] lg:max-w-[min(56rem,calc(100%-2rem))]"
+            >
               {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <Eye className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Preview Report</h3>
-                    <p className="text-sm text-gray-600">
-                      {ipatrollerPreviewData.reportPeriod}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => {
-                      setShowIPatrollerPreview(false);
-                      setIpatrollerPreviewData(null);
-                      generateIPatrollerMonthlySummaryReport();
-                    }}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    size="sm"
-                    disabled={isGeneratingIPatrollerReport}
-                  >
-                    {isGeneratingIPatrollerReport ? (
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    ) : (
-                      <FileText className="w-4 h-4 mr-2" />
-                    )}
-                    Generate PDF
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setShowIPatrollerPreview(false);
-                      setIpatrollerPreviewData(null);
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="text-gray-600 border-gray-200 hover:bg-gray-50"
-                  >
-                    <X className="w-4 h-4 mr-2" />
-                    Close
-                  </Button>
-                </div>
-              </div>
+              <ReportDialogHeader
+                icon={Eye}
+                tone="blue"
+                title="Preview Report"
+                description={ipatrollerPreviewData.reportPeriod}
+                actions={
+                  <>
+                    <Button
+                      onClick={() => {
+                        setShowIPatrollerPreview(false);
+                        setIpatrollerPreviewData(null);
+                        generateIPatrollerMonthlySummaryReport();
+                      }}
+                      size="sm"
+                      disabled={isGeneratingIPatrollerReport}
+                    >
+                      {isGeneratingIPatrollerReport ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <FileText />
+                      )}
+                      Generate PDF
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setShowIPatrollerPreview(false);
+                        setIpatrollerPreviewData(null);
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <X />
+                      Close
+                    </Button>
+                  </>
+                }
+              />
 
               {/* Modal Content */}
-              <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
+              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
                 <div className="space-y-6">
-                  {/* Report Header - Centered */}
-                  <div className="text-center space-y-1">
-                    <p className="text-sm text-gray-700">Generated: {ipatrollerPreviewData.generatedDate}</p>
-                    <p className="text-sm text-gray-700">Month: {ipatrollerPreviewData.month} {ipatrollerPreviewData.year}</p>
-                    <p className="text-sm text-gray-700">Report Period: {ipatrollerPreviewData.reportPeriod}</p>
-                    <p className="text-sm text-gray-700">Data Source: {ipatrollerPreviewData.dataSource}</p>
-                  </div>
+                  {/* Report Header */}
+                  <Card className="gap-0 py-0">
+                    <CardContent className="grid grid-cols-1 gap-x-6 gap-y-1 p-4 text-sm text-muted-foreground sm:grid-cols-2">
+                      <p><span className="font-medium text-slate-900">Generated:</span> {ipatrollerPreviewData.generatedDate}</p>
+                      <p><span className="font-medium text-slate-900">Month:</span> {ipatrollerPreviewData.month} {ipatrollerPreviewData.year}</p>
+                      <p><span className="font-medium text-slate-900">Report Period:</span> {ipatrollerPreviewData.reportPeriod}</p>
+                      <p><span className="font-medium text-slate-900">Data Source:</span> {ipatrollerPreviewData.dataSource}</p>
+                    </CardContent>
+                  </Card>
 
                   {/* District Summary */}
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-4">District Summary</h2>
-                    <div className="overflow-x-auto">
-                      <table className="w-full border border-gray-300">
-                        <thead>
-                          <tr className="bg-blue-500 text-white">
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">District</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">Municipalities</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">Total Patrols</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">Active Days</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">Inactive Days</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold border border-gray-300">Avg Active %</th>
-                          </tr>
-                        </thead>
-                        <tbody>
+                  <div className="space-y-3">
+                    <h2 className="text-sm font-semibold text-slate-900">District Summary</h2>
+                    <Card className="gap-0 overflow-hidden py-0">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="px-4 text-center">District</TableHead>
+                            <TableHead className="px-4 text-center">Municipalities</TableHead>
+                            <TableHead className="px-4 text-center">Total Patrols</TableHead>
+                            <TableHead className="px-4 text-center">Active Days</TableHead>
+                            <TableHead className="px-4 text-center">Inactive Days</TableHead>
+                            <TableHead className="px-4 text-center">Avg Active %</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {ipatrollerPreviewData.districtSummary.map((district, index) => (
-                            <tr key={district.district} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.district}</td>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.municipalityCount}</td>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.totalPatrols.toLocaleString()}</td>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.totalActive}</td>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.totalInactive}</td>
-                              <td className="px-4 py-2 text-sm text-center border border-gray-300">{district.avgActivePercentage}%</td>
-                            </tr>
+                            <TableRow key={district.district}>
+                              <TableCell className="px-4 text-center font-medium text-slate-900">{district.district}</TableCell>
+                              <TableCell className="px-4 text-center tabular-nums">{district.municipalityCount}</TableCell>
+                              <TableCell className="px-4 text-center tabular-nums">{district.totalPatrols.toLocaleString()}</TableCell>
+                              <TableCell className="px-4 text-center tabular-nums">{district.totalActive}</TableCell>
+                              <TableCell className="px-4 text-center tabular-nums">{district.totalInactive}</TableCell>
+                              <TableCell className="px-4 text-center font-semibold tabular-nums">{district.avgActivePercentage}%</TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
-                    </div>
+                        </TableBody>
+                      </Table>
+                    </Card>
                   </div>
 
 
                   {/* Overall Summary Statistics */}
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-4">Overall Summary Statistics</h2>
-                    <div className="overflow-x-auto">
-                      <table className="w-full border border-gray-300">
-                        <tbody>
-                          <tr className="bg-gray-50">
-                            <td className="px-4 py-2 text-sm font-semibold border border-gray-300">Metric</td>
-                            <td className="px-4 py-2 text-sm font-semibold border border-gray-300">Value</td>
-                            <td className="px-4 py-2 text-sm font-semibold border border-gray-300">Metric</td>
-                            <td className="px-4 py-2 text-sm font-semibold border border-gray-300">Value</td>
-                          </tr>
-                          <tr className="bg-white">
-                            <td className="px-4 py-2 text-sm border border-gray-300">Total Patrols</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">{ipatrollerPreviewData.overallSummary.totalPatrols.toLocaleString()}</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">Average Active Percentage</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">{ipatrollerPreviewData.overallSummary.avgActivePercentage}%</td>
-                          </tr>
-                          <tr className="bg-gray-50">
-                            <td className="px-4 py-2 text-sm border border-gray-300">Total Active Days</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">{ipatrollerPreviewData.overallSummary.totalActive}</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">Total Municipalities</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">{ipatrollerPreviewData.overallSummary.municipalityCount}</td>
-                          </tr>
-                          <tr className="bg-white">
-                            <td className="px-4 py-2 text-sm border border-gray-300">Total Inactive Days</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300">{ipatrollerPreviewData.overallSummary.totalInactive}</td>
-                            <td className="px-4 py-2 text-sm border border-gray-300"></td>
-                            <td className="px-4 py-2 text-sm border border-gray-300"></td>
-                          </tr>
-                        </tbody>
-                      </table>
+                  <div className="space-y-3">
+                    <h2 className="text-sm font-semibold text-slate-900">Overall Summary Statistics</h2>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <StatCard label="Total Patrols" value={ipatrollerPreviewData.overallSummary.totalPatrols.toLocaleString()} icon={Car} tone="blue" />
+                      <StatCard label="Average Active Percentage" value={`${ipatrollerPreviewData.overallSummary.avgActivePercentage}%`} icon={Activity} tone="indigo" />
+                      <StatCard label="Total Municipalities" value={ipatrollerPreviewData.overallSummary.municipalityCount} icon={MapPin} tone="slate" />
+                      <StatCard label="Total Active Days" value={ipatrollerPreviewData.overallSummary.totalActive} icon={CheckCircle2} tone="emerald" />
+                      <StatCard label="Total Inactive Days" value={ipatrollerPreviewData.overallSummary.totalInactive} icon={XCircle} tone="rose" />
                     </div>
                   </div>
 
                   {/* Monthly Breakdown - always shown */}
                   {ipatrollerPreviewData.monthlyBreakdown && ipatrollerPreviewData.monthlyBreakdown.length > 0 && (
-                    <div>
-                      <h2 className="text-xl font-bold text-gray-900 mb-4">Monthly Breakdown</h2>
-                      <div className="space-y-6">
+                    <div className="space-y-3">
+                      <h2 className="text-sm font-semibold text-slate-900">Monthly Breakdown</h2>
+                      <div className="space-y-4">
                         {ipatrollerPreviewData.monthlyBreakdown.map((monthEntry) => (
-                          <div key={monthEntry.label} className="border border-gray-200 rounded-lg overflow-hidden">
-                            <div className="bg-blue-500 px-4 py-3">
-                              <h3 className="text-md font-bold text-white">{monthEntry.label}</h3>
+                          <Card key={monthEntry.label} className="gap-0 overflow-hidden py-0">
+                            <div className="flex items-center gap-2 border-b px-4 py-3">
+                              <Calendar className="size-4 text-primary" />
+                              <h3 className="text-sm font-semibold text-slate-900">{monthEntry.label}</h3>
                             </div>
                             {monthEntry.municipalities.length > 0 ? (
-                              <div className="overflow-x-auto">
-                                <table className="w-full border border-gray-300">
-                                  <thead>
-                                    <tr className="bg-gray-100">
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">Municipality</th>
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">District</th>
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">Total Patrols</th>
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">Active Days</th>
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">Inactive Days</th>
-                                      <th className="px-4 py-2 text-center text-sm font-semibold border border-gray-300">Active %</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {monthEntry.municipalities.map((mun, idx) => (
-                                      <tr key={mun.municipality} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300 font-medium">{mun.municipality}</td>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300">{mun.district}</td>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300">{mun.totalPatrols.toLocaleString()}</td>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300">{mun.activeDays}</td>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300">{mun.inactiveDays}</td>
-                                        <td className="px-4 py-2 text-sm text-center border border-gray-300 font-semibold">{mun.activePercentage}%</td>
-                                      </tr>
-                                    ))}
-                                    {/* Totals row */}
-                                    <tr className="bg-blue-50 font-bold border-t-2 border-blue-300">
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">TOTAL</td>
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">—</td>
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">{monthEntry.totals.totalPatrols.toLocaleString()}</td>
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">{monthEntry.totals.activeDays}</td>
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">{monthEntry.totals.inactiveDays}</td>
-                                      <td className="px-4 py-2 text-sm text-center border border-gray-300">{monthEntry.totals.activePercentage}%</td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </div>
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead className="px-4 text-center">Municipality</TableHead>
+                                    <TableHead className="px-4 text-center">District</TableHead>
+                                    <TableHead className="px-4 text-center">Total Patrols</TableHead>
+                                    <TableHead className="px-4 text-center">Active Days</TableHead>
+                                    <TableHead className="px-4 text-center">Inactive Days</TableHead>
+                                    <TableHead className="px-4 text-center">Active %</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {monthEntry.municipalities.map((mun, idx) => (
+                                    <TableRow key={mun.municipality}>
+                                      <TableCell className="px-4 text-center font-medium text-slate-900">{mun.municipality}</TableCell>
+                                      <TableCell className="px-4 text-center">{mun.district}</TableCell>
+                                      <TableCell className="px-4 text-center tabular-nums">{mun.totalPatrols.toLocaleString()}</TableCell>
+                                      <TableCell className="px-4 text-center tabular-nums">{mun.activeDays}</TableCell>
+                                      <TableCell className="px-4 text-center tabular-nums">{mun.inactiveDays}</TableCell>
+                                      <TableCell className="px-4 text-center font-semibold tabular-nums">{mun.activePercentage}%</TableCell>
+                                    </TableRow>
+                                  ))}
+                                  {/* Totals row */}
+                                  <TableRow className="bg-blue-50/60 font-semibold hover:bg-blue-50/60">
+                                    <TableCell className="px-4 text-center">TOTAL</TableCell>
+                                    <TableCell className="px-4 text-center">—</TableCell>
+                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.totalPatrols.toLocaleString()}</TableCell>
+                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.activeDays}</TableCell>
+                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.inactiveDays}</TableCell>
+                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.activePercentage}%</TableCell>
+                                  </TableRow>
+                                </TableBody>
+                              </Table>
                             ) : (
-                              <div className="p-4 text-center text-sm text-gray-500">No data available for this month.</div>
+                              <div className="p-4 text-center text-sm text-muted-foreground">No data available for this month.</div>
                             )}
-                          </div>
+                          </Card>
                         ))}
                       </div>
                     </div>
                   )}
                 </div>
               </div>
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Quarterly Report Preview Modal */}
         {showQuarterlyPreview && quarterlyPreviewData && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-7xl mx-auto max-h-[90vh] overflow-hidden transform transition-all duration-300 scale-100 animate-in fade-in-0 zoom-in-95">
+          <Dialog
+            open={showQuarterlyPreview}
+            onOpenChange={(open) => {
+              if (!open) {
+                setShowQuarterlyPreview(false);
+                setQuarterlyPreviewData(null);
+              }
+            }}
+          >
+            <DialogContent
+              showCloseButton={false}
+              className="flex max-h-[90vh] max-w-[min(80rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(80rem,calc(100%-2rem))] lg:max-w-[min(80rem,calc(100%-2rem))]"
+            >
               {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-green-50 to-emerald-50">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-green-100 rounded-lg">
-                    <BarChart3 className="w-6 h-6 text-green-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Quarterly Report Preview</h3>
-                    <p className="text-sm text-gray-600">
-                      Year: {quarterlyPreviewData.year} | District: {quarterlyPreviewData.district === 'all' ? 'All Districts' : quarterlyPreviewData.district}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* Concern Type Filter */}
-                  <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-2 py-1 shadow-sm">
-                    <Filter className="w-4 h-4 text-gray-500" />
-                    <select
+              <ReportDialogHeader
+                icon={BarChart3}
+                tone="emerald"
+                title="Quarterly Report Preview"
+                description={`Year: ${quarterlyPreviewData.year} | District: ${quarterlyPreviewData.district === 'all' ? 'All Districts' : quarterlyPreviewData.district}`}
+                actions={
+                  <>
+                    {/* Concern Type Filter */}
+                    <Select
                       value={concernTypeFilter}
-                      onChange={(e) => setConcernTypeFilter(e.target.value)}
-                      className="text-sm font-medium text-gray-700 bg-transparent outline-none cursor-pointer pr-1"
+                      onValueChange={(value) => setConcernTypeFilter(value)}
                     >
-                      <option value="all">All Concern Types</option>
-                      <option value="default">Default Only</option>
-                    </select>
-                  </div>
-                  {/* Year selector */}
-                  <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-2 py-1 shadow-sm">
-                    <Calendar className="w-4 h-4 text-gray-500" />
-                    <select
-                      value={fromYear}
-                      onChange={(e) => {
-                        setFromYear(Number(e.target.value));
+                      <SelectTrigger size="sm" className="w-[170px] bg-white" aria-label="Concern type filter">
+                        <Filter className="text-slate-500" />
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Concern Types</SelectItem>
+                        <SelectItem value="default">Default Only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {/* Year selector */}
+                    <Select
+                      value={String(fromYear)}
+                      onValueChange={(value) => {
+                        setFromYear(Number(value));
                         setShowQuarterlyPreview(false);
                         setQuarterlyPreviewData(null);
                         setTimeout(() => loadQuarterlyReportData(), 100);
                       }}
-                      className="text-sm font-medium text-gray-700 bg-transparent outline-none cursor-pointer pr-1"
                     >
-                      {[2025, 2026, 2027].map(y => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {/* Export Excel */}
-                  <Button
-                    onClick={exportQuarterlyToExcel}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    size="sm"
-                  >
-                    <Download className="w-4 h-4 mr-2" />
-                    Export Excel
-                  </Button>
-                  {/* Generate PDF */}
-                  <Button
-                    onClick={generateQuarterlyCommandCenterReport}
-                    className="bg-green-600 hover:bg-green-700 text-white"
-                    size="sm"
-                    disabled={isGeneratingCommandCenterReport}
-                  >
-                    {isGeneratingCommandCenterReport ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <FileText className="w-4 h-4 mr-2" />
-                        Generate PDF
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setShowQuarterlyPreview(false);
-                      setQuarterlyPreviewData(null);
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="text-gray-600 border-gray-200 hover:bg-gray-50"
-                  >
-                    <X className="w-4 h-4 mr-2" />
-                    Close
-                  </Button>
-                </div>
-              </div>
+                      <SelectTrigger size="sm" className="w-[110px] bg-white" aria-label="Year">
+                        <Calendar className="text-slate-500" />
+                        <span>{fromYear}</span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[2025, 2026, 2027].map(y => (
+                          <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {/* Export Excel */}
+                    <Button
+                      onClick={exportQuarterlyToExcel}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Download />
+                      Export Excel
+                    </Button>
+                    {/* Generate PDF */}
+                    <Button
+                      onClick={generateQuarterlyCommandCenterReport}
+                      size="sm"
+                      disabled={isGeneratingCommandCenterReport}
+                    >
+                      {isGeneratingCommandCenterReport ? (
+                        <>
+                          <Loader2 className="animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <FileText />
+                          Generate PDF
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setShowQuarterlyPreview(false);
+                        setQuarterlyPreviewData(null);
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <X />
+                      Close
+                    </Button>
+                  </>
+                }
+              />
 
 
               {/* Modal Content */}
-              <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)] bg-gray-50">
-                <div className="space-y-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
+                <div className="space-y-4">
                   {(() => {
                     // Filter municipalities by selected district
                     let municipalitiesToShow = Object.keys(quarterlyPreviewData.municipalityData);
@@ -6015,19 +5798,18 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                         };
 
                         return (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="bg-gray-100 border-b-2 border-gray-300">
-                                  <th className="px-3 py-2 text-left font-semibold text-gray-700 border-r border-gray-300">Concern Type</th>
-                                  <th className="px-3 py-2 text-center font-semibold text-gray-700 border-r border-gray-300">Q1<br /><span className="text-xs font-normal">(Jan-Mar)</span></th>
-                                  <th className="px-3 py-2 text-center font-semibold text-gray-700 border-r border-gray-300">Q2<br /><span className="text-xs font-normal">(Apr-Jun)</span></th>
-                                  <th className="px-3 py-2 text-center font-semibold text-gray-700 border-r border-gray-300">Q3<br /><span className="text-xs font-normal">(Jul-Sep)</span></th>
-                                  <th className="px-3 py-2 text-center font-semibold text-gray-700 border-r border-gray-300">Q4<br /><span className="text-xs font-normal">(Oct-Dec)</span></th>
-                                  <th className="px-3 py-2 text-center font-semibold text-gray-700 bg-green-50">Total</th>
-                                </tr>
-                              </thead>
-                              <tbody>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="px-3">Concern Type</TableHead>
+                                <TableHead className="px-3 text-center leading-tight">Q1<br /><span className="text-xs font-normal text-muted-foreground">(Jan-Mar)</span></TableHead>
+                                <TableHead className="px-3 text-center leading-tight">Q2<br /><span className="text-xs font-normal text-muted-foreground">(Apr-Jun)</span></TableHead>
+                                <TableHead className="px-3 text-center leading-tight">Q3<br /><span className="text-xs font-normal text-muted-foreground">(Jul-Sep)</span></TableHead>
+                                <TableHead className="px-3 text-center leading-tight">Q4<br /><span className="text-xs font-normal text-muted-foreground">(Oct-Dec)</span></TableHead>
+                                <TableHead className="px-3 text-center">Total</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {Object.entries(brgyData).map(([concernType, q], idx) => {
                                   // Filter based on concern type filter
                                   if (concernTypeFilter === 'default' && !DEFAULT_CONCERN_TYPES.includes(concernType)) {
@@ -6038,70 +5820,69 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                   const q3t = getTrend(q.Q3 || 0, q.Q2 || 0);
                                   const q4t = getTrend(q.Q4 || 0, q.Q3 || 0);
                                   return (
-                                    <tr key={`${rowKey}-${concernType}`} className={`${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} border-b border-gray-200 hover:bg-blue-50 transition-colors`}>
-                                      <td className="px-3 py-2 text-gray-900 font-medium border-r border-gray-200">{concernType}</td>
-                                      <td className="px-3 py-2 text-center text-gray-700 border-r border-gray-200 font-semibold">{q.Q1 || 0}</td>
-                                      <td className={`px-3 py-2 text-center border-r border-gray-200 ${q2t.bg}`}>
-                                        <div className="font-semibold text-gray-900">{q.Q2 || 0}</div>
-                                        <div className={`text-xs font-medium mt-0.5 ${q2t.color}`}>{q2t.label}</div>
-                                      </td>
-                                      <td className={`px-3 py-2 text-center border-r border-gray-200 ${q3t.bg}`}>
-                                        <div className="font-semibold text-gray-900">{q.Q3 || 0}</div>
-                                        <div className={`text-xs font-medium mt-0.5 ${q3t.color}`}>{q3t.label}</div>
-                                      </td>
-                                      <td className={`px-3 py-2 text-center border-r border-gray-200 ${q4t.bg}`}>
-                                        <div className="font-semibold text-gray-900">{q.Q4 || 0}</div>
-                                        <div className={`text-xs font-medium mt-0.5 ${q4t.color}`}>{q4t.label}</div>
-                                      </td>
-                                      <td className="px-3 py-2 text-center font-bold text-green-700 bg-green-50">{q.total || 0}</td>
-                                    </tr>
+                                    <TableRow key={`${rowKey}-${concernType}`}>
+                                      <TableCell className="px-3 font-medium text-slate-900">{concernType}</TableCell>
+                                      <TableCell className="px-3 text-center font-semibold tabular-nums text-slate-700">{q.Q1 || 0}</TableCell>
+                                      <TableCell className="px-3 text-center">
+                                        <div className="font-semibold tabular-nums text-slate-900">{q.Q2 || 0}</div>
+                                        <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q2t.bg} ${q2t.color}`}>{q2t.label}</span>
+                                      </TableCell>
+                                      <TableCell className="px-3 text-center">
+                                        <div className="font-semibold tabular-nums text-slate-900">{q.Q3 || 0}</div>
+                                        <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q3t.bg} ${q3t.color}`}>{q3t.label}</span>
+                                      </TableCell>
+                                      <TableCell className="px-3 text-center">
+                                        <div className="font-semibold tabular-nums text-slate-900">{q.Q4 || 0}</div>
+                                        <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q4t.bg} ${q4t.color}`}>{q4t.label}</span>
+                                      </TableCell>
+                                      <TableCell className="px-3 text-center font-bold tabular-nums text-emerald-700">{q.total || 0}</TableCell>
+                                    </TableRow>
                                   );
                                 }).filter(Boolean)}
-                              </tbody>
-                            </table>
-                          </div>
+                            </TableBody>
+                          </Table>
                         );
                       };
 
                       return (
-                        <div key={municipality} className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                        <Card key={municipality} className="gap-0 overflow-hidden py-0">
                           {/* Municipality Header */}
-                          <div className="bg-gradient-to-r from-green-500 to-emerald-500 px-4 py-3 flex items-center gap-3">
-                            <h3 className="text-lg font-bold text-white">{municipality.toUpperCase()}</h3>
+                          <div className="flex items-center gap-3 border-b px-4 py-3">
+                            <MapPin className="size-4 text-emerald-600" />
+                            <h3 className="text-sm font-semibold text-slate-900">{municipality.toUpperCase()}</h3>
                             {barangayCounts[municipality] && (
-                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-white text-green-700 text-sm font-extrabold shadow">
+                              <ToneBadge tone="emerald">
                                 {barangayCounts[municipality]}
-                              </span>
+                              </ToneBadge>
                             )}
                           </div>
 
                           {/* Per-Barangay sub-tables */}
                           {barangayEntries.length > 0 ? (
-                            <div className="divide-y divide-gray-200">
+                            <div className="divide-y">
                               {barangayEntries.map(([barangayName, brgyData]) => (
                                 <div key={barangayName} className="p-0">
                                   {/* Barangay Sub-Header */}
-                                  <div className="bg-green-50 border-b border-green-200 px-4 py-2 flex items-center gap-2">
-                                    <span className="inline-block w-2 h-2 rounded-full bg-green-500"></span>
-                                    <span className="text-sm font-semibold text-green-800">
+                                  <div className="flex items-center gap-2 bg-slate-50 px-4 py-2">
+                                    <Dot tone="emerald" className="text-sm font-semibold text-slate-800">
                                       {barangayName}
-                                    </span>
+                                    </Dot>
                                   </div>
                                   {renderBrgyTable(brgyData, `${municipality}-${barangayName}`)}
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <div className="p-4 text-center text-gray-500 text-sm italic">No barangay data available</div>
+                            <div className="p-4 text-center text-sm italic text-muted-foreground">No barangay data available</div>
                           )}
-                        </div>
+                        </Card>
                       );
                     });
                   })()}
                 </div>
               </div>
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
 
         {/* Top Barangay Modal */}
@@ -6239,197 +6020,215 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
           };
 
           return (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-              <div id="top-barangay-modal-window" className="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-auto max-h-[90vh] overflow-hidden flex flex-col">
+            <Dialog
+              open={showTopBarangay}
+              onOpenChange={(open) => {
+                if (!open) { setShowTopBarangay(false); setTopBarangayData(null); setTopBarangayTab('all'); }
+              }}
+            >
+              <DialogContent
+                id="top-barangay-modal-window"
+                showCloseButton={false}
+                className="flex max-h-[90vh] max-w-[min(56rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))] lg:max-w-[min(56rem,calc(100%-2rem))]"
+              >
 
                 {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-gray-200 bg-gradient-to-r from-emerald-50 to-teal-50 flex-shrink-0">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-emerald-100 rounded-lg">
-                      <MapPin className="w-6 h-6 text-emerald-600" />
+                <div className="flex shrink-0 flex-col gap-3 border-b px-5 py-4 sm:px-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("emerald").icon)}>
+                        <MapPin className="size-5" />
+                      </div>
+                      <div className="min-w-0 text-left">
+                        <DialogTitle className="text-lg">Top Barangay Report</DialogTitle>
+                        <DialogDescription>
+                          {topBarangayData.quarter && topBarangayData.quarter !== 'all'
+                            ? `${topBarangayData.quarter} ${topBarangayData.year} (${
+                                topBarangayData.quarter === 'Q1' ? 'Jan-Mar' :
+                                topBarangayData.quarter === 'Q2' ? 'Apr-Jun' :
+                                topBarangayData.quarter === 'Q3' ? 'Jul-Sep' : 'Oct-Dec'
+                              })`
+                            : topBarangayData.month === 'all'
+                              ? `Year: ${topBarangayData.year} — All Months`
+                              : `${MONTH_NAMES[parseInt(topBarangayData.month)]} ${topBarangayData.year}`
+                          } — Ranked by total activity
+                        </DialogDescription>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-xl font-bold text-gray-900">Top Barangay Report</h3>
-                      <p className="text-sm text-gray-500">
-                        {topBarangayData.quarter && topBarangayData.quarter !== 'all'
-                          ? `${topBarangayData.quarter} ${topBarangayData.year} (${
-                              topBarangayData.quarter === 'Q1' ? 'Jan-Mar' :
-                              topBarangayData.quarter === 'Q2' ? 'Apr-Jun' :
-                              topBarangayData.quarter === 'Q3' ? 'Jul-Sep' : 'Oct-Dec'
-                            })`
-                          : topBarangayData.month === 'all'
-                            ? `Year: ${topBarangayData.year} — All Months`
-                            : `${MONTH_NAMES[parseInt(topBarangayData.month)]} ${topBarangayData.year}`
-                        } — Ranked by total activity
-                      </p>
-                    </div>
+                    <Button
+                      onClick={() => { setShowTopBarangay(false); setTopBarangayData(null); setTopBarangayTab('all'); }}
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Close"
+                    >
+                      <X />
+                    </Button>
                   </div>
-                  <div id="top-barangay-controls" className="flex items-center gap-2 flex-wrap justify-end">
-                    <button
-                      onClick={exportTopBarangayToJPEG}
-                      disabled={isLoadingTopBarangay || activeRanked.length === 0}
-                      title="Export to JPEG"
-                      className="p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-colors text-gray-700 disabled:opacity-50"
-                    >
-                      <ImageIcon className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={exportTopBarangayToPDF}
-                      disabled={isLoadingTopBarangay || activeRanked.length === 0}
-                      title="Export to PDF"
-                      className="p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-colors text-gray-700 disabled:opacity-50"
-                    >
-                      <FileText className="w-5 h-5" />
-                    </button>
+                  <div id="top-barangay-controls" className="flex flex-wrap items-center gap-2">
                     {/* Quarter Filter */}
-                    <select
+                    <Select
                       value={topBarangayQuarter}
-                      onChange={e => {
-                        const quarter = e.target.value;
+                      onValueChange={(quarter) => {
                         setTopBarangayQuarter(quarter);
                         // Auto-set month to 'all' when quarter is selected
                         if (quarter !== 'all') {
                           setTopBarangayMonth('all');
                         }
                       }}
-                      className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-300"
                     >
-                      <option value="all">All Quarters</option>
-                      <option value="Q1">Q1 (Jan-Mar)</option>
-                      <option value="Q2">Q2 (Apr-Jun)</option>
-                      <option value="Q3">Q3 (Jul-Sep)</option>
-                      <option value="Q4">Q4 (Oct-Dec)</option>
-                    </select>
+                      <SelectTrigger size="sm" className="w-[140px] bg-white" aria-label="Quarter">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Quarters</SelectItem>
+                        <SelectItem value="Q1">Q1 (Jan-Mar)</SelectItem>
+                        <SelectItem value="Q2">Q2 (Apr-Jun)</SelectItem>
+                        <SelectItem value="Q3">Q3 (Jul-Sep)</SelectItem>
+                        <SelectItem value="Q4">Q4 (Oct-Dec)</SelectItem>
+                      </SelectContent>
+                    </Select>
                     {/* Month Filter */}
-                    <select
-                      value={topBarangayMonth}
-                      onChange={e => {
-                        setTopBarangayMonth(e.target.value);
+                    <Select
+                      value={String(topBarangayMonth)}
+                      onValueChange={(value) => {
+                        setTopBarangayMonth(value);
                         // Auto-set quarter to 'all' when specific month is selected
-                        if (e.target.value !== 'all') {
+                        if (value !== 'all') {
                           setTopBarangayQuarter('all');
                         }
                       }}
-                      className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-300"
                       disabled={topBarangayQuarter !== 'all'}
                     >
-                      <option value="all">All Months</option>
-                      {MONTH_NAMES.map((m, i) => (
-                        <option key={i} value={i}>{m}</option>
-                      ))}
-                    </select>
+                      <SelectTrigger size="sm" className="w-[140px] bg-white" aria-label="Month">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-72">
+                        <SelectItem value="all">All Months</SelectItem>
+                        {MONTH_NAMES.map((m, i) => (
+                          <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     {/* Year Filter */}
-                    <select
-                      value={topBarangayYear}
-                      onChange={e => setTopBarangayYear(parseInt(e.target.value))}
-                      className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                    <Select
+                      value={String(topBarangayYear)}
+                      onValueChange={(value) => setTopBarangayYear(parseInt(value))}
                     >
-                      {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i).map(y => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
+                      <SelectTrigger size="sm" className="w-[100px] bg-white" aria-label="Year">
+                        <span>{topBarangayYear}</span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i).map(y => (
+                          <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     {/* Apply Button */}
-                    <button
+                    <Button
                       onClick={() => loadTopBarangayReport(topBarangayMonth, topBarangayYear, topBarangayQuarter)}
                       disabled={isLoadingTopBarangay}
-                      className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 flex items-center gap-1"
+                      size="sm"
                     >
                       {isLoadingTopBarangay ? (
-                        <><div className="animate-spin rounded-full h-3 w-3 border-b border-white mr-1 inline-block"></div>Loading…</>
+                        <><Loader2 className="animate-spin" />Loading…</>
                       ) : 'Apply'}
-                    </button>
-                    <button
-                      onClick={() => { setShowTopBarangay(false); setTopBarangayData(null); setTopBarangayTab('all'); }}
-                      className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-500 hover:text-gray-700"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
+                    </Button>
+                    <div className="ml-auto flex items-center gap-2">
+                      <Button
+                        onClick={exportTopBarangayToJPEG}
+                        disabled={isLoadingTopBarangay || activeRanked.length === 0}
+                        title="Export to JPEG"
+                        variant="outline"
+                        size="sm"
+                      >
+                        <ImageIcon />
+                        JPEG
+                      </Button>
+                      <Button
+                        onClick={exportTopBarangayToPDF}
+                        disabled={isLoadingTopBarangay || activeRanked.length === 0}
+                        title="Export to PDF"
+                        variant="outline"
+                        size="sm"
+                      >
+                        <FileText />
+                        PDF
+                      </Button>
+                    </div>
                   </div>
                 </div>
 
                 {/* Summary Chips */}
-                <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-gray-100 bg-white flex-shrink-0">
-                  <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold px-3 py-1.5 rounded-full">
-                    <MapPin className="w-3 h-3" />
+                <div className="flex shrink-0 flex-wrap gap-2 border-b bg-slate-50 px-5 py-3 sm:px-6">
+                  <ToneBadge tone="emerald" icon={MapPin}>
                     {activityRanked.length} Barangays with Activity
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-full">
-                    <MapPin className="w-3 h-3" />
+                  </ToneBadge>
+                  <ToneBadge tone="slate" icon={MapPin}>
                     {registeredRanked.length} Total Registered Barangays
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold px-3 py-1.5 rounded-full">
-                    <BarChart3 className="w-3 h-3" />
+                  </ToneBadge>
+                  <ToneBadge tone="blue" icon={BarChart3}>
                     Total: {activityRanked.reduce((s, b) => s + (b.actionTakenCount || 0), 0).toLocaleString()} Actions
-                  </span>
+                  </ToneBadge>
                   {topBarangayTab !== 'all' && (
-                    <span className="inline-flex items-center gap-1.5 bg-purple-50 border border-purple-200 text-purple-700 text-xs font-semibold px-3 py-1.5 rounded-full">
-                      <BarChart3 className="w-3 h-3" />
+                    <ToneBadge tone="violet" icon={BarChart3}>
                       {topBarangayTab}: {(municipalityTotalsMap[Object.values(canonicalMunMap).find(v => v.trim().toLowerCase() === topBarangayTab.trim().toLowerCase()) || topBarangayTab] || 0).toLocaleString()} Actions
-                    </span>
+                    </ToneBadge>
                   )}
                 </div>
 
                 {/* Municipality Tabs */}
-                <div className="flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
-                  <div className="flex min-w-max">
-                    {/* All tab */}
-                    <button
-                      onClick={() => setTopBarangayTab('all')}
-                      className={`px-4 py-3 text-xs font-bold uppercase tracking-wide border-b-2 transition-colors whitespace-nowrap ${topBarangayTab === 'all'
-                        ? 'border-emerald-500 text-emerald-700 bg-emerald-50'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                        }`}
-                    >
-                      All Municipalities
-                    </button>
-                    {municipalityOrder.map(mun => (
-                      <button
-                        key={mun}
-                        onClick={() => setTopBarangayTab(mun)}
-                        className={`px-4 py-3 text-xs font-bold uppercase tracking-wide border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 ${topBarangayTab.trim().toLowerCase() === mun.trim().toLowerCase()
-                          ? 'border-emerald-500 text-emerald-700 bg-emerald-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                          }`}
-                      >
-                        {mun}
-                        <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${topBarangayTab.trim().toLowerCase() === mun.trim().toLowerCase() ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'
-                          }`}>
-                          {registeredRanked.filter(b => (b.municipality || '').trim().toLowerCase() === mun.trim().toLowerCase()).length}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                <div className="shrink-0 border-b px-5 py-2 sm:px-6">
+                  <Tabs
+                    value={topBarangayTab === 'all' ? 'all' : (municipalityOrder.find(mun => topBarangayTab.trim().toLowerCase() === mun.trim().toLowerCase()) || topBarangayTab)}
+                    onValueChange={setTopBarangayTab}
+                  >
+                    <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+                      {/* All tab */}
+                      <TabsTrigger value="all" className="flex-none px-3 py-1.5">
+                        All Municipalities
+                      </TabsTrigger>
+                      {municipalityOrder.map(mun => (
+                        <TabsTrigger key={mun} value={mun} className="flex-none gap-1.5 px-3 py-1.5">
+                          {mun}
+                          <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600">
+                            {registeredRanked.filter(b => (b.municipality || '').trim().toLowerCase() === mun.trim().toLowerCase()).length}
+                          </span>
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                 </div>
 
                 {/* Table Body */}
-                <div id="top-barangay-table-container" className="overflow-y-auto flex-1">
+                <div id="top-barangay-table-container" className="flex-1 overflow-y-auto">
                   {activeRanked.length === 0 ? (
-                    <div className="text-center py-16 text-gray-400">
-                      <MapPin className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                      <p className="text-lg font-medium">No barangay data found</p>
-                      <p className="text-sm">No records available for {
+                    <EmptyState
+                      icon={MapPin}
+                      title="No barangay data found"
+                      description={`No records available for ${
                         topBarangayData.quarter && topBarangayData.quarter !== 'all'
                           ? `${topBarangayData.quarter} ${topBarangayData.year}`
-                          : topBarangayData.month === 'all' 
-                            ? topBarangayData.year 
+                          : topBarangayData.month === 'all'
+                            ? topBarangayData.year
                             : `${MONTH_NAMES[parseInt(topBarangayData.month)]} ${topBarangayData.year}`
-                      }</p>
-                    </div>
+                      }`}
+                      className="py-16"
+                    />
                   ) : (
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-gray-50 border-b border-gray-200">
-                          <th className="py-3 px-4 text-left font-bold text-gray-700 w-14">Rank</th>
-                          <th className="py-3 px-4 text-left font-bold text-gray-700">Barangay</th>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-14 px-4">Rank</TableHead>
+                          <TableHead className="px-4">Barangay</TableHead>
                           {topBarangayTab === 'all' && (
-                            <th className="py-3 px-4 text-left font-bold text-gray-700">Municipality</th>
+                            <TableHead className="px-4">Municipality</TableHead>
                           )}
-                          <th className="py-3 px-4 text-center font-bold text-gray-700">Entries</th>
-                          <th className="py-3 px-4 text-left font-bold text-gray-700">Action Taken</th>
-                          <th className="py-3 px-4 text-left font-bold text-gray-700 w-48">Activity Bar</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
+                          <TableHead className="px-4 text-center">Entries</TableHead>
+                          <TableHead className="px-4 text-center">Action Taken</TableHead>
+                          <TableHead className="w-48 px-4">Activity Bar</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {activeRanked.map((brgy, idx) => {
                           const actionCount = brgy.actionTakenCount || 0;
                           const pct = maxForTab > 0 ? Math.round((actionCount / maxForTab) * 100) : 0;
@@ -6439,52 +6238,56 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               idx === 1 ? 'bg-gray-50' :
                                 idx === 2 ? 'bg-orange-50' : 'bg-white';
                           return (
-                            <tr key={`${brgy.name}-${brgy.municipality}`} className={`${rowBg} hover:bg-emerald-50/40 transition-colors`}>
-                              <td className="py-3 px-4">
-                                <span className="text-sm font-bold text-gray-500">
-                                  {medal ? <span className="text-base">{medal}</span> : `#${idx + 1}`}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 font-semibold text-gray-900">{brgy.name}</td>
+                            <TableRow key={`${brgy.name}-${brgy.municipality}`} className={idx < 3 ? rowBg : undefined}>
+                              <TableCell className="px-4">
+                                {medal ? (
+                                  <span
+                                    title={`Rank #${idx + 1}`}
+                                    className={cn(
+                                      "inline-flex size-7 items-center justify-center rounded-full ring-1 ring-inset",
+                                      idx === 0 ? "bg-amber-100 text-amber-600 ring-amber-200" :
+                                        idx === 1 ? "bg-slate-100 text-slate-500 ring-slate-200" :
+                                          "bg-orange-100 text-orange-600 ring-orange-200"
+                                    )}
+                                  >
+                                    <Medal className="size-4" />
+                                  </span>
+                                ) : (
+                                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">#{idx + 1}</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="px-4 font-semibold text-slate-900">{brgy.name}</TableCell>
                               {topBarangayTab === 'all' && (
-                                <td className="py-3 px-4 text-gray-500 text-xs font-medium">{brgy.municipality}</td>
+                                <TableCell className="px-4 text-xs font-medium text-muted-foreground">{brgy.municipality}</TableCell>
                               )}
-                              <td className="py-3 px-4 text-center">
-                                <span className={`inline-flex items-center justify-center min-w-[2.5rem] px-2.5 py-0.5 rounded-full text-xs font-bold ${idx === 0 ? 'bg-amber-100 text-amber-800' :
-                                  idx === 1 ? 'bg-gray-200 text-gray-700' :
-                                    idx === 2 ? 'bg-orange-100 text-orange-700' :
-                                      'bg-emerald-50 text-emerald-700'
-                                  }`}>
+                              <TableCell className="px-4 text-center">
+                                <ToneBadge tone={idx === 0 ? 'amber' : idx === 1 ? 'slate' : idx === 2 ? 'amber' : 'emerald'} className="min-w-[2.5rem] justify-center tabular-nums">
                                   {brgy.total.toLocaleString()}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-center">
-                                <span className={`inline-flex items-center justify-center min-w-[2.5rem] px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                  (brgy.actionTakenCount || 0) > 0 ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'
-                                }`}>
+                                </ToneBadge>
+                              </TableCell>
+                              <TableCell className="px-4 text-center">
+                                <ToneBadge tone={(brgy.actionTakenCount || 0) > 0 ? 'blue' : 'slate'} className="min-w-[2.5rem] justify-center tabular-nums">
                                   {(brgy.actionTakenCount || 0).toLocaleString()}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4">
+                                </ToneBadge>
+                              </TableCell>
+                              <TableCell className="px-4">
                                 <div className="flex items-center gap-2">
-                                  <div className="flex-1 bg-gray-100 rounded-full h-2 overflow-hidden">
-                                    <div
-                                      className={`h-full rounded-full transition-all duration-500 ${idx === 0 ? 'bg-amber-400' :
-                                        idx === 1 ? 'bg-gray-400' :
-                                          idx === 2 ? 'bg-orange-400' :
-                                            'bg-emerald-400'
-                                        }`}
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
-                                  <span className="text-xs text-gray-400 w-8 text-right">{pct}%</span>
+                                  <Progress
+                                    value={pct}
+                                    className="flex-1"
+                                    indicatorClassName={idx === 0 ? 'bg-amber-400' :
+                                      idx === 1 ? 'bg-slate-400' :
+                                        idx === 2 ? 'bg-orange-400' :
+                                          'bg-emerald-500'}
+                                  />
+                                  <span className="w-8 text-right text-xs tabular-nums text-muted-foreground">{pct}%</span>
                                 </div>
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   )}
                 </div>
 
@@ -6541,8 +6344,8 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </table>
                 </div>
 
-              </div>
-            </div>
+              </DialogContent>
+            </Dialog>
           );
         })()}
 
@@ -6573,50 +6376,54 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
             : selectedConcernMunicipality;
 
           return (
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4 overflow-y-auto">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-auto my-auto max-h-[95vh] flex flex-col overflow-hidden border border-gray-200">
-                
+            <Dialog open={showConcernModal} onOpenChange={(open) => { if (!open) setShowConcernModal(false); }}>
+              {/* Width matches the previous overlay (max-w-4xl, 0.5rem/1rem gutters) so the captured poster keeps its exact size */}
+              <DialogContent
+                showCloseButton={false}
+                className="flex max-h-[95vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))] lg:max-w-[min(56rem,calc(100%-2rem))]"
+              >
+
                 {/* Modal Top Bar (Controls) */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-slate-900 text-white border-b border-slate-800 flex-shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-blue-600/30 border border-blue-500/40 rounded-lg text-blue-400">
-                      <BarChart3 className="w-5 h-5" />
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("blue").icon)}>
+                      <BarChart3 className="size-5" />
                     </div>
-                    <div>
-                      <h3 className="font-bold text-sm sm:text-base leading-tight">Mga Karaniwang Reklamo</h3>
-                      <p className="text-xs text-slate-400">
+                    <div className="min-w-0 text-left">
+                      <DialogTitle className="text-base leading-tight sm:text-lg">Mga Karaniwang Reklamo</DialogTitle>
+                      <DialogDescription className="text-xs">
                         {concernModalData.periodLabel} • {totalConcerns.toLocaleString()} Naitalang Reklamo
-                      </p>
+                      </DialogDescription>
                     </div>
                   </div>
 
                   {/* Municipality Selector & Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-slate-300 font-medium hidden sm:inline">Munisipyo:</span>
+                      <Label htmlFor="concern-municipality-select" className="hidden text-xs font-medium text-muted-foreground sm:inline">Munisipyo:</Label>
                       <Select
                         value={selectedConcernMunicipality}
                         onValueChange={setSelectedConcernMunicipality}
                       >
-                        <SelectTrigger className="h-8 text-xs bg-slate-800 border-slate-700 text-white w-[190px] focus:ring-blue-500">
+                        <SelectTrigger id="concern-municipality-select" size="sm" className="w-[190px] bg-white text-xs">
                           <SelectValue placeholder="Pumili ng Munisipyo" />
                         </SelectTrigger>
-                        <SelectContent className="max-h-72 bg-slate-900 border-slate-700 text-white">
-                          <SelectItem value="all" className="font-semibold text-blue-400">
+                        <SelectContent className="max-h-72">
+                          <SelectItem value="all" className="font-semibold text-primary">
                             Lahat (Lalawigan ng Bataan)
                           </SelectItem>
-                          <Separator className="my-1 bg-slate-700" />
-                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400">1st District</div>
+                          <Separator className="my-1" />
+                          <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">1st District</div>
                           {municipalitiesByDistrict["1ST DISTRICT"].map(m => (
-                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                            <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>
                           ))}
-                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400 mt-1">2nd District</div>
+                          <div className="mt-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground">2nd District</div>
                           {municipalitiesByDistrict["2ND DISTRICT"].map(m => (
-                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                            <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>
                           ))}
-                          <div className="px-2 py-1 text-[10px] uppercase font-bold text-slate-400 mt-1">3rd District</div>
+                          <div className="mt-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground">3rd District</div>
                           {municipalitiesByDistrict["3RD DISTRICT"].map(m => (
-                            <SelectItem key={m} value={m} className="text-xs text-slate-200">{m}</SelectItem>
+                            <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -6627,12 +6434,11 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       size="sm"
                       onClick={exportConcernPosterToImage}
                       disabled={isExportingConcernImage}
-                      className="h-8 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5"
                     >
                       {isExportingConcernImage ? (
-                        <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
+                        <Loader2 className="animate-spin" />
                       ) : (
-                        <Download className="w-3.5 h-3.5" />
+                        <Download />
                       )}
                       <span>Download Image</span>
                     </Button>
@@ -6640,20 +6446,22 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                     {/* Export PDF Button */}
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => generateConcernPerMunicipalityReport(selectedConcernMunicipality)}
-                      className="h-8 px-2.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-medium flex items-center gap-1.5"
                     >
-                      <FileText className="w-3.5 h-3.5" />
+                      <FileText />
                       <span className="hidden sm:inline">Export PDF</span>
                     </Button>
 
                     {/* Close Button */}
-                    <button
+                    <Button
                       onClick={() => setShowConcernModal(false)}
-                      className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ml-1"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Close"
                     >
-                      <X className="w-5 h-5" />
-                    </button>
+                      <X />
+                    </Button>
                   </div>
                 </div>
 
@@ -6753,11 +6561,31 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </div>
                 </div>
 
-              </div>
-            </div>
+              </DialogContent>
+            </Dialog>
           );
         })()}
       </div>
     </Layout>
+  );
+}
+
+/* ── Shared header for the report preview dialogs (UI only) ── */
+function ReportDialogHeader({ icon: Icon, tone: toneName = "blue", title, description, actions }) {
+  return (
+    <div className="flex shrink-0 flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        {Icon && (
+          <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(toneName).icon)}>
+            <Icon className="size-5" />
+          </div>
+        )}
+        <div className="min-w-0 text-left">
+          <DialogTitle className="text-lg">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
   );
 }

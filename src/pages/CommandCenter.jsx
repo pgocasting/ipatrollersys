@@ -40,7 +40,12 @@ import {
   HelpCircle,
   Image,
   Eye,
-  Copy
+  Copy,
+  ChevronUp,
+  ImagePlus,
+  Lightbulb,
+  Loader2,
+  NotebookPen
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
@@ -54,10 +59,26 @@ import {
   DialogTitle,
   DialogTrigger
 } from "../components/ui/dialog";
-import { Badge } from "../components/ui/badge";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
+import { Label } from "../components/ui/label";
+import { Separator } from "../components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, SearchInput, SectionTitle, EmptyState } from "../components/app";
 import { cloudinaryUtils } from '../utils/cloudinary';
 import imageCompression from 'browser-image-compression';
 import PhotoCarousel from '../components/PhotoCarousel';
+
+// Shared class names for native form controls (kept native for speed / empty-value options)
+const NATIVE_SELECT = "h-9 w-full rounded-lg border border-input bg-white px-3 text-sm text-slate-900 shadow-xs outline-none transition-[color,box-shadow,border-color] hover:border-slate-300 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50";
+const CELL_INPUT = "h-8 w-full rounded-md border border-input bg-white px-2 text-sm text-slate-900 outline-none transition-[color,box-shadow,border-color] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70";
+const CELL_NUMBER = CELL_INPUT + " text-center font-medium tabular-nums";
+const CHECKBOX = "size-4 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600";
 
 export default function CommandCenter({ onLogout, onNavigate, currentPage }) {
   const { user } = useFirebase();
@@ -4454,141 +4475,101 @@ Are you absolutely sure you want to proceed?`;
 
   return (
     <Layout onNavigate={onNavigate} currentPage={currentPage} onLogout={onLogout} onShowHelp={() => setShowCommandCenterHelp(true)}>
-      <div className="h-full flex flex-col overflow-hidden">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 w-full px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 py-3 border-b border-slate-200 sticky top-0 z-50">
-          <div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900">Command Center</h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-2">
-              {selectedMonth} {selectedYear} • Command Center Dashboard
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto sm:ml-auto">
-            {(activeMunicipalityTab || userMunicipality) && (
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg border border-green-200 bg-green-50 text-green-800 shadow-sm flex-shrink-0 w-full sm:w-auto justify-between sm:justify-start">
-                <Building2 className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium">{activeMunicipalityTab || userMunicipality}</span>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-green-600 text-white">
-                  {(() => {
-                    const currentMunicipality = activeMunicipalityTab || userMunicipality;
-                    console.log('🔍 Debug barangay count:', {
-                      currentMunicipality,
-                      totalBarangays: importedBarangays.length,
-                      barangayMunicipalities: importedBarangays.map(b => b.municipality)
-                    });
-
-                    const filtered = importedBarangays.filter(b => {
-                      if (!currentMunicipality) return true;
-                      const normalizedCurrent = currentMunicipality.toLowerCase().replace(/\s+city$/i, '').trim();
-                      const normalizedBarangay = b.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
-                      console.log('   Comparing:', {
+      <div className="flex h-full flex-col overflow-hidden">
+        <PageHeader
+          icon={Command}
+          eyebrow={
+            <>
+              <ToneBadge tone="blue" icon={Shield}>Command Center</ToneBadge>
+              <span className="text-xs text-muted-foreground">{selectedMonth} {selectedYear}</span>
+            </>
+          }
+          title="Command Center"
+          description={`${selectedMonth} ${selectedYear} • Command Center Dashboard`}
+          actions={
+            <>
+              {(activeMunicipalityTab || userMunicipality) && (
+                <div className="flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm shadow-xs">
+                  <Building2 className="size-4 text-primary" />
+                  <span className="font-semibold text-slate-800">{activeMunicipalityTab || userMunicipality}</span>
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
+                    {(() => {
+                      const currentMunicipality = activeMunicipalityTab || userMunicipality;
+                      console.log('🔍 Debug barangay count:', {
                         currentMunicipality,
-                        barangayMunicipality: b.municipality,
-                        normalizedCurrent,
-                        normalizedBarangay,
-                        match: normalizedBarangay === normalizedCurrent
+                        totalBarangays: importedBarangays.length,
+                        barangayMunicipalities: importedBarangays.map(b => b.municipality)
                       });
-                      return normalizedBarangay === normalizedCurrent;
-                    });
 
-                    console.log('✅ Filtered count:', filtered.length);
-                    return filtered.length;
-                  })()} brgy • {getConcernTypesForMunicipality(activeMunicipalityTab || userMunicipality).length} types
-                </span>
-              </div>
-            )}
+                      const filtered = importedBarangays.filter(b => {
+                        if (!currentMunicipality) return true;
+                        const normalizedCurrent = currentMunicipality.toLowerCase().replace(/\s+city$/i, '').trim();
+                        const normalizedBarangay = b.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
+                        console.log('   Comparing:', {
+                          currentMunicipality,
+                          barangayMunicipality: b.municipality,
+                          normalizedCurrent,
+                          normalizedBarangay,
+                          match: normalizedBarangay === normalizedCurrent
+                        });
+                        return normalizedBarangay === normalizedCurrent;
+                      });
 
-            <div className="relative w-full sm:w-auto flex items-center gap-3">
-              {userAccessLevel !== 'viewing' && (
-                <>
-                  <button
-                    id="commandcenter-menu-button"
-                    onClick={() => setShowMenuDropdown(!showMenuDropdown)}
-                    className="bg-black hover:bg-gray-800 text-white px-4 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 w-full sm:w-auto"
-                  >
-                    <Menu className="w-5 h-5" />
-                    <span className="text-sm font-medium">View Options</span>
-                  </button>
-
-                  {showMenuDropdown && (
-                    <div
-                      id="commandcenter-menu-dropdown"
-                      className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-gray-200 z-50 overflow-hidden"
-                    >
-                      <div className="py-1">
-                        <div className="px-3 py-2">
-                          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Navigation</h3>
-                        </div>
-
-                        <button
-                          onClick={() => {
-                            setActiveTab("weekly-report");
-                            setShowMenuDropdown(false);
-                          }}
-                          className={`flex items-center gap-3 w-full px-4 py-3 text-sm transition-colors duration-200 ${activeTab === "weekly-report"
-                            ? "bg-green-50 text-green-700"
-                            : "text-gray-700 hover:bg-green-50 hover:text-green-700"
-                            }`}
-                        >
-                          <FileText className="w-4 h-4 text-green-600" />
-                          <span>Weekly Report</span>
-                        </button>
-
-                        {isAdmin && (
-                          <button
-                            onClick={() => {
-                              setActiveTab("barangays");
-                              setShowMenuDropdown(false);
-                            }}
-                            className={`flex items-center gap-3 w-full px-4 py-3 text-sm transition-colors duration-200 ${activeTab === "barangays"
-                              ? "bg-purple-50 text-purple-700"
-                              : "text-gray-700 hover:bg-purple-50 hover:text-purple-700"
-                              }`}
-                          >
-                            <Building2 className="w-4 h-4 text-purple-600" />
-                            <span>Barangay Management</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => {
-                            setActiveTab("concern-types");
-                            setShowMenuDropdown(false);
-                          }}
-                          className={`flex items-center gap-3 w-full px-4 py-3 text-sm transition-colors duration-200 ${activeTab === "concern-types"
-                            ? "bg-orange-50 text-orange-700"
-                            : "text-gray-700 hover:bg-orange-50 hover:text-orange-700"
-                            }`}
-                        >
-                          <AlertTriangle className="w-4 h-4 text-orange-600" />
-                          <span>Concern Types</span>
-                        </button>
-
-                      </div>
-                    </div>
-                  )}
-                </>
+                      console.log('✅ Filtered count:', filtered.length);
+                      return filtered.length;
+                    })()} brgy • {getConcernTypesForMunicipality(activeMunicipalityTab || userMunicipality).length} types
+                  </span>
+                </div>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          {userAccessLevel !== 'viewing' && (
+            <Tabs
+              value={activeTab}
+              onValueChange={(value) => {
+                setActiveTab(value);
+                setShowMenuDropdown(false);
+              }}
+            >
+              <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+                <TabsTrigger value="weekly-report" className="flex-none gap-2 px-3 py-1.5">
+                  <FileText />
+                  Weekly Report
+                </TabsTrigger>
+                {isAdmin && (
+                  <TabsTrigger value="barangays" className="flex-none gap-2 px-3 py-1.5">
+                    <Building2 />
+                    Barangay Management
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="concern-types" className="flex-none gap-2 px-3 py-1.5">
+                  <AlertTriangle />
+                  Concern Types
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+        </PageHeader>
 
-        <section className={`flex-1 overflow-y-auto ${isCommandUser ? 'p-2 md:p-4 space-y-3 md:space-y-4' : 'p-3 md:p-6 space-y-4 md:space-y-6'}`}>
+        <PageBody className={isCommandUser ? 'space-y-3 md:space-y-4' : 'space-y-4 md:space-y-6'}>
           {/* Firestore Quota Warning Banner */}
           {isBlocked && blockedUntil && (
-            <div className="bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-lg p-4 shadow-md">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 shadow-card">
               <div className="flex items-start gap-3">
-                <AlertTriangle className="h-6 w-6 text-red-600 flex-shrink-0 mt-0.5" />
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-rose-600 ring-1 ring-inset ring-rose-200">
+                  <AlertTriangle className="size-5" />
+                </div>
                 <div className="flex-1">
-                  <h3 className="font-bold text-red-900 text-lg mb-1">
-                    ⚠️ Firestore Quota Exceeded
+                  <h3 className="mb-1 text-base font-semibold text-rose-900">
+                    Firestore Quota Exceeded
                   </h3>
-                  <p className="text-red-800 text-sm mb-2">
+                  <p className="mb-3 text-sm text-rose-800">
                     You have reached the daily Firestore write limit. All save operations are temporarily disabled.
                   </p>
-                  <div className="bg-white/50 rounded-md p-3 space-y-1">
-                    <p className="text-sm text-red-900">
-                      <strong>Pwede ka ulit mag-save sa:</strong>{" "}
+                  <div className="space-y-1 rounded-lg border border-rose-100 bg-white/70 p-3">
+                    <p className="text-sm text-rose-900">
+                      <strong className="font-semibold">Pwede ka ulit mag-save sa:</strong>{" "}
                       <span className="font-mono font-semibold">
                         {blockedUntil.toLocaleString("en-PH", {
                           dateStyle: "medium",
@@ -4596,19 +4577,21 @@ Are you absolutely sure you want to proceed?`;
                         })}
                       </span>
                     </p>
-                    <p className="text-sm text-red-900">
-                      <Clock className="inline h-4 w-4 mr-1" />
-                      <strong>Time remaining:</strong>{" "}
-                      <span className="font-mono font-semibold">{timeLeft}</span>
+                    <p className="flex items-center text-sm text-rose-900">
+                      <Clock className="mr-1 inline size-4" />
+                      <strong className="font-semibold">Time remaining:</strong>{" "}
+                      <span className="ml-1 font-mono font-semibold">{timeLeft}</span>
                     </p>
                   </div>
                   {isAdmin && (
-                    <button
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       onClick={resetQuotaBlock}
-                      className="mt-3 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-md transition-colors"
+                      className="mt-3"
                     >
                       Reset Quota Block (Admin Only)
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -4716,239 +4699,170 @@ Are you absolutely sure you want to proceed?`;
             }
             setShowCommandCenterHelp(open);
           }}>
-            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto bg-gradient-to-br from-white to-gray-50">
-              <DialogHeader className="gap-4 pb-6 border-b border-gray-200">
+            <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
+              <DialogHeader className="border-b p-6">
                 <div className="flex items-center gap-4">
-                  <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white flex items-center justify-center shadow-lg">
-                    <Shield className="h-8 w-8" />
+                  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                    <Shield className="size-6" />
                   </div>
-                  <div>
-                    <DialogTitle className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+                  <div className="text-left">
+                    <DialogTitle className="text-xl">
                       Command Center Guide
                     </DialogTitle>
-                    <DialogDescription className="text-base text-gray-600 mt-1">
+                    <DialogDescription>
                       Your complete guide to recording and managing incident reports
                     </DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
 
-              <div className="space-y-8 py-6 text-base text-gray-700">
+              <div className="space-y-6 p-6 text-sm text-slate-700">
                 {/* Overview */}
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-6 shadow-sm">
-                  <h3 className="font-bold text-blue-900 mb-3 flex items-center gap-2 text-lg">
-                    <Activity className="h-6 w-6" />
+                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
+                  <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-900">
+                    <Activity className="size-4" />
                     What is Command Center?
                   </h3>
-                  <p className="text-sm text-blue-800 leading-relaxed">
+                  <p className="leading-relaxed text-blue-900/80">
                     Command Center is your central hub for recording and managing weekly incident reports across all barangays in your municipality.
                     You can track different types of concerns, generate reports, and export data for analysis.
                   </p>
                 </div>
 
                 {/* Divider */}
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t-2 border-gray-300"></div>
-                  </div>
-                  <div className="relative flex justify-center">
-                    <span className="bg-gradient-to-br from-white to-gray-50 px-4 text-sm font-semibold text-gray-500">STEP-BY-STEP GUIDE</span>
-                  </div>
+                <div className="flex items-center gap-3">
+                  <Separator className="flex-1" />
+                  <span className="text-xs font-semibold text-muted-foreground">Step-by-step guide</span>
+                  <Separator className="flex-1" />
                 </div>
 
                 {/* Step-by-step instructions */}
                 <div>
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-md">
-                      <FileText className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 text-xl">How to Record Daily Incidents</h3>
-                  </div>
-                  <ol className="space-y-4">
-                    <li className="flex gap-4 p-4 bg-white border-2 border-green-100 rounded-xl hover:border-green-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">1</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Select Barangay</p>
-                        <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">Choose the barangay where the incident occurred from the dropdown menu.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-white border-2 border-green-100 rounded-xl hover:border-green-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">2</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Select Type of Concern</p>
-                        <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">Select a concern type from the dropdown menu based on the incident.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-white border-2 border-green-100 rounded-xl hover:border-green-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">3</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Input Weekly Data or Counts</p>
-                        <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">Enter the number of incidents for each week (Week 1-4). Input at least one week's data.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-white border-2 border-green-100 rounded-xl hover:border-green-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">4</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Add Entry (If Needed)</p>
-                        <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">Click <span className="font-semibold text-green-600">"Add Entry"</span> to create another record for the same date. You can add multiple entries per day for different barangays or concern types.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-white border-2 border-green-100 rounded-xl hover:border-green-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">5</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Action Taken</p>
-                        <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">Based on the action taken by the barangay (e.g., "Issued verbal warning", "Confiscated items", "Conducted roving patrol", "Coordinated with PNP", "Apprehended violators", "Repaired street lights", "Cleared road obstruction", "Impounded stray animals").</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl hover:border-blue-300 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-lg shadow-md">6</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Upload Photos (Optional)</p>
-                        <p className="text-sm text-gray-700 mt-1.5 leading-relaxed">
-                          <span className="font-bold text-blue-600">After completing all fields above</span>, click the <span className="font-semibold text-blue-600">"Upload"</span> button to add before and after photos of the action taken. Photos are auto-compressed to under 2MB.
-                        </p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl hover:border-green-400 hover:shadow-md transition-all duration-200">
-                      <span className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white font-bold text-lg shadow-md">7</span>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 text-base">Save Data (Required)</p>
-                        <p className="text-sm text-gray-700 mt-1.5 leading-relaxed">
-                          <span className="font-bold text-green-600">IMPORTANT:</span> After filling entries and uploading photos (if any), click the <span className="font-semibold text-green-600">"Save Data"</span> button (blue button at top) to save all your changes to the database. Without clicking this button, your data will NOT be saved!
-                        </p>
-                      </div>
-                    </li>
+                  <SectionTitle className="mb-4" icon={FileText} tone="blue" title="How to Record Daily Incidents" />
+                  <ol className="space-y-3">
+                    {[
+                      { title: 'Select Barangay', body: <>Choose the barangay where the incident occurred from the dropdown menu.</> },
+                      { title: 'Select Type of Concern', body: <>Select a concern type from the dropdown menu based on the incident.</> },
+                      { title: 'Input Weekly Data or Counts', body: <>Enter the number of incidents for each week (Week 1-4). Input at least one week's data.</> },
+                      { title: 'Add Entry (If Needed)', body: <>Click <span className="font-semibold text-slate-900">"Add Entry"</span> to create another record for the same date. You can add multiple entries per day for different barangays or concern types.</> },
+                      { title: 'Action Taken', body: <>Based on the action taken by the barangay (e.g., "Issued verbal warning", "Confiscated items", "Conducted roving patrol", "Coordinated with PNP", "Apprehended violators", "Repaired street lights", "Cleared road obstruction", "Impounded stray animals").</> },
+                      { title: 'Upload Photos (Optional)', body: <><span className="font-semibold text-primary">After completing all fields above</span>, click the <span className="font-semibold text-slate-900">"Upload"</span> button to add before and after photos of the action taken. Photos are auto-compressed to under 2MB.</>, highlight: 'blue' },
+                      { title: 'Save Data (Required)', body: <><span className="font-semibold text-emerald-700">IMPORTANT:</span> After filling entries and uploading photos (if any), click the <span className="font-semibold text-slate-900">"Save Data"</span> button (blue button at top) to save all your changes to the database. Without clicking this button, your data will NOT be saved!</>, highlight: 'emerald' },
+                    ].map((step, index) => (
+                      <li
+                        key={step.title}
+                        className={`flex gap-4 rounded-xl border p-4 ${step.highlight === 'blue' ? 'border-blue-200 bg-blue-50/50' : step.highlight === 'emerald' ? 'border-emerald-200 bg-emerald-50/50' : 'bg-white'}`}
+                      >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">{index + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-slate-900">{step.title}</p>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                        </div>
+                      </li>
+                    ))}
                   </ol>
                 </div>
 
                 {/* Divider */}
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t-2 border-gray-300"></div>
-                  </div>
-                  <div className="relative flex justify-center">
-                    <span className="bg-gradient-to-br from-white to-gray-50 px-4 text-sm font-semibold text-gray-500">ADDITIONAL FEATURES</span>
-                  </div>
+                <div className="flex items-center gap-3">
+                  <Separator className="flex-1" />
+                  <span className="text-xs font-semibold text-muted-foreground">Additional features</span>
+                  <Separator className="flex-1" />
                 </div>
 
-                {/* Managing Concern Types */}
-                <div className="bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-200 rounded-xl p-6 shadow-sm">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-md">
-                      <AlertTriangle className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 text-lg">Managing Concern Types</h3>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* Managing Concern Types */}
+                  <div className="rounded-xl border p-5">
+                    <SectionTitle className="mb-4" icon={AlertTriangle} tone="amber" title="Managing Concern Types" />
+                    <ul className="space-y-3">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <p><span className="font-semibold text-slate-900">View Concern Types:</span> Click the <span className="font-semibold">"Concern Types"</span> tab at the top of the page</p>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <p><span className="font-semibold text-slate-900">Add New Type:</span> Click the <span className="font-semibold">"+ Add Concern Type"</span> button and enter the concern name</p>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <p><span className="font-semibold text-slate-900">Edit/Delete:</span> Use the action buttons next to each concern type to modify or remove them</p>
+                      </li>
+                    </ul>
                   </div>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <Check className="mt-1 h-5 w-5 text-orange-600 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm text-gray-700"><span className="font-semibold text-orange-700">View Concern Types:</span> Click <span className="font-semibold">"View Options"</span> (top-right) → <span className="font-semibold">"Concern Types"</span></p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Check className="mt-1 h-5 w-5 text-orange-600 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm text-gray-700"><span className="font-semibold text-orange-700">Add New Type:</span> Click the <span className="font-semibold">"+ Add Concern Type"</span> button and enter the concern name</p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Check className="mt-1 h-5 w-5 text-orange-600 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm text-gray-700"><span className="font-semibold text-orange-700">Edit/Delete:</span> Use the action buttons next to each concern type to modify or remove them</p>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
 
-                {/* Exporting Reports */}
-                <div className="bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-purple-200 rounded-xl p-6 shadow-sm">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center shadow-md">
-                      <Download className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 text-lg">Exporting Reports</h3>
+                  {/* Exporting Reports */}
+                  <div className="rounded-xl border p-5">
+                    <SectionTitle className="mb-4" icon={Download} tone="violet" title="Exporting Reports" />
+                    <ul className="space-y-3">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <p>Click the <span className="font-semibold text-slate-900">"Export to Excel"</span> button to download your weekly report as a spreadsheet</p>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <p>The exported file includes all barangays, daily counts, and totals for easy analysis</p>
+                      </li>
+                    </ul>
                   </div>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <Check className="mt-1 h-5 w-5 text-purple-600 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm text-gray-700">Click the <span className="font-semibold text-purple-700">"Export to Excel"</span> button to download your weekly report as a spreadsheet</p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Check className="mt-1 h-5 w-5 text-purple-600 flex-shrink-0" />
-                      <div>
-                        <p className="text-sm text-gray-700">The exported file includes all barangays, daily counts, and totals for easy analysis</p>
-                      </div>
-                    </li>
-                  </ul>
                 </div>
 
                 {/* Tips */}
-                <div className="bg-gradient-to-r from-yellow-50 to-amber-50 border-2 border-yellow-300 rounded-xl p-6 shadow-sm">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center shadow-md">
-                      <Zap className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 text-lg">💡 Quick Tips</h3>
-                  </div>
-                  <ul className="space-y-3 text-sm text-gray-700">
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
+                  <SectionTitle className="mb-4" icon={Lightbulb} tone="amber" title="Quick Tips" />
+                  <ul className="space-y-2.5">
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
                       <span>You can add multiple entries per day for different barangays or concern types</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
                       <span>Your municipality is automatically selected - you only see data for your area</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
                       <span>Photos and remarks are optional but helpful for detailed documentation</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-red-600 font-bold text-lg">⚠</span>
-                      <span className="font-bold text-red-700">IMPORTANT: Always click "Save Data" button after adding entries or uploading photos! Data is NOT automatically saved.</span>
+                    <li className="flex items-start gap-2.5">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                      <span className="font-semibold text-rose-700">IMPORTANT: Always click "Save Data" button after adding entries or uploading photos! Data is NOT automatically saved.</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
                       <span>To see updates from other devices, simply refresh the page (F5 or Ctrl+R)</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
-                      <span>Use View Options menu to manage Concern Types or switch views</span>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                      <span>Use the tabs at the top of the page to manage Concern Types or switch views</span>
                     </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-yellow-600 font-bold text-lg">✓</span>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
                       <span>You can reopen this guide anytime by clicking "View Instructions" in the sidebar</span>
                     </li>
                   </ul>
                 </div>
+              </div>
 
-                <label className="mt-4 flex items-center gap-2 text-sm text-gray-600">
+              <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
+                <Label htmlFor="dont-show-again" className="cursor-pointer font-normal text-muted-foreground">
                   <input
                     id="dont-show-again"
                     name="dont-show-again"
                     type="checkbox"
                     checked={dontShowAgain}
                     onChange={(e) => setDontShowAgain(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300"
+                    className={CHECKBOX}
                   />
                   Don't show this again on login
-                </label>
-              </div>
-
-              <DialogFooter className="border-t border-gray-200 pt-6">
-                <button
+                </Label>
+                <Button
                   onClick={() => {
                     if (dontShowAgain) localStorage.setItem('ccHelpDismissed', '1');
                     setShowCommandCenterHelp(false);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-3 text-white hover:from-blue-700 hover:to-indigo-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-200"
                 >
-                  <Check className="h-5 w-5" />
+                  <Check />
                   Got it, let's start!
-                </button>
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -4960,607 +4874,557 @@ Are you absolutely sure you want to proceed?`;
 
             {/* Weekly Report Section */}
             {activeTab === "weekly-report" && (
-              <div className="flex flex-col h-full">
+              <div className="flex h-full flex-col">
                 {/* Sticky Filter Section */}
-                <div className="sticky top-0 z-30 bg-white border-b border-gray-200 shadow-sm">
-                  {/* Weekly Report Header */}
-                  <div>
-                    <div className={`${isCommandUser ? 'p-1 sm:p-2' : 'p-1 sm:p-2'} pb-0`}>
-                      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1 sm:gap-2">
-                        <div className="flex items-start gap-3 w-full lg:w-auto">
-                          <div className="p-2 bg-green-100 rounded-lg flex-shrink-0">
-                            <FileText className="w-5 h-5 text-green-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="text-base sm:text-lg lg:text-xl font-bold text-gray-900">Weekly Report - {selectedMonth} {selectedYear}</h3>
-                            {activeMunicipalityTab && (
-                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mt-0.5">
-                                <div className="flex items-center gap-2">
-                                  <Building2 className="w-4 h-4 text-green-600" />
-                                  <span className="text-xs sm:text-sm font-medium text-green-600">{activeMunicipalityTab}</span>
-                                </div>
-                                <div className="text-xs sm:text-sm text-gray-600">
-                                  {getConcernTypesForMunicipality(activeMunicipalityTab).length} concern types •
-                                  {importedBarangays.filter(b => {
-                                    if (!activeMunicipalityTab) return false;
-                                    const normalizedTab = activeMunicipalityTab.toLowerCase().replace(/\s+city$/i, '').trim();
-                                    const normalizedBarangay = b.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
-                                    return normalizedBarangay === normalizedTab;
-                                  }).length} barangays
-                                </div>
+                <Card className="gap-0 py-0">
+                  <CardContent className="space-y-4 p-4">
+                    {/* Weekly Report Header */}
+                    <div className="flex flex-col items-start justify-between gap-4 lg:flex-row">
+                      <SectionTitle
+                        icon={FileText}
+                        tone="blue"
+                        className="w-full lg:w-auto"
+                        title={<span className="text-base sm:text-lg">Weekly Report - {selectedMonth} {selectedYear}</span>}
+                        description={activeMunicipalityTab ? (
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                              <Building2 className="size-3.5 text-slate-400" />
+                              {activeMunicipalityTab}
+                            </span>
+                            <span>
+                              {getConcernTypesForMunicipality(activeMunicipalityTab).length} concern types •{' '}
+                              {importedBarangays.filter(b => {
+                                if (!activeMunicipalityTab) return false;
+                                const normalizedTab = activeMunicipalityTab.toLowerCase().replace(/\s+city$/i, '').trim();
+                                const normalizedBarangay = b.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
+                                return normalizedBarangay === normalizedTab;
+                              }).length} barangays
+                            </span>
+                          </span>
+                        ) : undefined}
+                      />
+
+                      {(isAdmin || isReadOnly || isCommandUser) && (
+                        <div className="flex w-full flex-col gap-3 lg:ml-auto lg:w-auto lg:flex-row lg:items-start">
+                          {/* Action Taken Count Card */}
+                          <StatCard
+                            className="shrink-0 lg:w-72"
+                            label="Action Taken"
+                            value={getActionTakenCount().count}
+                            suffix={activeMunicipalityTab ? ` · ${getCriteriaOverallPercentage()}%` : undefined}
+                            hint={activeMunicipalityTab ? `overall avg (${activeMunicipalityTab})` : undefined}
+                            icon={CheckCircle}
+                            tone="emerald"
+                            onClick={() => setShowActionTakenModal(true)}
+                            footer={<span>with after photos</span>}
+                          />
+
+                          {/* Municipality Tabs */}
+                          {(isAdmin || isReadOnly) && (
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <div className="text-xs font-medium text-muted-foreground">Municipality</div>
+                                {!Object.values(municipalitiesByDistrict).flat().length && (
+                                  <div className="ml-auto text-xs text-rose-600">No municipalities configured</div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                        </div>
 
-                        {(isAdmin || isReadOnly || isCommandUser) && (
-                          <div className="w-full lg:w-auto lg:ml-auto flex flex-col lg:flex-row gap-3 lg:items-start">
-                            {/* Action Taken Count Card */}
-                            <div className="lg:w-72 flex-shrink-0">
-                              <div
-                                onClick={() => setShowActionTakenModal(true)}
-                                className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-lg p-4 shadow-sm hover:shadow-lg transition-all cursor-pointer h-full"
-                              >
-                                <div className="flex items-center gap-4">
-                                  <div className="h-14 w-14 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-md flex-shrink-0">
-                                    <CheckCircle className="h-7 w-7 text-white" />
-                                  </div>
-                                  <div className="flex-1">
-                                    <p className="text-sm text-gray-600 font-medium mb-1">Action Taken</p>
-                                    <div className="flex items-baseline gap-2 mb-1">
-                                      <p className="text-3xl font-bold text-green-700 leading-none">
-                                        {getActionTakenCount().count}
-                                      </p>
-                                      {activeMunicipalityTab && (
-                                        <p className="text-lg font-bold text-blue-600 leading-none">
-                                          {getCriteriaOverallPercentage()}%
-                                        </p>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-gray-500">
-                                      with after photos
-                                      {activeMunicipalityTab && (
-                                        <span className="text-blue-600"> • overall avg ({activeMunicipalityTab})</span>
-                                      )}
-                                    </p>
-                                  </div>
-                                </div>
+                              <div className="mt-1.5 grid grid-cols-3 justify-items-stretch gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+                                {Object.values(municipalitiesByDistrict).flat().map((municipality) => {
+                                  const isActive = activeMunicipalityTab === municipality;
+                                  return (
+                                    <Button
+                                      key={municipality}
+                                      type="button"
+                                      size="sm"
+                                      variant={isActive ? 'default' : 'outline'}
+                                      onClick={() => handleMunicipalityTabChange(municipality)}
+                                      className="w-full min-w-0 px-2"
+                                      title={municipality}
+                                    >
+                                      <span className="block truncate">{municipality}</span>
+                                    </Button>
+                                  );
+                                })}
                               </div>
-                            </div>
-
-                            {/* Municipality Tabs */}
-                            {(isAdmin || isReadOnly) && (
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                  <div className="text-sm font-medium text-gray-700">Municipality</div>
-                                  {!Object.values(municipalitiesByDistrict).flat().length && (
-                                    <div className="ml-auto text-xs text-red-600">No municipalities configured</div>
-                                  )}
-                                </div>
-
-                                <div className="mt-1 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1 justify-items-stretch">
-                                  {Object.values(municipalitiesByDistrict).flat().map((municipality) => {
-                                    const isActive = activeMunicipalityTab === municipality;
-                                    return (
-                                      <button
-                                        key={municipality}
-                                        type="button"
-                                        onClick={() => handleMunicipalityTabChange(municipality)}
-                                        className={`${isActive
-                                          ? 'bg-green-600 text-white border-green-600'
-                                          : 'bg-white text-gray-700 border-gray-300 hover:bg-green-50 hover:border-green-300'
-                                          } h-10 w-full min-w-0 rounded-lg border text-sm font-medium transition-colors duration-200 px-3`}
-                                        title={municipality}
-                                      >
-                                        <span className="block truncate">{municipality}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className={`${isCommandUser ? 'p-1' : 'p-1 md:p-2'} pt-0 pb-2`}>
-                      {/* Month/Year Selection */}
-                      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-1 mb-0">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-1 sm:gap-2 w-full lg:w-auto lg:max-w-none">
-                          <div className="lg:w-[220px]">
-                            <label htmlFor="month-select" className="block text-sm font-medium text-gray-700 mb-1">Select Month</label>
-                            <select
-                              id="month-select"
-                              name="month-select"
-                              value={selectedMonth}
-                              onChange={async (e) => {
-                                const newMonth = e.target.value;
-                                if (newMonth === selectedMonth) return;
-                                if (hasUnsavedChanges && activeMunicipalityTab) {
-                                  console.log(`💾 Auto-saving changes for ${activeMunicipalityTab} before month switch...`);
-                                  await handleSaveWeeklyReport(true, true);
-                                }
-                                const dates = generateDates(newMonth, selectedYear);
-                                const initialData = {};
-                                dates.forEach(date => {
-                                  initialData[date] = [];
-                                });
-                                setWeeklyReportData(initialData);
-                                weeklyReportDataRef.current = initialData;
-                                firestoreBaselineRef.current = {};
-                                setHasUnsavedChanges(false);
-                                console.log('📅 Month dropdown changed from:', selectedMonth, 'to:', newMonth);
-                                setSelectedMonth(newMonth);
-                              }}
-                              disabled={isFilterReadOnly}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent !text-black"
-                              style={{ color: '#000' }}
-                            >
-                              {months.map((month) => (
-                                <option key={month} value={month}>{month}</option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="lg:w-[220px]">
-                            <label htmlFor="year-select" className="block text-sm font-medium text-gray-700 mb-1">Select Year</label>
-                            <select
-                              id="year-select"
-                              name="year-select"
-                              value={selectedYear}
-                              onChange={async (e) => {
-                                const newYear = e.target.value;
-                                if (newYear === selectedYear) return;
-                                if (hasUnsavedChanges && activeMunicipalityTab) {
-                                  console.log(`💾 Auto-saving changes for ${activeMunicipalityTab} before year switch...`);
-                                  await handleSaveWeeklyReport(true, true);
-                                }
-                                const dates = generateDates(selectedMonth, newYear);
-                                const initialData = {};
-                                dates.forEach(date => {
-                                  initialData[date] = [];
-                                });
-                                setWeeklyReportData(initialData);
-                                weeklyReportDataRef.current = initialData;
-                                firestoreBaselineRef.current = {};
-                                setHasUnsavedChanges(false);
-                                setSelectedYear(newYear);
-                              }}
-                              disabled={isFilterReadOnly}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent !text-black"
-                              style={{ color: '#000' }}
-                            >
-                              {years.map((year) => (
-                                <option key={year} value={year}>{year}</option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="lg:w-[260px]">
-                            <label htmlFor="barangay-filter" className="block text-sm font-medium text-gray-700 mb-1">Select Barangay</label>
-                            <select
-                              id="barangay-filter"
-                              name="barangay-filter"
-                              value={selectedBarangayFilter}
-                              onChange={(e) => setSelectedBarangayFilter(e.target.value)}
-                              disabled={isFilterReadOnly}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent !text-black"
-                              style={{ color: '#000' }}
-                            >
-                              <option value="">All Barangays</option>
-                              {importedBarangays
-                                .filter(barangay => {
-                                  if (!activeMunicipalityTab) return true;
-                                  const normalizedTab = activeMunicipalityTab.toLowerCase().replace(/\s+city$/i, '').trim();
-                                  const normalizedBarangay = barangay.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
-                                  return normalizedBarangay === normalizedTab;
-                                })
-                                .map((barangay) => (
-                                  <option key={barangay.id} value={`${barangay.name}, ${barangay.municipality}`}>
-                                    {barangay.name} ({barangay.municipality})
-                                  </option>
-                                ))}
-                            </select>
-                          </div>
-
-                          {/* Search Bar */}
-                          <div className="lg:w-[280px]">
-                            <label htmlFor="search-entries" className="block text-sm font-medium text-gray-700 mb-1">Search</label>
-                            <div className="relative">
-                              <input
-                                id="search-entries"
-                                type="text"
-                                placeholder="Search entries..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full px-3 py-2 pl-9 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                              />
-                              <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
-                                <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                </svg>
-                              </div>
-                              {searchTerm && (
-                                <button
-                                  onClick={() => setSearchTerm('')}
-                                  className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                                >
-                                  <X className="h-4 w-4" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col items-start lg:items-end gap-2 w-full lg:w-auto">
-                          {isAdmin && (
-                            <div className="flex items-center gap-3">
-                              <label className="flex items-center gap-2 text-xs sm:text-sm text-gray-700">
-                                <input
-                                  id="import-all-months"
-                                  name="import-all-months"
-                                  type="checkbox"
-                                  checked={importAllMonths}
-                                  onChange={(e) => setImportAllMonths(e.target.checked)}
-                                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                                />
-                                <span>Import all months at once</span>
-                              </label>
                             </div>
                           )}
+                        </div>
+                      )}
+                    </div>
 
-                          <div className="flex flex-wrap gap-2 sm:gap-3 w-full lg:w-auto lg:justify-end">
-                            {isAdmin && (
-                              <button
-                                onClick={() => document.getElementById('excel-file-input').click()}
-                                className="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 min-h-[40px] whitespace-nowrap flex-shrink-0 disabled:opacity-50"
-                                title={importAllMonths ? "Import All Months" : "Import Excel"}
-                                disabled={isImportingExcel || isImportingAllMonths}
-                              >
-                                {(isImportingExcel || isImportingAllMonths) ? (
-                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                ) : (
-                                  <FileSpreadsheet className="h-4 w-4" />
-                                )}
-                                <span className="text-sm font-medium">
-                                  {isImportingExcel ? 'Importing...' : isImportingAllMonths ? 'Importing All...' : importAllMonths ? 'Import All Months' : 'Import Excel'}
-                                </span>
-                              </button>
-                            )}
+                    <Separator />
 
-                            {isAdmin && (
-                              <button
-                                onClick={() => setShowDuplicateJanModal(true)}
-                                disabled={isDuplicatingJan}
-                                className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white px-3 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 min-h-[40px] whitespace-nowrap flex-shrink-0"
-                                title={`Duplicate ${duplicateFromMonth} ${duplicateFromYear} → ${duplicateToMonth} ${duplicateToYear}`}
-                              >
-                                {isDuplicatingJan ? (
-                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                ) : (
-                                  <Copy className="h-4 w-4" />
-                                )}
-                                <span className="text-sm font-medium">
-                                  {isDuplicatingJan ? 'Duplicating…' : 'Duplicate'}
-                                </span>
-                              </button>
-                            )}
+                    {/* Month/Year Selection */}
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                      <div className="grid w-full grid-cols-1 gap-2 sm:gap-3 md:grid-cols-2 lg:w-auto lg:max-w-none lg:grid-cols-4">
+                        <div className="space-y-1.5 lg:w-[200px]">
+                          <Label htmlFor="month-select">Select Month</Label>
+                          <select
+                            id="month-select"
+                            name="month-select"
+                            value={selectedMonth}
+                            onChange={async (e) => {
+                              const newMonth = e.target.value;
+                              if (newMonth === selectedMonth) return;
+                              if (hasUnsavedChanges && activeMunicipalityTab) {
+                                console.log(`💾 Auto-saving changes for ${activeMunicipalityTab} before month switch...`);
+                                await handleSaveWeeklyReport(true, true);
+                              }
+                              const dates = generateDates(newMonth, selectedYear);
+                              const initialData = {};
+                              dates.forEach(date => {
+                                initialData[date] = [];
+                              });
+                              setWeeklyReportData(initialData);
+                              weeklyReportDataRef.current = initialData;
+                              firestoreBaselineRef.current = {};
+                              setHasUnsavedChanges(false);
+                              console.log('📅 Month dropdown changed from:', selectedMonth, 'to:', newMonth);
+                              setSelectedMonth(newMonth);
+                            }}
+                            disabled={isFilterReadOnly}
+                            className={NATIVE_SELECT}
+                          >
+                            {months.map((month) => (
+                              <option key={month} value={month}>{month}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5 lg:w-[160px]">
+                          <Label htmlFor="year-select">Select Year</Label>
+                          <select
+                            id="year-select"
+                            name="year-select"
+                            value={selectedYear}
+                            onChange={async (e) => {
+                              const newYear = e.target.value;
+                              if (newYear === selectedYear) return;
+                              if (hasUnsavedChanges && activeMunicipalityTab) {
+                                console.log(`💾 Auto-saving changes for ${activeMunicipalityTab} before year switch...`);
+                                await handleSaveWeeklyReport(true, true);
+                              }
+                              const dates = generateDates(selectedMonth, newYear);
+                              const initialData = {};
+                              dates.forEach(date => {
+                                initialData[date] = [];
+                              });
+                              setWeeklyReportData(initialData);
+                              weeklyReportDataRef.current = initialData;
+                              firestoreBaselineRef.current = {};
+                              setHasUnsavedChanges(false);
+                              setSelectedYear(newYear);
+                            }}
+                            disabled={isFilterReadOnly}
+                            className={NATIVE_SELECT}
+                          >
+                            {years.map((year) => (
+                              <option key={year} value={year}>{year}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5 lg:w-[240px]">
+                          <Label htmlFor="barangay-filter">Select Barangay</Label>
+                          <select
+                            id="barangay-filter"
+                            name="barangay-filter"
+                            value={selectedBarangayFilter}
+                            onChange={(e) => setSelectedBarangayFilter(e.target.value)}
+                            disabled={isFilterReadOnly}
+                            className={NATIVE_SELECT}
+                          >
+                            <option value="">All Barangays</option>
+                            {importedBarangays
+                              .filter(barangay => {
+                                if (!activeMunicipalityTab) return true;
+                                const normalizedTab = activeMunicipalityTab.toLowerCase().replace(/\s+city$/i, '').trim();
+                                const normalizedBarangay = barangay.municipality.toLowerCase().replace(/\s+city$/i, '').trim();
+                                return normalizedBarangay === normalizedTab;
+                              })
+                              .map((barangay) => (
+                                <option key={barangay.id} value={`${barangay.name}, ${barangay.municipality}`}>
+                                  {barangay.name} ({barangay.municipality})
+                                </option>
+                              ))}
+                          </select>
+                        </div>
 
-                            {isAdmin && (
-                              <Dialog open={showDuplicateJanModal} onOpenChange={setShowDuplicateJanModal}>
-                                <DialogContent className="max-w-md">
-                                  <DialogHeader>
-                                    <DialogTitle>Duplicate Monthly Data</DialogTitle>
-                                    <DialogDescription>
-                                      Select the year range to duplicate. This will copy all municipalities' January data.
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  <div className="space-y-4">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                      <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">From month</label>
-                                        <select
-                                          className="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                          value={duplicateFromMonth}
-                                          onChange={(e) => setDuplicateFromMonth(e.target.value)}
-                                        >
-                                          {months.map(m => (
-                                            <option key={`from-m-${m}`} value={m}>{m}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                      <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">From year</label>
-                                        <select
-                                          className="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                          value={duplicateFromYear}
-                                          onChange={(e) => setDuplicateFromYear(e.target.value)}
-                                        >
-                                          {years.map(y => (
-                                            <option key={`from-${y}`} value={y}>{y}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                    </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                      <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">To month</label>
-                                        <select
-                                          className="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                          value={duplicateToMonth}
-                                          onChange={(e) => setDuplicateToMonth(e.target.value)}
-                                        >
-                                          {months.map(m => (
-                                            <option key={`to-m-${m}`} value={m}>{m}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                      <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">To year</label>
-                                        <select
-                                          className="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                          value={duplicateToYear}
-                                          onChange={(e) => setDuplicateToYear(e.target.value)}
-                                        >
-                                          {years.map(y => (
-                                            <option key={`to-${y}`} value={y}>{y}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                    </div>
-                                    {(duplicateFromMonth === duplicateToMonth && duplicateFromYear === duplicateToYear) && (
-                                      <p className="text-sm text-red-600">From and To must not be the same month and year.</p>
-                                    )}
-                                  </div>
-                                  <DialogFooter>
-                                    <button
-                                      className="px-4 py-2 rounded-md border text-gray-700 hover:text-gray-800 transition-colors duration-200"
-                                      onClick={() => setShowDuplicateJanModal(false)}
-                                    >
-                                      Cancel
-                                    </button>
-                                    <button
-                                      className="px-4 py-2 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-400"
-                                      disabled={isDuplicatingJan || (duplicateFromMonth === duplicateToMonth && duplicateFromYear === duplicateToYear)}
-                                      onClick={async () => {
-                                        await duplicateMonthFromTo(duplicateFromMonth, duplicateFromYear, duplicateToMonth, duplicateToYear);
-                                        setShowDuplicateJanModal(false);
-                                      }}
-                                      title={`Duplicate ${duplicateFromMonth} ${duplicateFromYear} → ${duplicateToMonth} ${duplicateToYear}`}
-                                    >
-                                      {isDuplicatingJan ? 'Duplicating…' : 'Duplicate'}
-                                    </button>
-                                  </DialogFooter>
-                                </DialogContent>
-                              </Dialog>
-                            )}
-
-                            {isAdmin && (
-                              <button
-                                onClick={handleSaveAllMonths}
-                                disabled={isSavingAllMonths || !Object.keys(allMonthsData || {}).length}
-                                className="bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 text-white px-3 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 min-h-[40px] whitespace-nowrap flex-shrink-0"
-                                title="Save All Imported Months"
-                              >
-                                {isSavingAllMonths ? (
-                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                ) : (
-                                  <Save className="h-4 w-4" />
-                                )}
-                                <span className="text-sm font-medium">
-                                  {isSavingAllMonths
-                                    ? `Saving ${saveAllProgress.current}/${saveAllProgress.total}`
-                                    : 'Save All Months'}
-                                </span>
-                              </button>
-                            )}
-
-                            {/* MANUAL SAVE DATA BUTTON - Added back for cross-device sync */}
-                            <button
-                              onClick={() => handleSaveWeeklyReport(false)}
-                              disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
-                              className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed text-white px-3 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 min-h-[40px] whitespace-nowrap flex-shrink-0"
-                              title="Save current data to Firestore for cross-device sync"
-                            >
-                              {isLoadingWeeklyReports ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                              <span className="text-sm font-medium">
-                                Save Data
-                              </span>
-                            </button>
-
-                            {isAdmin && (
-                              <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
-                                <DialogTrigger asChild>
-                                  <button
-                                    className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 min-h-[40px] whitespace-nowrap flex-shrink-0"
-                                    title="Clear Data"
-                                  >
-                                    <AlertTriangle className="h-4 w-4" />
-                                    <span className="text-sm font-medium">Clear Data</span>
-                                  </button>
-                                </DialogTrigger>
-
-                                <DialogContent className="sm:max-w-md bg-white">
-                                  <DialogHeader>
-                                    <DialogTitle className="flex items-center gap-2">
-                                      <AlertTriangle className="h-5 w-5 text-red-600" />
-                                      Clear Data Options
-                                    </DialogTitle>
-                                    <DialogDescription>
-                                      Choose which data you want to clear. This action cannot be undone.
-                                    </DialogDescription>
-                                  </DialogHeader>
-
-                                  <div className="space-y-4">
-                                    {/* Clear Active Municipality */}
-                                    <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                                      <div className="flex items-center gap-3">
-                                        <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0" />
-                                        <div className="flex-1">
-                                          <h4 className="text-sm font-medium text-red-800">Clear Active Municipality</h4>
-                                          <p className="text-xs text-red-600 mt-1">Clear data for {activeMunicipalityTab}</p>
-                                        </div>
-                                        <button
-                                          onClick={() => {
-                                            handleClearActiveMunicipalityData();
-                                            setShowClearModal(false);
-                                          }}
-                                          className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md text-sm font-medium transition-colors duration-200"
-                                        >
-                                          Clear
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    {/* Clear Selected Municipality */}
-                                    <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
-                                      <h4 className="text-sm font-medium text-gray-800 mb-3">Clear Selected Municipality</h4>
-                                      <div className="space-y-3">
-                                        <select
-                                          id="clear-municipality-select"
-                                          name="clear-municipality-select"
-                                          value={selectedClearMunicipality}
-                                          onChange={(e) => setSelectedClearMunicipality(e.target.value)}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                                        >
-                                          <option value="">Choose municipality...</option>
-                                          {Object.values(municipalitiesByDistrict).flat().map((municipality) => (
-                                            <option key={municipality} value={municipality}>{municipality}</option>
-                                          ))}
-                                        </select>
-                                        <button
-                                          onClick={() => {
-                                            handleClearSelectedMunicipalityData();
-                                            setShowClearModal(false);
-                                          }}
-                                          disabled={!selectedClearMunicipality}
-                                          className="w-full px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white rounded-md text-sm font-medium transition-colors duration-200 flex items-center justify-center gap-2"
-                                        >
-                                          <AlertTriangle className="h-4 w-4" />
-                                          Clear Selected
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    {/* Clear All Entries */}
-                                    <div className="p-4 bg-red-100 border border-red-300 rounded-lg">
-                                      <div className="flex items-center gap-3">
-                                        <AlertTriangle className="h-5 w-5 text-red-700 flex-shrink-0" />
-                                        <div className="flex-1">
-                                          <h4 className="text-sm font-medium text-red-900">Clear All Entries</h4>
-                                          <p className="text-xs text-red-700 mt-1">Reset ALL data for ALL municipalities across ALL months and years but keep dropdown options</p>
-                                        </div>
-                                        <button
-                                          onClick={() => {
-                                            handleClearAllData();
-                                            setShowClearModal(false);
-                                          }}
-                                          className="px-3 py-2 bg-red-700 hover:bg-red-800 text-white rounded-md text-sm font-medium transition-colors duration-200"
-                                        >
-                                          Clear All
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <DialogFooter>
-                                    <button
-                                      onClick={() => setShowClearModal(false)}
-                                      className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors duration-200"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </DialogFooter>
-                                </DialogContent>
-                              </Dialog>
-                            )}
-
-
-                          </div>
-
-                          <input
-                            id="excel-file-input"
-                            name="excel-file-input"
-                            type="file"
-                            accept=".xlsx,.xls,.csv"
-                            onChange={handleExcelFileSelect}
-                            className="hidden"
+                        {/* Search Bar */}
+                        <div className="space-y-1.5 lg:w-[260px]">
+                          <Label>Search</Label>
+                          <SearchInput
+                            value={searchTerm}
+                            onChange={(value) => setSearchTerm(value)}
+                            placeholder="Search entries..."
+                            className="[&_input]:h-9"
                           />
                         </div>
                       </div>
+
+                      <div className="flex w-full flex-col items-start gap-2 lg:w-auto lg:items-end">
+                        {isAdmin && (
+                          <div className="flex items-center gap-3">
+                            <Label htmlFor="import-all-months" className="cursor-pointer text-xs font-normal text-slate-700 sm:text-sm">
+                              <input
+                                id="import-all-months"
+                                name="import-all-months"
+                                type="checkbox"
+                                checked={importAllMonths}
+                                onChange={(e) => setImportAllMonths(e.target.checked)}
+                                className={CHECKBOX}
+                              />
+                              <span>Import all months at once</span>
+                            </Label>
+                          </div>
+                        )}
+
+                        <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:justify-end">
+                          {isAdmin && (
+                            <Button
+                              variant="outline"
+                              onClick={() => document.getElementById('excel-file-input').click()}
+                              title={importAllMonths ? "Import All Months" : "Import Excel"}
+                              disabled={isImportingExcel || isImportingAllMonths}
+                            >
+                              {(isImportingExcel || isImportingAllMonths) ? (
+                                <Loader2 className="animate-spin" />
+                              ) : (
+                                <FileSpreadsheet className="text-emerald-600" />
+                              )}
+                              {isImportingExcel ? 'Importing...' : isImportingAllMonths ? 'Importing All...' : importAllMonths ? 'Import All Months' : 'Import Excel'}
+                            </Button>
+                          )}
+
+                          {isAdmin && (
+                            <Button
+                              variant="outline"
+                              onClick={() => setShowDuplicateJanModal(true)}
+                              disabled={isDuplicatingJan}
+                              title={`Duplicate ${duplicateFromMonth} ${duplicateFromYear} → ${duplicateToMonth} ${duplicateToYear}`}
+                            >
+                              {isDuplicatingJan ? (
+                                <Loader2 className="animate-spin" />
+                              ) : (
+                                <Copy />
+                              )}
+                              {isDuplicatingJan ? 'Duplicating…' : 'Duplicate'}
+                            </Button>
+                          )}
+
+                          {isAdmin && (
+                            <Dialog open={showDuplicateJanModal} onOpenChange={setShowDuplicateJanModal}>
+                              <DialogContent className="max-w-md">
+                                <DialogHeader>
+                                  <DialogTitle>Duplicate Monthly Data</DialogTitle>
+                                  <DialogDescription>
+                                    Select the year range to duplicate. This will copy all municipalities' January data.
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                      <Label htmlFor="duplicate-from-month">From month</Label>
+                                      <select
+                                        id="duplicate-from-month"
+                                        className={NATIVE_SELECT}
+                                        value={duplicateFromMonth}
+                                        onChange={(e) => setDuplicateFromMonth(e.target.value)}
+                                      >
+                                        {months.map(m => (
+                                          <option key={`from-m-${m}`} value={m}>{m}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      <Label htmlFor="duplicate-from-year">From year</Label>
+                                      <select
+                                        id="duplicate-from-year"
+                                        className={NATIVE_SELECT}
+                                        value={duplicateFromYear}
+                                        onChange={(e) => setDuplicateFromYear(e.target.value)}
+                                      >
+                                        {years.map(y => (
+                                          <option key={`from-${y}`} value={y}>{y}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                      <Label htmlFor="duplicate-to-month">To month</Label>
+                                      <select
+                                        id="duplicate-to-month"
+                                        className={NATIVE_SELECT}
+                                        value={duplicateToMonth}
+                                        onChange={(e) => setDuplicateToMonth(e.target.value)}
+                                      >
+                                        {months.map(m => (
+                                          <option key={`to-m-${m}`} value={m}>{m}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      <Label htmlFor="duplicate-to-year">To year</Label>
+                                      <select
+                                        id="duplicate-to-year"
+                                        className={NATIVE_SELECT}
+                                        value={duplicateToYear}
+                                        onChange={(e) => setDuplicateToYear(e.target.value)}
+                                      >
+                                        {years.map(y => (
+                                          <option key={`to-${y}`} value={y}>{y}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  </div>
+                                  {(duplicateFromMonth === duplicateToMonth && duplicateFromYear === duplicateToYear) && (
+                                    <p className="text-sm text-rose-600">From and To must not be the same month and year.</p>
+                                  )}
+                                </div>
+                                <DialogFooter>
+                                  <Button
+                                    variant="outline"
+                                    onClick={() => setShowDuplicateJanModal(false)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    disabled={isDuplicatingJan || (duplicateFromMonth === duplicateToMonth && duplicateFromYear === duplicateToYear)}
+                                    onClick={async () => {
+                                      await duplicateMonthFromTo(duplicateFromMonth, duplicateFromYear, duplicateToMonth, duplicateToYear);
+                                      setShowDuplicateJanModal(false);
+                                    }}
+                                    title={`Duplicate ${duplicateFromMonth} ${duplicateFromYear} → ${duplicateToMonth} ${duplicateToYear}`}
+                                  >
+                                    {isDuplicatingJan ? 'Duplicating…' : 'Duplicate'}
+                                  </Button>
+                                </DialogFooter>
+                              </DialogContent>
+                            </Dialog>
+                          )}
+
+                          {isAdmin && (
+                            <Button
+                              variant="outline"
+                              onClick={handleSaveAllMonths}
+                              disabled={isSavingAllMonths || !Object.keys(allMonthsData || {}).length}
+                              title="Save All Imported Months"
+                            >
+                              {isSavingAllMonths ? (
+                                <Loader2 className="animate-spin" />
+                              ) : (
+                                <Save />
+                              )}
+                              {isSavingAllMonths
+                                ? `Saving ${saveAllProgress.current}/${saveAllProgress.total}`
+                                : 'Save All Months'}
+                            </Button>
+                          )}
+
+                          {/* MANUAL SAVE DATA BUTTON - Added back for cross-device sync */}
+                          <Button
+                            onClick={() => handleSaveWeeklyReport(false)}
+                            disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
+                            title="Save current data to Firestore for cross-device sync"
+                          >
+                            {isLoadingWeeklyReports ? (
+                              <Loader2 className="animate-spin" />
+                            ) : (
+                              <Save />
+                            )}
+                            Save Data
+                          </Button>
+
+                          {isAdmin && (
+                            <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
+                              <DialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                                  title="Clear Data"
+                                >
+                                  <AlertTriangle />
+                                  Clear Data
+                                </Button>
+                              </DialogTrigger>
+
+                              <DialogContent className="sm:max-w-md">
+                                <DialogHeader>
+                                  <DialogTitle className="flex items-center gap-2">
+                                    <AlertTriangle className="size-5 text-rose-600" />
+                                    Clear Data Options
+                                  </DialogTitle>
+                                  <DialogDescription>
+                                    Choose which data you want to clear. This action cannot be undone.
+                                  </DialogDescription>
+                                </DialogHeader>
+
+                                <div className="space-y-3">
+                                  {/* Clear Active Municipality */}
+                                  <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4">
+                                    <div className="flex items-center gap-3">
+                                      <div className="min-w-0 flex-1">
+                                        <h4 className="text-sm font-semibold text-rose-900">Clear Active Municipality</h4>
+                                        <p className="mt-0.5 text-xs text-rose-700">Clear data for {activeMunicipalityTab}</p>
+                                      </div>
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => {
+                                          handleClearActiveMunicipalityData();
+                                          setShowClearModal(false);
+                                        }}
+                                      >
+                                        Clear
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  {/* Clear Selected Municipality */}
+                                  <div className="rounded-xl border bg-slate-50/60 p-4">
+                                    <h4 className="mb-3 text-sm font-semibold text-slate-900">Clear Selected Municipality</h4>
+                                    <div className="space-y-2">
+                                      <select
+                                        id="clear-municipality-select"
+                                        name="clear-municipality-select"
+                                        value={selectedClearMunicipality}
+                                        onChange={(e) => setSelectedClearMunicipality(e.target.value)}
+                                        className={NATIVE_SELECT}
+                                      >
+                                        <option value="">Choose municipality...</option>
+                                        {Object.values(municipalitiesByDistrict).flat().map((municipality) => (
+                                          <option key={municipality} value={municipality}>{municipality}</option>
+                                        ))}
+                                      </select>
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => {
+                                          handleClearSelectedMunicipalityData();
+                                          setShowClearModal(false);
+                                        }}
+                                        disabled={!selectedClearMunicipality}
+                                        className="w-full"
+                                      >
+                                        <AlertTriangle />
+                                        Clear Selected
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  {/* Clear All Entries */}
+                                  <div className="rounded-xl border border-rose-300 bg-rose-50 p-4">
+                                    <div className="flex items-center gap-3">
+                                      <AlertTriangle className="size-5 shrink-0 text-rose-700" />
+                                      <div className="min-w-0 flex-1">
+                                        <h4 className="text-sm font-semibold text-rose-900">Clear All Entries</h4>
+                                        <p className="mt-0.5 text-xs text-rose-700">Reset ALL data for ALL municipalities across ALL months and years but keep dropdown options</p>
+                                      </div>
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => {
+                                          handleClearAllData();
+                                          setShowClearModal(false);
+                                        }}
+                                      >
+                                        Clear All
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <DialogFooter>
+                                  <Button variant="outline" onClick={() => setShowClearModal(false)}>
+                                    Cancel
+                                  </Button>
+                                </DialogFooter>
+                              </DialogContent>
+                            </Dialog>
+                          )}
+                        </div>
+
+                        <input
+                          id="excel-file-input"
+                          name="excel-file-input"
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          onChange={handleExcelFileSelect}
+                          className="hidden"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  </CardContent>
+                </Card>
 
                   {/* Scrollable Table Section */}
                   <div className="flex-1 overflow-auto">
-                    <div className={`${isCommandUser ? 'p-3' : 'p-4 md:p-6'} pt-0`}>
-                      <div className={`relative rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden ${isCommandUser ? 'cc-compact' : ''}`}>
+                    <div className="pt-4">
+                      <Card className={`relative gap-0 overflow-hidden py-0 ${isCommandUser ? 'cc-compact' : ''}`}>
                         {/* Table with sticky header */}
-                        <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-400px)]" style={{ paddingBottom: '72px', paddingRight: '12px' }}>
-                          <table className="command-center-table w-full min-w-[1200px]">
-                            <thead className="sticky top-0 z-40 bg-white">
-                              <tr className="bg-white border-b-2 border-gray-300">
-                                <th className="px-3 py-2 text-left text-sm font-bold text-gray-800 border-r border-gray-200 bg-white">DATE</th>
-                                <th className="px-3 py-2 text-left text-sm font-bold text-gray-800 border-r border-gray-200 w-32 bg-white">
-                                  <div className="flex items-center gap-2">
-                                    <MapPinIcon className="h-4 w-4 text-blue-500" />
-                                    BARANGAY
+                        <div className="max-h-[calc(100vh-400px)] overflow-x-auto overflow-y-auto" style={{ paddingBottom: '72px', paddingRight: '12px' }}>
+                          <table className="command-center-table w-full min-w-[1200px] caption-bottom text-sm">
+                            <TableHeader className="sticky top-0 z-40 bg-slate-50">
+                              <TableRow className="border-b bg-slate-50 hover:bg-slate-50">
+                                <TableHead className="border-r bg-slate-50 text-slate-700">Date</TableHead>
+                                <TableHead className="w-32 border-r bg-slate-50 text-slate-700">
+                                  <div className="flex items-center gap-1.5">
+                                    <MapPinIcon className="size-3.5 text-slate-400" />
+                                    Barangay
                                   </div>
-                                  <div className="text-xs text-gray-500 font-normal mt-1">Select from dropdown</div>
-                                </th>
-                                <th className="px-3 py-2 text-left text-sm font-bold text-gray-800 border-r border-gray-200 bg-white">
-                                  <div className="flex items-center gap-2">
-                                    <AlertTriangle className="h-4 w-4 text-orange-500" />
-                                    CONCERN TYPE
+                                  <div className="mt-0.5 text-[11px] font-normal normal-case tracking-normal text-muted-foreground">Select from dropdown</div>
+                                </TableHead>
+                                <TableHead className="border-r bg-slate-50 text-slate-700">
+                                  <div className="flex items-center gap-1.5">
+                                    <AlertTriangle className="size-3.5 text-slate-400" />
+                                    Concern type
                                   </div>
-                                  <div className="text-xs text-gray-500 font-normal mt-1">Select from dropdown</div>
-                                </th>
-                                <th className="px-3 py-2 text-center text-sm font-bold text-gray-800 border-r border-gray-200 bg-white" colSpan="4">
-                                  <div className="flex items-center justify-center gap-2">
-                                    <BarChart3 className="h-4 w-4 text-purple-500" />
-                                    WEEKLY REPORT
+                                  <div className="mt-0.5 text-[11px] font-normal normal-case tracking-normal text-muted-foreground">Select from dropdown</div>
+                                </TableHead>
+                                <TableHead className="border-r bg-slate-50 text-center text-slate-700" colSpan="4">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <BarChart3 className="size-3.5 text-slate-400" />
+                                    Weekly report
                                   </div>
-                                </th>
-                                <th className="px-3 py-2 text-left text-sm font-bold text-gray-800 border-r border-gray-200 table-cell-spacing bg-white">
-                                  <div className="flex items-center gap-2">
-                                    <MessageSquare className="h-4 w-4 text-gray-500" />
-                                    REMARKS
+                                </TableHead>
+                                <TableHead className="table-cell-spacing border-r bg-slate-50 text-slate-700">
+                                  <div className="flex items-center gap-1.5">
+                                    <MessageSquare className="size-3.5 text-slate-400" />
+                                    Remarks
                                   </div>
-                                </th>
-                                <th className="px-3 py-2 text-left text-sm font-bold text-gray-800 table-cell-spacing bg-white">
-                                  <div className="flex items-center gap-2">
-                                    <CheckCircle className="h-4 w-4 text-green-500" />
-                                    ACTION TAKEN
+                                </TableHead>
+                                <TableHead className="table-cell-spacing bg-slate-50 text-slate-700">
+                                  <div className="flex items-center gap-1.5">
+                                    <CheckCircle className="size-3.5 text-slate-400" />
+                                    Action taken
                                   </div>
-                                </th>
-                              </tr>
-                              <tr className="bg-gray-100 border-b border-gray-300">
-                                <th className="px-3 py-2 border-r border-gray-200 bg-gray-100"></th>
-                                <th className="px-3 py-2 border-r border-gray-200 bg-gray-100"></th>
-                                <th className="px-3 py-2 border-r border-gray-200 bg-gray-100"></th>
-                                <th className="px-3 py-2 text-center text-xs font-bold text-white bg-yellow-500 border-r border-gray-200 whitespace-nowrap">
-                                  <div className="font-bold">Week 1</div>
-                                  <div className="text-xs opacity-90">{selectedMonth} 1-7</div>
-                                </th>
-                                <th className="px-3 py-2 text-center text-xs font-bold text-white bg-green-500 border-r border-gray-200 whitespace-nowrap">
-                                  <div className="font-bold">Week 2</div>
-                                  <div className="text-xs opacity-90">{selectedMonth} 8-14</div>
-                                </th>
-                                <th className="px-3 py-2 text-center text-xs font-bold text-white bg-blue-500 border-r border-gray-200 whitespace-nowrap">
-                                  <div className="font-bold">Week 3</div>
-                                  <div className="text-xs opacity-90">{selectedMonth} 15-21</div>
-                                </th>
-                                <th className="px-3 py-2 text-center text-xs font-bold text-white bg-purple-500 border-r border-gray-200 whitespace-nowrap">
-                                  <div className="font-bold">Week 4</div>
-                                  <div className="text-xs opacity-90">{selectedMonth} 22-{new Date(selectedYear, months.indexOf(selectedMonth) + 1, 0).getDate()}</div>
-                                </th>
-                                <th className="px-3 py-2 border-r border-gray-200 bg-gray-100"></th>
-                                <th className="px-3 py-2 bg-gray-100"></th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200 bg-white">
+                                </TableHead>
+                              </TableRow>
+                              <TableRow className="border-b bg-white hover:bg-white">
+                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
+                                  <div className="font-semibold text-slate-800">Week 1</div>
+                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 1-7</div>
+                                </TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
+                                  <div className="font-semibold text-slate-800">Week 2</div>
+                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 8-14</div>
+                                </TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
+                                  <div className="font-semibold text-slate-800">Week 3</div>
+                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 15-21</div>
+                                </TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
+                                  <div className="font-semibold text-slate-800">Week 4</div>
+                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 22-{new Date(selectedYear, months.indexOf(selectedMonth) + 1, 0).getDate()}</div>
+                                </TableHead>
+                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
+                                <TableHead className="h-auto bg-white py-1.5"></TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody className="bg-white">
                               {currentDates.map((date, index) => {
                                 const weekNumber = getWeekNumber(date);
                                 const isWeekend = index % 7 >= 5; // Saturday and Sunday
@@ -5570,20 +5434,19 @@ Are you absolutely sure you want to proceed?`;
                                   <React.Fragment key={index}>
                                     {dateEntries.length === 0 ? (
                                       // Empty row when no entries
-                                      <tr className={`hover:bg-gray-50 transition-colors duration-200 ${isWeekend ? 'bg-blue-50' : 'bg-white'} border-b border-gray-200`}>
-                                        <td className="px-3 py-0.5 text-xs font-medium text-gray-700 bg-white/30 leading-tight">
+                                      <TableRow className={`${isWeekend ? 'bg-slate-50/70' : 'bg-white'} hover:bg-slate-50`}>
+                                        <TableCell className="px-3 py-0.5 text-xs font-medium leading-tight text-slate-700">
                                           <div className="flex items-center gap-2 leading-tight">
-                                            <Clock className="h-3 w-3 text-gray-400" />
+                                            <Clock className="size-3 text-slate-400" />
                                             {date}
                                           </div>
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <select
                                             id={`barangay-select-${date}`}
                                             name={`barangay-select-${date}`}
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200 !text-black"
-                                            style={{ color: '#000' }}
+                                            className={CELL_INPUT}
                                             value={selectedBarangayFilter || ""}
                                             onChange={(e) => {
                                               if (e.target.value) {
@@ -5598,14 +5461,13 @@ Are you absolutely sure you want to proceed?`;
                                               </option>
                                             ))}
                                           </select>
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <select
                                             id={`concern-type-select-${date}`}
                                             name={`concern-type-select-${date}`}
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 bg-white transition-all duration-200 !text-black"
-                                            style={{ color: '#000' }}
+                                            className={CELL_INPUT}
                                             value=""
                                             onChange={(e) => {
                                               if (e.target.value) {
@@ -5620,8 +5482,8 @@ Are you absolutely sure you want to proceed?`;
                                               </option>
                                             ))}
                                           </select>
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <input
                                             id={`week1-${date}`}
                                             name={`week1-${date}`}
@@ -5629,7 +5491,7 @@ Are you absolutely sure you want to proceed?`;
                                             min="0"
                                             step="1"
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                            className={CELL_NUMBER}
                                             placeholder="0"
                                             value=""
                                             onChange={(e) => {
@@ -5638,8 +5500,8 @@ Are you absolutely sure you want to proceed?`;
                                               }
                                             }}
                                           />
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <input
                                             id={`week2-${date}`}
                                             name={`week2-${date}`}
@@ -5647,7 +5509,7 @@ Are you absolutely sure you want to proceed?`;
                                             min="0"
                                             step="1"
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                            className={CELL_NUMBER}
                                             placeholder="0"
                                             value=""
                                             onChange={(e) => {
@@ -5656,8 +5518,8 @@ Are you absolutely sure you want to proceed?`;
                                               }
                                             }}
                                           />
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <input
                                             id={`week3-${date}`}
                                             name={`week3-${date}`}
@@ -5665,7 +5527,7 @@ Are you absolutely sure you want to proceed?`;
                                             min="0"
                                             step="1"
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                            className={CELL_NUMBER}
                                             placeholder="0"
                                             value=""
                                             onChange={(e) => {
@@ -5674,8 +5536,8 @@ Are you absolutely sure you want to proceed?`;
                                               }
                                             }}
                                           />
-                                        </td>
-                                        <td className="px-3 py-0.5">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-0.5">
                                           <input
                                             id={`week4-${date}`}
                                             name={`week4-${date}`}
@@ -5683,7 +5545,7 @@ Are you absolutely sure you want to proceed?`;
                                             min="0"
                                             step="1"
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                            className={CELL_NUMBER}
                                             placeholder="0"
                                             value=""
                                             onChange={(e) => {
@@ -5692,14 +5554,14 @@ Are you absolutely sure you want to proceed?`;
                                               }
                                             }}
                                           />
-                                        </td>
-                                        <td className="px-3 py-0.5 table-cell-spacing table-cell-hover" data-tooltip="">
+                                        </TableCell>
+                                        <TableCell className="table-cell-spacing table-cell-hover px-3 py-0.5" data-tooltip="">
                                           <input
                                             id={`action-taken-${date}`}
                                             name={`action-taken-${date}`}
                                             type="text"
                                             disabled={isReadOnly}
-                                            className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white transition-all duration-200 !text-black caret-black"
+                                            className={CELL_INPUT}
                                             placeholder=""
                                             value=""
                                             onChange={(e) => {
@@ -5708,13 +5570,13 @@ Are you absolutely sure you want to proceed?`;
                                               }
                                             }}
                                           />
-                                        </td>
-                                        <td className="px-3 py-0.5 table-cell-spacing">
+                                        </TableCell>
+                                        <TableCell className="table-cell-spacing px-3 py-0.5">
                                           <div className="flex items-center justify-center">
-                                            <span className="text-xs text-black italic">Add entry to upload</span>
+                                            <span className="text-xs italic text-muted-foreground">Add entry to upload</span>
                                           </div>
-                                        </td>
-                                      </tr>
+                                        </TableCell>
+                                      </TableRow>
                                     ) : (
                                       // Render existing entries
                                       dateEntries.map(({ entry, entryIndex }, filteredIndex) => {
@@ -5725,31 +5587,30 @@ Are you absolutely sure you want to proceed?`;
                                           isEntryCompleteForViewingHighlight(entry);
 
                                         return (
-                                          <tr
+                                          <TableRow
                                             key={`${date}-${entryIndex}`}
-                                            className={`transition-colors duration-200 border-b border-gray-200 ${shouldHighlight
-                                              ? 'bg-yellow-50 hover:bg-yellow-100'
+                                            className={shouldHighlight
+                                              ? 'bg-amber-50 hover:bg-amber-100/70'
                                               : isWeekend
-                                                ? 'bg-blue-50 hover:bg-blue-100'
-                                                : 'bg-white hover:bg-gray-50'
-                                              }`}
+                                                ? 'bg-slate-50/70 hover:bg-slate-100/70'
+                                                : 'bg-white hover:bg-slate-50'
+                                            }
                                           >
                                             {filteredIndex === 0 && (
-                                              <td className="px-3 py-0.5 text-xs font-medium text-gray-700 bg-white/30 leading-tight" rowSpan={dateEntries.length}>
+                                              <TableCell className="px-3 py-0.5 text-xs font-medium leading-tight text-slate-700" rowSpan={dateEntries.length}>
                                                 <div className="flex items-center gap-2 leading-tight">
-                                                  <Clock className="h-3 w-3 text-gray-400" />
+                                                  <Clock className="size-3 text-slate-400" />
                                                   {date}
                                                 </div>
-                                              </td>
+                                              </TableCell>
                                             )}
-                                            <td className="px-3 py-0.5 table-cell-hover" data-tooltip={entry.barangay || "Select barangay"}>
-                                              <div className="flex items-center gap-2">
+                                            <TableCell className="table-cell-hover px-3 py-0.5" data-tooltip={entry.barangay || "Select barangay"}>
+                                              <div className="flex items-center gap-1.5">
                                                 <select
                                                   id={`existing-barangay-${date}-${entryIndex}`}
                                                   name={`existing-barangay-${date}-${entryIndex}`}
                                                   disabled={isReadOnly}
-                                                  className="flex-1 px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200 !text-black"
-                                                  style={{ color: '#000' }}
+                                                  className={`${CELL_INPUT} flex-1`}
                                                   value={entry.barangay}
                                                   onChange={(e) => updateDateData(date, entryIndex, 'barangay', e.target.value)}
                                                 >
@@ -5761,23 +5622,24 @@ Are you absolutely sure you want to proceed?`;
                                                   ))}
                                                 </select>
                                                 {!isReadOnly && (
-                                                  <button
+                                                  <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
                                                     onClick={() => removeDateEntry(date, entryIndex)}
-                                                    className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                                                    className="text-rose-500 hover:bg-rose-50 hover:text-rose-700"
                                                     title="Remove entry"
                                                   >
-                                                    <X className="w-4 h-4" />
-                                                  </button>
+                                                    <X />
+                                                  </Button>
                                                 )}
                                               </div>
-                                            </td>
-                                            <td className="px-3 py-0.5 table-cell-hover" data-tooltip={entry.concernType || "Select concern type"}>
+                                            </TableCell>
+                                            <TableCell className="table-cell-hover px-3 py-0.5" data-tooltip={entry.concernType || "Select concern type"}>
                                               <select
                                                 id={`existing-concern-type-${date}-${entryIndex}`}
                                                 name={`existing-concern-type-${date}-${entryIndex}`}
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 bg-white transition-all duration-200 !text-black"
-                                                style={{ color: '#000' }}
+                                                className={CELL_INPUT}
                                                 value={entry.concernType}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'concernType', e.target.value)}
                                               >
@@ -5788,8 +5650,8 @@ Are you absolutely sure you want to proceed?`;
                                                   </option>
                                                 ))}
                                               </select>
-                                            </td>
-                                            <td className="px-3 py-0.5">
+                                            </TableCell>
+                                            <TableCell className="px-3 py-0.5">
                                               <input
                                                 id={`existing-week1-${date}-${entryIndex}`}
                                                 name={`existing-week1-${date}-${entryIndex}`}
@@ -5797,13 +5659,13 @@ Are you absolutely sure you want to proceed?`;
                                                 min="0"
                                                 step="1"
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent bg-white shadow-sm transition-all duration-200 text-center font-medium !text-black caret-black"
+                                                className={CELL_NUMBER}
                                                 placeholder="0"
                                                 value={entry.week1}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'week1', e.target.value)}
                                               />
-                                            </td>
-                                            <td className="px-3 py-0.5">
+                                            </TableCell>
+                                            <TableCell className="px-3 py-0.5">
                                               <input
                                                 id={`existing-week2-${date}-${entryIndex}`}
                                                 name={`existing-week2-${date}-${entryIndex}`}
@@ -5811,13 +5673,13 @@ Are you absolutely sure you want to proceed?`;
                                                 min="0"
                                                 step="1"
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                                className={CELL_NUMBER}
                                                 placeholder="0"
                                                 value={entry.week2}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'week2', e.target.value)}
                                               />
-                                            </td>
-                                            <td className="px-3 py-0.5">
+                                            </TableCell>
+                                            <TableCell className="px-3 py-0.5">
                                               <input
                                                 id={`existing-week3-${date}-${entryIndex}`}
                                                 name={`existing-week3-${date}-${entryIndex}`}
@@ -5825,13 +5687,13 @@ Are you absolutely sure you want to proceed?`;
                                                 min="0"
                                                 step="1"
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                                className={CELL_NUMBER}
                                                 placeholder="0"
                                                 value={entry.week3}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'week3', e.target.value)}
                                               />
-                                            </td>
-                                            <td className="px-3 py-0.5">
+                                            </TableCell>
+                                            <TableCell className="px-3 py-0.5">
                                               <input
                                                 id={`existing-week4-${date}-${entryIndex}`}
                                                 name={`existing-week4-${date}-${entryIndex}`}
@@ -5839,165 +5701,179 @@ Are you absolutely sure you want to proceed?`;
                                                 min="0"
                                                 step="1"
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 bg-white transition-all duration-200 text-center font-medium !text-black caret-black"
+                                                className={CELL_NUMBER}
                                                 placeholder="0"
                                                 value={entry.week4}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'week4', e.target.value)}
                                               />
-                                            </td>
-                                            <td className="px-3 py-0.5 table-cell-spacing table-cell-hover" data-tooltip={entry.actionTaken || ""}>
+                                            </TableCell>
+                                            <TableCell className="table-cell-spacing table-cell-hover px-3 py-0.5" data-tooltip={entry.actionTaken || ""}>
                                               <input
                                                 id={`existing-action-taken-${date}-${entryIndex}`}
                                                 name={`existing-action-taken-${date}-${entryIndex}`}
                                                 type="text"
                                                 disabled={isReadOnly}
-                                                className="w-full px-2 py-0.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white transition-all duration-200 !text-black caret-black"
+                                                className={CELL_INPUT}
                                                 placeholder=""
                                                 value={entry.actionTaken}
                                                 onChange={(e) => updateDateData(date, entryIndex, 'actionTaken', e.target.value)}
                                               />
-                                            </td>
-                                            <td className="px-3 py-0.5 table-cell-spacing">
-                                              <div className="flex items-center justify-center gap-2 h-full">
+                                            </TableCell>
+                                            <TableCell className="table-cell-spacing px-3 py-0.5">
+                                              <div className="flex h-full items-center justify-center gap-1.5">
                                                 {entry.photos && (
                                                   (entry.photos.before || entry.photos.after) ||
                                                   (entry.photos.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.length > 0)
                                                 ) ? (
                                                   <>
                                                     {/* View button when photos exist */}
-                                                    <button
+                                                    <Button
+                                                      variant="outline"
+                                                      size="sm"
                                                       onClick={() => handleViewPhotos(date, entryIndex)}
-                                                      className="flex items-center gap-2 px-4 py-1 text-green-600 hover:text-white hover:bg-green-600 rounded-md transition-colors duration-200 border border-green-300 hover:border-green-600"
+                                                      className="h-7 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
                                                       title="View Photos"
                                                     >
-                                                      <Eye className="w-4 h-4" />
-                                                      <span className="text-sm font-medium">View</span>
-                                                    </button>
+                                                      <Eye />
+                                                      View
+                                                    </Button>
                                                     {/* Edit button - command users can add/update; admin can also remove */}
                                                     {!isReadOnly && canUserEditPhotos(entry) && (
-                                                      <button
+                                                      <Button
+                                                        variant="outline"
+                                                        size="sm"
                                                         onClick={() => handleOpenPhotoUpload(date, entryIndex)}
-                                                        className="flex items-center gap-2 px-4 py-1 text-blue-600 hover:text-white hover:bg-blue-600 rounded-md transition-colors duration-200 border border-blue-300 hover:border-blue-600"
+                                                        className="h-7"
                                                         title={isAdmin ? 'Edit Photos (Admin)' : 'Edit / Add Photos'}
                                                       >
-                                                        <Edit className="w-4 h-4" />
-                                                        <span className="text-sm font-medium">Edit</span>
-                                                      </button>
+                                                        <Edit />
+                                                        Edit
+                                                      </Button>
                                                     )}
                                                     {/* Reset button for administrators only */}
                                                     {isAdmin && (
-                                                      <button
+                                                      <Button
+                                                        variant="outline"
+                                                        size="icon-sm"
                                                         onClick={() => handleResetPhotos(date, entryIndex)}
-                                                        className="p-1.5 text-red-600 hover:text-white hover:bg-red-600 rounded-md transition-colors duration-200 border border-red-300 hover:border-red-600"
+                                                        className="size-7 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                                                         title="Reset Photos (Admin Only)"
                                                       >
-                                                        <X className="w-4 h-4" />
-                                                      </button>
+                                                        <X />
+                                                      </Button>
                                                     )}
                                                   </>
                                                 ) : (
                                                   // Show Upload button only when no photos exist (non-readonly users)
                                                   !isReadOnly && (
-                                                    <button
-                                                      onClick={() => handleOpenPhotoUpload(date, entryIndex)}
-                                                      disabled={isEntryIncomplete(entry)}
-                                                      className={`flex items-center gap-2 px-4 py-1.5 rounded-md transition-colors duration-200 border ${isEntryIncomplete(entry)
-                                                        ? 'text-gray-400 bg-gray-100 border-gray-300 cursor-not-allowed opacity-50'
-                                                        : 'text-blue-600 hover:text-white hover:bg-blue-600 border-blue-300 hover:border-blue-600'
-                                                        }`}
+                                                    <span
+                                                      className="inline-flex"
                                                       title={
                                                         isEntryIncomplete(entry)
                                                           ? 'Complete all required fields first: Barangay, Concern Type, at least one Week, and Action Taken'
                                                           : 'Upload Photos & Add Remarks'
                                                       }
                                                     >
-                                                      <Upload className="w-4 h-4" />
-                                                      <span className="text-sm font-medium">Upload</span>
-                                                    </button>
+                                                      <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => handleOpenPhotoUpload(date, entryIndex)}
+                                                        disabled={isEntryIncomplete(entry)}
+                                                        className="h-7 text-primary hover:bg-blue-50 hover:text-blue-700"
+                                                      >
+                                                        <Upload />
+                                                        Upload
+                                                      </Button>
+                                                    </span>
                                                   )
                                                 )}
                                                 {entry.remarks && (
                                                   (entry.photos?.after && Array.isArray(entry.photos.after) && entry.photos.after.length > 0) ||
                                                   (entry.photos?.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.some(row => row.after && Array.isArray(row.after) && row.after.length > 0))
                                                 ) && (
-                                                    <div className="relative group">
-                                                      <div className="px-2.5 py-1 bg-yellow-100 border-l-4 border-yellow-400 rounded-r-md shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center gap-1">
-                                                        <span className="text-yellow-600 text-sm">📝</span>
-                                                        <span className="text-xs font-medium text-yellow-800">Action Taken</span>
+                                                    <div className="group relative">
+                                                      <div className="flex cursor-pointer items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-amber-800 transition-colors hover:bg-amber-100">
+                                                        <NotebookPen className="size-3.5 text-amber-600" />
+                                                        <span className="text-xs font-medium">Action Taken</span>
                                                       </div>
                                                       {/* Tooltip on hover - positioned above and aligned to right, extends to the left */}
-                                                      <div className="absolute right-0 bottom-full mb-2 min-w-[200px] max-w-[280px] p-3 bg-white border-2 border-yellow-400 rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[9999] pointer-events-none">
-                                                        <div className="flex items-center gap-2 mb-2 pb-2 border-b border-yellow-200">
-                                                          <span className="text-base">📝</span>
-                                                          <span className="text-xs font-bold text-yellow-900">Action Taken</span>
+                                                      <div className="pointer-events-none invisible absolute bottom-full right-0 z-[9999] mb-2 min-w-[200px] max-w-[280px] rounded-lg border bg-white p-3 opacity-0 shadow-elevated transition-all duration-200 group-hover:visible group-hover:opacity-100">
+                                                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
+                                                          <NotebookPen className="size-3.5 text-amber-600" />
+                                                          <span className="text-xs font-semibold text-slate-900">Action Taken</span>
                                                         </div>
-                                                        <p className="text-xs text-gray-700 leading-relaxed break-words whitespace-pre-wrap max-h-32 overflow-y-auto pr-1">{entry.remarks}</p>
+                                                        <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-xs leading-relaxed text-slate-700">{entry.remarks}</p>
                                                         {/* Arrow pointing down to the button */}
-                                                        <div className="absolute right-6 -bottom-2 w-3 h-3 bg-white border-r-2 border-b-2 border-yellow-400 transform rotate-45"></div>
+                                                        <div className="absolute -bottom-1.5 right-6 size-3 rotate-45 border-b border-r bg-white"></div>
                                                       </div>
                                                     </div>
                                                   )}
                                               </div>
-                                            </td>
-                                          </tr>
+                                            </TableCell>
+                                          </TableRow>
                                         );
                                       })
                                     )}
                                     {/* Add new entry button */}
-                                    <tr className={`${isWeekend ? 'bg-blue-50' : 'bg-gray-50'} border-b border-gray-200`}>
-                                      <td colSpan="9" className="px-4 py-2 text-center">
+                                    <TableRow className={`${isWeekend ? 'bg-slate-50/70' : 'bg-slate-50/40'} add-entry-row hover:bg-slate-50`}>
+                                      <TableCell colSpan="9" className="px-4 py-1.5 text-center">
                                         {!isReadOnly && (
-                                          <button
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
                                             onClick={() => addDateEntry(date)}
-                                            className="px-3 py-1.5 text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition-colors duration-200 flex items-center gap-2 mx-auto border border-blue-200 hover:border-blue-300"
+                                            className="mx-auto h-7 text-xs text-primary hover:bg-blue-50 hover:text-blue-700"
                                           >
-                                            <Plus className="h-4 w-4" />
-                                            + Add Entry for {date}
-                                          </button>
+                                            <Plus />
+                                            Add Entry for {date}
+                                          </Button>
                                         )}
-                                      </td>
-                                    </tr>
+                                      </TableCell>
+                                    </TableRow>
                                   </React.Fragment>
                                 );
                               })}
                               <tr>
                                 <td colSpan="9" className="h-16"></td>
                               </tr>
-                            </tbody>
+                            </TableBody>
                           </table>
                         </div>
-                      </div>
+                      </Card>
                     </div>
                   </div>
-                </div>
               </div>
             )}
 
             {/* Barangay Management Section */}
             {activeTab === "barangays" && (
               <div className="space-y-6">
-                {/* Municipality Totals Section */}
-                <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                  <div className="p-4 md:p-6 pb-0">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-green-100">
-                        <Users className="h-4 w-4 text-green-600" />
-                      </div>
-                      <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Barangay Totals per Municipality</h3>
-                    </div>
+                {/* Statistics */}
+                {importedBarangays.length > 0 && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <StatCard label="Total Barangays" value={importedBarangays.length} icon={MapPinIcon} tone="blue" />
+                    <StatCard label="Municipalities" value={new Set(importedBarangays.map(b => b.municipality)).size} icon={Building2} tone="emerald" />
+                    <StatCard label="Districts" value={new Set(importedBarangays.map(b => b.district)).size} icon={Activity} tone="violet" />
                   </div>
-                  <div className="p-4 md:p-6 pt-0">
+                )}
+
+                {/* Municipality Totals Section */}
+                <Card>
+                  <CardHeader>
+                    <SectionTitle icon={Users} tone="emerald" title="Barangay Totals per Municipality" description="Number of barangays imported per municipality" />
+                  </CardHeader>
+                  <CardContent>
                     {isLoadingBarangays ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                      <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                        <Loader2 className="mb-3 size-8 animate-spin text-primary" />
                         <p>Loading barangays from database...</p>
                       </div>
                     ) : importedBarangays.length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <Building2 className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                        <p>No barangays imported yet</p>
-                        <p className="text-sm">Import barangays to see municipality totals</p>
-                      </div>
+                      <EmptyState
+                        icon={Building2}
+                        title="No barangays imported yet"
+                        description="Import barangays to see municipality totals"
+                      />
                     ) : (
                       <div className="space-y-6">
                         {Object.keys(municipalitiesByDistrict).map((district) => {
@@ -6009,21 +5885,20 @@ Are you absolutely sure you want to proceed?`;
 
                           return (
                             <div key={district}>
-                              <h4 className="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-full bg-purple-500"></div>
-                                {district}
+                              <h4 className="mb-3 text-sm font-semibold text-slate-800">
+                                <Dot tone="blue">{district}</Dot>
                               </h4>
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 {municipalitiesByDistrict[district].map((municipality) => (
-                                  <div key={municipality} className="p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg border border-purple-200">
+                                  <div key={municipality} className="rounded-xl border bg-white p-4 transition-colors hover:border-slate-300">
                                     <div className="flex items-center justify-between">
                                       <div>
-                                        <h5 className="font-semibold text-gray-900 text-sm">{municipality}</h5>
-                                        <p className="text-xs text-gray-600 mt-1">Total Barangays</p>
+                                        <h5 className="text-sm font-semibold text-slate-900">{municipality}</h5>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">Total Barangays</p>
                                       </div>
                                       <div className="text-right">
-                                        <div className="text-2xl font-bold text-purple-600">{municipalityCounts[municipality] || 0}</div>
-                                        <div className="text-xs text-gray-500">barangays</div>
+                                        <div className="text-2xl font-bold tabular-nums text-slate-900">{municipalityCounts[municipality] || 0}</div>
+                                        <div className="text-xs text-muted-foreground">barangays</div>
                                       </div>
                                     </div>
                                   </div>
@@ -6034,28 +5909,23 @@ Are you absolutely sure you want to proceed?`;
                         })}
                       </div>
                     )}
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   {/* Import Section */}
-                  <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                    <div className="p-4 md:p-6 pb-0">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-blue-100">
-                          <Upload className="h-4 w-4 text-blue-600" />
-                        </div>
-                        <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Import Barangays</h3>
-                      </div>
-                    </div>
-                    <div className="p-4 md:p-6 pt-0 space-y-4">
-                      <div className="space-y-2">
-                        <label htmlFor="district-select" className="block text-sm font-medium text-gray-700">Select District</label>
+                  <Card>
+                    <CardHeader>
+                      <SectionTitle icon={Upload} tone="blue" title="Import Barangays" description="Add barangays for a municipality" />
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="district-select">Select District</Label>
                         <select
                           id="district-select"
                           value={selectedDistrict}
                           onChange={(e) => setSelectedDistrict(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          className={NATIVE_SELECT}
                         >
                           <option value="">Choose district</option>
                           {Object.keys(municipalitiesByDistrict).map((district) => (
@@ -6066,14 +5936,14 @@ Are you absolutely sure you want to proceed?`;
                         </select>
                       </div>
 
-                      <div className="space-y-2">
-                        <label htmlFor="municipality-select" className="block text-sm font-medium text-gray-700">Select Municipality</label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="municipality-select">Select Municipality</Label>
                         <select
                           id="municipality-select"
                           value={selectedMunicipality}
                           onChange={(e) => setSelectedMunicipality(e.target.value)}
                           disabled={!selectedDistrict}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                          className={NATIVE_SELECT}
                         >
                           <option value="">Choose municipality</option>
                           {selectedDistrict && municipalitiesByDistrict[selectedDistrict]?.map((municipality) => (
@@ -6084,200 +5954,191 @@ Are you absolutely sure you want to proceed?`;
                         </select>
                       </div>
 
-                      <div className="space-y-2">
-                        <label htmlFor="barangay-data" className="block text-sm font-medium text-gray-700">Barangay Names</label>
-                        <textarea
+                      <div className="space-y-1.5">
+                        <Label htmlFor="barangay-data">Barangay Names</Label>
+                        <Textarea
                           id="barangay-data"
                           name="barangay-data"
                           placeholder="Enter barangay names separated by commas or new lines&#10;Example:&#10;Barangay 1&#10;Barangay 2&#10;Barangay 3"
                           value={barangayData}
                           onChange={(e) => setBarangayData(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-vertical text-sm !text-black caret-black"
+                          className="min-h-32 resize-y text-sm"
                         />
                       </div>
 
-                      <button
+                      <Button
                         onClick={handleBarangayImport}
                         disabled={isImporting || !selectedDistrict || !selectedMunicipality || !barangayData.trim()}
-                        className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
+                        className="w-full"
                       >
                         {isImporting ? (
                           <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            <Loader2 className="animate-spin" />
                             Importing...
                           </>
                         ) : (
                           <>
-                            <Upload className="h-4 w-4 mr-2" />
+                            <Upload />
                             Import Barangays
                           </>
                         )}
-                      </button>
-                    </div>
-                  </div>
+                      </Button>
+                    </CardContent>
+                  </Card>
 
                   {/* Barangays List Section */}
-                  <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                    <div className="p-4 md:p-6 pb-0">
+                  <Card>
+                    <CardHeader className="gap-4">
                       {/* Header with title and count */}
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-purple-100">
-                          <Building2 className="h-4 w-4 text-purple-600" />
-                        </div>
-                        <div>
-                          <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Imported Barangays</h3>
-                          <p className="text-sm text-gray-600">
-                            {barangayFilterMunicipality
-                              ? `${getSortedBarangays().length} of ${importedBarangays.length} barangays (${barangayFilterMunicipality})`
-                              : `${importedBarangays.length} barangays across ${Object.keys(getGroupedBarangays()).length} municipalities`
-                            }
-                          </p>
-                        </div>
-                      </div>
+                      <SectionTitle
+                        icon={Building2}
+                        tone="violet"
+                        title="Imported Barangays"
+                        description={
+                          barangayFilterMunicipality
+                            ? `${getSortedBarangays().length} of ${importedBarangays.length} barangays (${barangayFilterMunicipality})`
+                            : `${importedBarangays.length} barangays across ${Object.keys(getGroupedBarangays()).length} municipalities`
+                        }
+                      />
 
                       {/* Controls and Actions */}
                       {importedBarangays.length > 0 && (
-                        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div className="flex flex-col gap-3">
                           {/* Filter and Sort Controls */}
-                          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm text-gray-600">Filter:</span>
-                              <select
-                                value={barangayFilterMunicipality}
-                                onChange={(e) => setBarangayFilterMunicipality(e.target.value)}
-                                className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm !text-black caret-black"
+                              <span className="text-xs font-medium text-muted-foreground">Filter:</span>
+                              <Select
+                                value={barangayFilterMunicipality || '__all__'}
+                                onValueChange={(v) => setBarangayFilterMunicipality(v === '__all__' ? '' : v)}
                               >
-                                <option value="">All Municipalities</option>
-                                {getUniqueMunicipalities().map(municipality => (
-                                  <option key={municipality} value={municipality}>{municipality}</option>
-                                ))}
-                              </select>
+                                <SelectTrigger size="sm" className="h-8 w-48">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__all__">All Municipalities</SelectItem>
+                                  {getUniqueMunicipalities().map(municipality => (
+                                    <SelectItem key={municipality} value={municipality}>{municipality}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm text-gray-600">Sort by:</span>
-                              <select
-                                value={barangaySortBy}
-                                onChange={(e) => handleBarangaySort(e.target.value)}
-                                className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm !text-black caret-black"
-                              >
-                                <option value="name">Name</option>
-                                <option value="municipality">Municipality</option>
-                                <option value="district">District</option>
-                                <option value="importedAt">Import Date</option>
-                              </select>
-                              <button
+                              <span className="text-xs font-medium text-muted-foreground">Sort by:</span>
+                              <Select value={barangaySortBy} onValueChange={(v) => handleBarangaySort(v)}>
+                                <SelectTrigger size="sm" className="h-8 w-36">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="name">Name</SelectItem>
+                                  <SelectItem value="municipality">Municipality</SelectItem>
+                                  <SelectItem value="district">District</SelectItem>
+                                  <SelectItem value="importedAt">Import Date</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
                                 onClick={() => setBarangaySortOrder(barangaySortOrder === 'asc' ? 'desc' : 'asc')}
-                                className="p-1 hover:bg-gray-100 rounded transition-colors duration-200"
                                 title={`Sort ${barangaySortOrder === 'asc' ? 'Descending' : 'Ascending'}`}
                               >
                                 {barangaySortOrder === 'asc' ? (
-                                  <svg className="h-4 w-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                                  </svg>
+                                  <ChevronUp />
                                 ) : (
-                                  <svg className="h-4 w-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                  </svg>
+                                  <ChevronDown />
                                 )}
-                              </button>
+                              </Button>
                             </div>
                           </div>
 
                           {/* Action Buttons */}
                           <div className="flex flex-wrap gap-2">
-                            <button
+                            <Button
+                              variant={selectedBarangays.length === importedBarangays.length ? 'secondary' : 'outline'}
+                              size="sm"
                               onClick={handleSelectAllBarangays}
-                              className={`border font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm ${selectedBarangays.length === importedBarangays.length
-                                ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
-                                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-                                }`}
                             >
-                              <CheckCircle className="h-4 w-4 mr-2" />
+                              <CheckCircle />
                               {selectedBarangays.length === importedBarangays.length ? 'Deselect All' : 'Select All'}
-                            </button>
+                            </Button>
                             {selectedBarangays.length > 0 && (
                               <>
-                                <button
-                                  onClick={handleEditSelectedBarangays}
-                                  className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
-                                >
-                                  <FileText className="h-4 w-4 mr-2" />
+                                <Button variant="outline" size="sm" onClick={handleEditSelectedBarangays}>
+                                  <FileText />
                                   Edit Selected
-                                </button>
-                                <button
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={handleRemoveSelectedBarangays}
-                                  className="bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
+                                  className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
                                 >
-                                  <AlertTriangle className="h-4 w-4 mr-2" />
+                                  <AlertTriangle />
                                   Remove Selected ({selectedBarangays.length})
-                                </button>
+                                </Button>
                               </>
                             )}
-                            <button
-                              onClick={handleExportBarangays}
-                              className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
-                            >
-                              <Download className="h-4 w-4 mr-2" />
+                            <Button variant="outline" size="sm" onClick={handleExportBarangays}>
+                              <Download />
                               Export CSV
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={handleEditSelectedBarangays}
                               disabled={selectedBarangays.length === 0}
-                              className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              <Edit className="h-4 w-4 mr-2" />
+                              <Edit />
                               Edit Selected ({selectedBarangays.length})
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={handleClearSelectedBarangays}
                               disabled={selectedBarangays.length === 0}
-                              className="bg-orange-50 border border-orange-200 hover:bg-orange-100 text-orange-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                              className="text-amber-700 hover:bg-amber-50 hover:text-amber-800"
                             >
-                              <X className="h-4 w-4 mr-2" />
+                              <X />
                               Clear Selected ({selectedBarangays.length})
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={handleClearBarangays}
-                              className="bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
+                              className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
                             >
-                              <AlertTriangle className="h-4 w-4 mr-2" />
+                              <AlertTriangle />
                               Clear All
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       )}
-                    </div>
-                    <div className="p-4 md:p-6 pt-0">
+                    </CardHeader>
+                    <CardContent>
                       {isLoadingBarangays ? (
-                        <div className="text-center py-8 text-gray-500">
-                          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                        <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                          <Loader2 className="mb-3 size-8 animate-spin text-primary" />
                           <p>Loading barangays from database...</p>
                         </div>
                       ) : importedBarangays.length === 0 ? (
-                        <div className="text-center py-8 text-gray-500">
-                          <Building2 className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                          <p>No barangays imported yet</p>
-                          <p className="text-sm">Use the import form to add barangays</p>
-                        </div>
+                        <EmptyState
+                          icon={Building2}
+                          title="No barangays imported yet"
+                          description="Use the import form to add barangays"
+                        />
                       ) : (
-                        <div className="space-y-4 max-h-96 overflow-y-auto">
+                        <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
                           {/* Expand/Collapse All Controls */}
-                          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-200">
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={expandAllMunicipalities}
-                                className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition-colors"
-                              >
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <div className="flex items-center gap-1.5">
+                              <Button variant="secondary" size="xs" onClick={expandAllMunicipalities}>
                                 Expand All
-                              </button>
-                              <button
-                                onClick={collapseAllMunicipalities}
-                                className="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors"
-                              >
+                              </Button>
+                              <Button variant="ghost" size="xs" onClick={collapseAllMunicipalities}>
                                 Collapse All
-                              </button>
+                              </Button>
                             </div>
-                            <div className="text-xs text-gray-500">
+                            <div className="text-xs text-muted-foreground">
                               {Object.keys(getGroupedBarangays()).length} municipalities
                             </div>
                           </div>
@@ -6289,14 +6150,14 @@ Are you absolutely sure you want to proceed?`;
                             const isSomeSelected = barangays.some(barangay => selectedBarangays.includes(barangay.id));
 
                             return (
-                              <div key={municipality} className="border border-gray-200 rounded-lg overflow-hidden">
+                              <div key={municipality} className="overflow-hidden rounded-xl border">
                                 {/* Municipality Header */}
                                 <div
-                                  className="bg-gradient-to-r from-purple-50 to-blue-50 px-4 py-3 cursor-pointer hover:from-purple-100 hover:to-blue-100 transition-colors"
+                                  className="cursor-pointer bg-slate-50/60 px-4 py-3 transition-colors hover:bg-slate-100"
                                   onClick={() => toggleMunicipality(municipality)}
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
+                                  <div className="flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
                                       <input
                                         id={`select-all-barangays-${municipality}`}
                                         name={`select-all-barangays-${municipality}`}
@@ -6311,24 +6172,24 @@ Are you absolutely sure you want to proceed?`;
                                             handleBarangaySelection(barangay.id, e.target.checked);
                                           });
                                         }}
-                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded text-sm !text-black caret-black"
+                                        className={CHECKBOX}
                                       />
-                                      <Building2 className="h-5 w-5 text-purple-600" />
-                                      <div>
-                                        <div className="font-semibold text-gray-900">{municipality}</div>
-                                        <div className="text-sm text-gray-600">
+                                      <Building2 className="size-4 shrink-0 text-slate-400" />
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-slate-900">{municipality}</div>
+                                        <div className="text-xs text-muted-foreground">
                                           {barangays.length} barangay{barangays.length !== 1 ? 's' : ''}
                                         </div>
                                       </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      <Badge variant="secondary" className="font-medium">
                                         {barangays[0]?.district || 'Unknown District'}
-                                      </span>
+                                      </Badge>
                                       {isExpanded ? (
-                                        <ChevronDown className="h-4 w-4 text-gray-500" />
+                                        <ChevronDown className="size-4 text-slate-400" />
                                       ) : (
-                                        <ChevronRight className="h-4 w-4 text-gray-500" />
+                                        <ChevronRight className="size-4 text-slate-400" />
                                       )}
                                     </div>
                                   </div>
@@ -6336,35 +6197,35 @@ Are you absolutely sure you want to proceed?`;
 
                                 {/* Barangays List */}
                                 {isExpanded && (
-                                  <div className="bg-white">
+                                  <div className="divide-y bg-white">
                                     {barangays.map((barangay) => {
                                       const isSelected = selectedBarangays.includes(barangay.id);
                                       return (
                                         <div
                                           key={barangay.id}
-                                          className={`flex items-center justify-between px-4 py-3 border-b border-gray-100 last:border-b-0 transition-colors duration-200 ${isSelected
-                                            ? 'bg-blue-50 border-l-4 border-l-blue-400'
-                                            : 'hover:bg-gray-50'
+                                          className={`flex items-center justify-between gap-3 border-l-2 px-4 py-2.5 transition-colors ${isSelected
+                                            ? 'border-l-primary bg-blue-50/60'
+                                            : 'border-l-transparent hover:bg-slate-50'
                                             }`}
                                         >
-                                          <div className="flex items-center gap-3">
+                                          <div className="flex min-w-0 items-center gap-3">
                                             <input
                                               id={`barangay-${barangay.id}`}
                                               name={`barangay-${barangay.id}`}
                                               type="checkbox"
                                               checked={isSelected}
                                               onChange={(e) => handleBarangaySelection(barangay.id, e.target.checked)}
-                                              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded text-sm !text-black caret-black"
+                                              className={CHECKBOX}
                                             />
-                                            <MapPinIcon className="h-4 w-4 text-blue-500" />
-                                            <div>
-                                              <div className="font-medium text-sm">{barangay.name}</div>
-                                              <div className="text-xs text-gray-600">
+                                            <MapPinIcon className="size-4 shrink-0 text-slate-400" />
+                                            <div className="min-w-0">
+                                              <label htmlFor={`barangay-${barangay.id}`} className="block cursor-pointer truncate text-sm font-medium text-slate-900">{barangay.name}</label>
+                                              <div className="text-xs text-muted-foreground">
                                                 {barangay.district}
                                               </div>
                                             </div>
                                           </div>
-                                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                                             {new Date(barangay.importedAt).toLocaleDateString()}
                                           </span>
                                         </div>
@@ -6377,263 +6238,196 @@ Are you absolutely sure you want to proceed?`;
                           })}
                         </div>
                       )}
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
 
                   {/* Edit Barangay Modal */}
-                  {isEditingBarangays && editingBarangay && (
-                    <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-                      <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-gray-200">
-                        <div className="p-6">
-                          <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-semibold text-gray-900">
-                              {editingBarangay.isBulkEdit ? `Edit ${editingBarangay.selectedIds.length} Selected Barangays` : 'Edit Barangay'}
-                            </h3>
-                            <button
-                              onClick={handleCancelEdit}
-                              className="text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                  <Dialog
+                    open={Boolean(isEditingBarangays && editingBarangay)}
+                    onOpenChange={(open) => { if (!open) handleCancelEdit(); }}
+                  >
+                    {isEditingBarangays && editingBarangay && (
+                      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>
+                            {editingBarangay.isBulkEdit ? `Edit ${editingBarangay.selectedIds.length} Selected Barangays` : 'Edit Barangay'}
+                          </DialogTitle>
+                          <DialogDescription>Update the name, district and municipality.</DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-4">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="edit-barangay-name">
+                              {editingBarangay.isBulkEdit ? 'Barangay Names (comma-separated)' : 'Barangay Name'}
+                            </Label>
+                            <Input
+                              id="edit-barangay-name"
+                              name="edit-barangay-name"
+                              type="text"
+                              value={editingBarangay.name}
+                              onChange={(e) => setEditingBarangay({ ...editingBarangay, name: e.target.value })}
+                              placeholder={editingBarangay.isBulkEdit ? "Enter barangay names separated by commas" : "Enter barangay name"}
+                            />
+                            {editingBarangay.isBulkEdit && (
+                              <p className="text-xs text-muted-foreground">
+                                Separate multiple barangay names with commas. All selected barangays will be updated with the same municipality and district.
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <Label htmlFor="edit-barangay-district">District</Label>
+                            <select
+                              id="edit-barangay-district"
+                              name="edit-barangay-district"
+                              value={editingBarangay.district}
+                              onChange={(e) => setEditingBarangay({ ...editingBarangay, district: e.target.value })}
+                              className={NATIVE_SELECT}
                             >
-                              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
+                              {Object.keys(municipalitiesByDistrict).map((district) => (
+                                <option key={district} value={district}>
+                                  {district}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
-                          <div className="space-y-4">
-                            <div>
-                              <label htmlFor="edit-barangay-name" className="block text-sm font-medium text-gray-700 mb-2">
-                                {editingBarangay.isBulkEdit ? 'Barangay Names (comma-separated)' : 'Barangay Name'}
-                              </label>
-                              <input
-                                id="edit-barangay-name"
-                                name="edit-barangay-name"
-                                type="text"
-                                value={editingBarangay.name}
-                                onChange={(e) => setEditingBarangay({ ...editingBarangay, name: e.target.value })}
-                                placeholder={editingBarangay.isBulkEdit ? "Enter barangay names separated by commas" : "Enter barangay name"}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm !text-black caret-black"
-                              />
-                              {editingBarangay.isBulkEdit && (
-                                <p className="text-xs text-gray-500 mt-1">
-                                  Separate multiple barangay names with commas. All selected barangays will be updated with the same municipality and district.
-                                </p>
-                              )}
-                            </div>
-
-                            <div>
-                              <label htmlFor="edit-barangay-district" className="block text-sm font-medium text-gray-700 mb-2">District</label>
-                              <select
-                                id="edit-barangay-district"
-                                name="edit-barangay-district"
-                                value={editingBarangay.district}
-                                onChange={(e) => setEditingBarangay({ ...editingBarangay, district: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm !text-black caret-black"
-                              >
-                                {Object.keys(municipalitiesByDistrict).map((district) => (
-                                  <option key={district} value={district}>
-                                    {district}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div>
-                              <label htmlFor="edit-barangay-municipality" className="block text-sm font-medium text-gray-700 mb-2">Municipality</label>
-                              <select
-                                id="edit-barangay-municipality"
-                                name="edit-barangay-municipality"
-                                value={editingBarangay.municipality}
-                                onChange={(e) => setEditingBarangay({ ...editingBarangay, municipality: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm !text-black caret-black"
-                              >
-                                {editingBarangay.district && municipalitiesByDistrict[editingBarangay.district]?.map((municipality) => (
-                                  <option key={municipality} value={municipality}>
-                                    {municipality}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="flex gap-3 pt-4">
-                              <button
-                                onClick={handleSaveEditedBarangay}
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
-                              >
-                                <CheckCircle className="h-4 w-4 mr-2" />
-                                Save Changes
-                              </button>
-                              <button
-                                onClick={handleCancelEdit}
-                                className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
-                              >
-                                Cancel
-                              </button>
-                            </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="edit-barangay-municipality">Municipality</Label>
+                            <select
+                              id="edit-barangay-municipality"
+                              name="edit-barangay-municipality"
+                              value={editingBarangay.municipality}
+                              onChange={(e) => setEditingBarangay({ ...editingBarangay, municipality: e.target.value })}
+                              className={NATIVE_SELECT}
+                            >
+                              {editingBarangay.district && municipalitiesByDistrict[editingBarangay.district]?.map((municipality) => (
+                                <option key={municipality} value={municipality}>
+                                  {municipality}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  )}
+
+                        <DialogFooter>
+                          <Button variant="outline" onClick={handleCancelEdit}>
+                            Cancel
+                          </Button>
+                          <Button onClick={handleSaveEditedBarangay}>
+                            <CheckCircle />
+                            Save Changes
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    )}
+                  </Dialog>
                 </div>
-
-                {/* Statistics */}
-                {importedBarangays.length > 0 && (
-                  <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                    <div className="p-4 md:p-6 pb-0">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-indigo-100">
-                          <Activity className="h-4 w-4 text-indigo-600" />
-                        </div>
-                        <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Barangay Statistics</h3>
-                      </div>
-                    </div>
-                    <div className="p-4 md:p-6 pt-0">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="text-center p-4 bg-blue-50 rounded-lg">
-                          <div className="text-2xl font-bold text-blue-600">
-                            {importedBarangays.length}
-                          </div>
-                          <div className="text-sm text-blue-800">Total Barangays</div>
-                        </div>
-                        <div className="text-center p-4 bg-green-50 rounded-lg">
-                          <div className="text-2xl font-bold text-green-600">
-                            {new Set(importedBarangays.map(b => b.municipality)).size}
-                          </div>
-                          <div className="text-sm text-green-800">Municipalities</div>
-                        </div>
-                        <div className="text-center p-4 bg-purple-50 rounded-lg">
-                          <div className="text-2xl font-bold text-purple-600">
-                            {new Set(importedBarangays.map(b => b.district)).size}
-                          </div>
-                          <div className="text-sm text-purple-800">Districts</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
             {/* Edit Concern Type Modal */}
-            {isEditingConcernTypes && editingConcernType && (
-              <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-                <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-gray-200">
-                  <div className="p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-semibold text-gray-900">
-                        {editingConcernType.isBulkEdit ? `Edit ${editingConcernType.selectedIds.length} Selected Concern Types` : 'Edit Concern Type'}
-                      </h3>
-                      <button
-                        onClick={() => setIsEditingConcernTypes(false)}
-                        className="text-gray-400 hover:text-gray-600 transition-colors duration-200"
-                      >
-                        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
+            <Dialog
+              open={Boolean(isEditingConcernTypes && editingConcernType)}
+              onOpenChange={(open) => { if (!open) setIsEditingConcernTypes(false); }}
+            >
+              {isEditingConcernTypes && editingConcernType && (
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>
+                      {editingConcernType.isBulkEdit ? `Edit ${editingConcernType.selectedIds.length} Selected Concern Types` : 'Edit Concern Type'}
+                    </DialogTitle>
+                    <DialogDescription>Update the name, district and municipality.</DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-concern-type-name">
+                        {editingConcernType.isBulkEdit ? 'Concern Type Names (comma-separated)' : 'Concern Type Name'}
+                      </Label>
+                      <Input
+                        id="edit-concern-type-name"
+                        name="edit-concern-type-name"
+                        type="text"
+                        value={editingConcernType.name}
+                        onChange={(e) => setEditingConcernType({ ...editingConcernType, name: e.target.value })}
+                        placeholder={editingConcernType.isBulkEdit ? "Enter concern type names separated by commas" : "Enter concern type name"}
+                      />
+                      {editingConcernType.isBulkEdit && (
+                        <p className="text-xs text-muted-foreground">
+                          Separate multiple concern type names with commas. All selected concern types will be updated with the same municipality and district.
+                        </p>
+                      )}
                     </div>
 
-                    <div className="space-y-4">
-                      <div>
-                        <label htmlFor="edit-concern-type-name" className="block text-sm font-medium text-gray-700 mb-2">
-                          {editingConcernType.isBulkEdit ? 'Concern Type Names (comma-separated)' : 'Concern Type Name'}
-                        </label>
-                        <input
-                          id="edit-concern-type-name"
-                          name="edit-concern-type-name"
-                          type="text"
-                          value={editingConcernType.name}
-                          onChange={(e) => setEditingConcernType({ ...editingConcernType, name: e.target.value })}
-                          placeholder={editingConcernType.isBulkEdit ? "Enter concern type names separated by commas" : "Enter concern type name"}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
-                        />
-                        {editingConcernType.isBulkEdit && (
-                          <p className="text-xs text-gray-500 mt-1">
-                            Separate multiple concern type names with commas. All selected concern types will be updated with the same municipality and district.
-                          </p>
-                        )}
-                      </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-concern-type-district">District</Label>
+                      <select
+                        id="edit-concern-type-district"
+                        name="edit-concern-type-district"
+                        value={editingConcernType.district}
+                        onChange={(e) => setEditingConcernType({ ...editingConcernType, district: e.target.value })}
+                        className={NATIVE_SELECT}
+                      >
+                        {Object.keys(municipalitiesByDistrict).map((district) => (
+                          <option key={district} value={district}>
+                            {district}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                      <div>
-                        <label htmlFor="edit-concern-type-district" className="block text-sm font-medium text-gray-700 mb-2">District</label>
-                        <select
-                          id="edit-concern-type-district"
-                          name="edit-concern-type-district"
-                          value={editingConcernType.district}
-                          onChange={(e) => setEditingConcernType({ ...editingConcernType, district: e.target.value })}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
-                        >
-                          {Object.keys(municipalitiesByDistrict).map((district) => (
-                            <option key={district} value={district}>
-                              {district}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label htmlFor="edit-concern-type-municipality" className="block text-sm font-medium text-gray-700 mb-2">Municipality</label>
-                        <select
-                          id="edit-concern-type-municipality"
-                          name="edit-concern-type-municipality"
-                          value={editingConcernType.municipality}
-                          onChange={(e) => setEditingConcernType({ ...editingConcernType, municipality: e.target.value })}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
-                        >
-                          {editingConcernType.district && municipalitiesByDistrict[editingConcernType.district]?.map((municipality) => (
-                            <option key={municipality} value={municipality}>
-                              {municipality}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="flex gap-3 pt-4">
-                        <button
-                          onClick={handleSaveEditedConcernType}
-                          className="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
-                        >
-                          <CheckCircle className="h-4 w-4 mr-2" />
-                          Save Changes
-                        </button>
-                        <button
-                          onClick={() => setIsEditingConcernTypes(false)}
-                          className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
-                        >
-                          Cancel
-                        </button>
-                      </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-concern-type-municipality">Municipality</Label>
+                      <select
+                        id="edit-concern-type-municipality"
+                        name="edit-concern-type-municipality"
+                        value={editingConcernType.municipality}
+                        onChange={(e) => setEditingConcernType({ ...editingConcernType, municipality: e.target.value })}
+                        className={NATIVE_SELECT}
+                      >
+                        {editingConcernType.district && municipalitiesByDistrict[editingConcernType.district]?.map((municipality) => (
+                          <option key={municipality} value={municipality}>
+                            {municipality}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
+
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsEditingConcernTypes(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleSaveEditedConcernType}>
+                      <CheckCircle />
+                      Save Changes
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              )}
+            </Dialog>
 
             {/* Type of Concern Management Section */}
             {activeTab === "concern-types" && (
               <div className="space-y-6">
                 {/* Concern Type Totals Card */}
-                <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                  <div className="p-4 md:p-6 pb-0">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-orange-100">
-                        <AlertTriangle className="h-4 w-4 text-orange-600" />
-                      </div>
-                      <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Concern Type Totals</h3>
-                    </div>
-                  </div>
-                  <div className="p-4 md:p-6 pt-0">
+                <Card>
+                  <CardHeader>
+                    <SectionTitle icon={AlertTriangle} tone="amber" title="Concern Type Totals" description="Number of concern types configured per municipality" />
+                  </CardHeader>
+                  <CardContent>
                     {isLoadingConcernTypes ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600 mx-auto mb-4"></div>
+                      <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                        <Loader2 className="mb-3 size-8 animate-spin text-primary" />
                         <p>Loading concern types from database...</p>
                       </div>
                     ) : importedConcernTypes.length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                        <p>No concern types imported yet</p>
-                        <p className="text-sm">Import concern types to see municipality totals</p>
-                      </div>
+                      <EmptyState
+                        icon={AlertTriangle}
+                        title="No concern types imported yet"
+                        description="Import concern types to see municipality totals"
+                      />
                     ) : (
                       <div className="space-y-6">
                         {/* Show only user's municipality for non-admin users */}
@@ -6647,30 +6441,26 @@ Are you absolutely sure you want to proceed?`;
 
                             return userDistrict ? (
                               <div>
-                                <h4 className="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
-                                  <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-                                  {userDistrict}
+                                <h4 className="mb-3 text-sm font-semibold text-slate-800">
+                                  <Dot tone="amber">{userDistrict}</Dot>
                                 </h4>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                  <div className="p-4 bg-gradient-to-r from-orange-50 to-red-50 rounded-lg border border-orange-200">
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                  <div className="rounded-xl border bg-white p-4">
                                     <div className="flex items-center justify-between">
                                       <div>
-                                        <h5 className="font-semibold text-gray-900 text-sm">{userMunicipality}</h5>
-                                        <p className="text-xs text-gray-600 mt-1">Total Concern Types</p>
+                                        <h5 className="text-sm font-semibold text-slate-900">{userMunicipality}</h5>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">Total Concern Types</p>
                                       </div>
                                       <div className="text-right">
-                                        <div className="text-2xl font-bold text-orange-600">{userMunicipalityConcernTypes.length}</div>
-                                        <div className="text-xs text-gray-500">types</div>
+                                        <div className="text-2xl font-bold tabular-nums text-slate-900">{userMunicipalityConcernTypes.length}</div>
+                                        <div className="text-xs text-muted-foreground">types</div>
                                       </div>
                                     </div>
                                   </div>
                                 </div>
                               </div>
                             ) : (
-                              <div className="text-center py-8 text-gray-500">
-                                <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                                <p>No concern types found for {userMunicipality}</p>
-                              </div>
+                              <EmptyState icon={AlertTriangle} title={`No concern types found for ${userMunicipality}`} />
                             );
                           })()
                         ) : (
@@ -6684,21 +6474,20 @@ Are you absolutely sure you want to proceed?`;
 
                             return (
                               <div key={district}>
-                                <h4 className="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
-                                  <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-                                  {district}
+                                <h4 className="mb-3 text-sm font-semibold text-slate-800">
+                                  <Dot tone="amber">{district}</Dot>
                                 </h4>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                   {municipalitiesByDistrict[district].map((municipality) => (
-                                    <div key={municipality} className="p-4 bg-gradient-to-r from-orange-50 to-red-50 rounded-lg border border-orange-200">
+                                    <div key={municipality} className="rounded-xl border bg-white p-4 transition-colors hover:border-slate-300">
                                       <div className="flex items-center justify-between">
                                         <div>
-                                          <h5 className="font-semibold text-gray-900 text-sm">{municipality}</h5>
-                                          <p className="text-xs text-gray-600 mt-1">Total Concern Types</p>
+                                          <h5 className="text-sm font-semibold text-slate-900">{municipality}</h5>
+                                          <p className="mt-0.5 text-xs text-muted-foreground">Total Concern Types</p>
                                         </div>
                                         <div className="text-right">
-                                          <div className="text-2xl font-bold text-orange-600">{municipalityCounts[municipality] || 0}</div>
-                                          <div className="text-xs text-gray-500">types</div>
+                                          <div className="text-2xl font-bold tabular-nums text-slate-900">{municipalityCounts[municipality] || 0}</div>
+                                          <div className="text-xs text-muted-foreground">types</div>
                                         </div>
                                       </div>
                                     </div>
@@ -6710,29 +6499,24 @@ Are you absolutely sure you want to proceed?`;
                         )}
                       </div>
                     )}
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   {/* Import Section */}
-                  <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                    <div className="p-4 md:p-6 pb-0">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-orange-100">
-                          <Upload className="h-4 w-4 text-orange-600" />
-                        </div>
-                        <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Import Concern Types</h3>
-                      </div>
-                    </div>
-                    <div className="p-4 md:p-6 pt-0 space-y-4">
-                      <div className="space-y-2">
-                        <label htmlFor="concern-district-select" className="block text-sm font-medium text-gray-700">Select District</label>
+                  <Card>
+                    <CardHeader>
+                      <SectionTitle icon={Upload} tone="blue" title="Import Concern Types" description="Add concern types for a municipality" />
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="concern-district-select">Select District</Label>
                         <select
                           id="concern-district-select"
                           value={selectedDistrict}
                           onChange={(e) => setSelectedDistrict(e.target.value)}
                           disabled={!!userMunicipality}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
+                          className={NATIVE_SELECT}
                         >
                           <option value="">Choose district</option>
                           {Object.keys(municipalitiesByDistrict).map((district) => (
@@ -6743,14 +6527,14 @@ Are you absolutely sure you want to proceed?`;
                         </select>
                       </div>
 
-                      <div className="space-y-2">
-                        <label htmlFor="concern-municipality-select" className="block text-sm font-medium text-gray-700">Select Municipality</label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="concern-municipality-select">Select Municipality</Label>
                         <select
                           id="concern-municipality-select"
                           value={selectedMunicipality}
                           onChange={(e) => setSelectedMunicipality(e.target.value)}
                           disabled={!selectedDistrict || !!userMunicipality}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
+                          className={NATIVE_SELECT}
                         >
                           <option value="">Choose municipality</option>
                           {selectedDistrict && municipalitiesByDistrict[selectedDistrict]?.map((municipality) => (
@@ -6761,192 +6545,189 @@ Are you absolutely sure you want to proceed?`;
                         </select>
                       </div>
 
-                      <div className="space-y-2">
-                        <label htmlFor="concern-type-data" className="block text-sm font-medium text-gray-700">Concern Type Names</label>
-                        <textarea
+                      <div className="space-y-1.5">
+                        <Label htmlFor="concern-type-data">Concern Type Names</Label>
+                        <Textarea
                           id="concern-type-data"
                           name="concern-type-data"
                           placeholder={`Enter concern types separated by commas or new lines\nExample:\nSecurity Issue\nTraffic Violation\nPublic Disturbance\nEmergency Response\nCommunity Service`}
                           value={concernTypeData}
                           onChange={(e) => setConcernTypeData(e.target.value)}
-                          className="w-full h-48 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
+                          className="h-48 text-sm"
                         />
                       </div>
 
-                      <button
+                      <Button
                         onClick={handleConcernTypeImport}
                         disabled={isImporting || !selectedDistrict || !selectedMunicipality || !concernTypeData.trim()}
-                        className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center"
+                        className="w-full"
                       >
                         {isImporting ? (
                           <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            <Loader2 className="animate-spin" />
                             Importing...
                           </>
                         ) : (
                           <>
-                            <Upload className="h-4 w-4 mr-2" />
+                            <Upload />
                             Import Concern Types
                           </>
                         )}
-                      </button>
-                    </div>
-                  </div>
+                      </Button>
+                    </CardContent>
+                  </Card>
 
                   {/* Concern Types List Section */}
-                  <div className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-lg">
-                    <div className="p-4 md:p-6 pb-0">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-full flex items-center justify-center transition-colors duration-300 bg-orange-100">
-                            <AlertTriangle className="h-4 w-4 text-orange-600" />
+                  <Card>
+                    <CardHeader className="gap-4">
+                      <SectionTitle
+                        icon={AlertTriangle}
+                        tone="amber"
+                        title="Imported Concern Types"
+                        description={
+                          !isAdmin && userMunicipality
+                            ? `${getSortedConcernTypes().length} types in ${userMunicipality}`
+                            : concernTypeFilterMunicipality
+                              ? `${getSortedConcernTypes().length} of ${importedConcernTypes.length} types (${concernTypeFilterMunicipality})`
+                              : `${importedConcernTypes.length} types across ${Object.keys(getGroupedConcernTypes()).length} municipalities`
+                        }
+                      />
+                      {importedConcernTypes.length > 0 && (
+                        <div className="flex flex-col gap-3">
+                          {/* Filter and Sort Controls */}
+                          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                            {/* Show filter dropdown only for admin users */}
+                            {isAdmin && (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">Filter:</span>
+                                <Select
+                                  value={concernTypeFilterMunicipality || '__all__'}
+                                  onValueChange={(v) => setConcernTypeFilterMunicipality(v === '__all__' ? '' : v)}
+                                >
+                                  <SelectTrigger size="sm" className="h-8 w-48">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="__all__">All Municipalities</SelectItem>
+                                    {[...new Set(importedConcernTypes.map(type => type.municipality))].sort().map(municipality => (
+                                      <SelectItem key={municipality} value={municipality}>{municipality}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                            {/* Show municipality info for non-admin users */}
+                            {!isAdmin && userMunicipality && (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">Municipality:</span>
+                                <ToneBadge tone="amber">{userMunicipality}</ToneBadge>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-medium text-muted-foreground">Sort by:</span>
+                              <Select value={concernTypeSortBy} onValueChange={(v) => handleConcernTypeSort(v)}>
+                                <SelectTrigger size="sm" className="h-8 w-36">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="name">Name</SelectItem>
+                                  <SelectItem value="municipality">Municipality</SelectItem>
+                                  <SelectItem value="district">District</SelectItem>
+                                  <SelectItem value="importedAt">Import Date</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                onClick={() => setConcernTypeSortOrder(concernTypeSortOrder === 'asc' ? 'desc' : 'asc')}
+                                title={`Sort ${concernTypeSortOrder === 'asc' ? 'Descending' : 'Ascending'}`}
+                              >
+                                {concernTypeSortOrder === 'asc' ? (
+                                  <ChevronDown />
+                                ) : (
+                                  <ChevronRight />
+                                )}
+                              </Button>
+                            </div>
                           </div>
-                          <div>
-                            <h3 className="text-lg md:text-xl font-bold transition-colors duration-300 text-gray-900">Imported Concern Types</h3>
-                            <p className="text-sm text-gray-600">
-                              {!isAdmin && userMunicipality
-                                ? `${getSortedConcernTypes().length} types in ${userMunicipality}`
-                                : concernTypeFilterMunicipality
-                                  ? `${getSortedConcernTypes().length} of ${importedConcernTypes.length} types (${concernTypeFilterMunicipality})`
-                                  : `${importedConcernTypes.length} types across ${Object.keys(getGroupedConcernTypes()).length} municipalities`
-                              }
-                            </p>
+
+                          {/* Action Buttons */}
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={selectedConcernTypes.length === getSortedConcernTypes().length ? handleDeselectAllConcernTypes : handleSelectAllConcernTypes}
+                            >
+                              <Check />
+                              {selectedConcernTypes.length === getSortedConcernTypes().length ? 'Deselect All' : 'Select All'}
+                            </Button>
+                            {/* Show Export CSV button only for admin users */}
+                            {isAdmin && (
+                              <Button variant="outline" size="sm" onClick={handleExportConcernTypesCSV}>
+                                <Download />
+                                Export CSV
+                              </Button>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleEditSelectedConcernTypes}
+                              disabled={selectedConcernTypes.length === 0}
+                            >
+                              <Edit />
+                              Edit Selected ({selectedConcernTypes.length})
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleClearSelectedConcernTypes}
+                              disabled={selectedConcernTypes.length === 0}
+                              className="text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                            >
+                              <X />
+                              Clear Selected ({selectedConcernTypes.length})
+                            </Button>
+                            {/* Show Clear All Data button only for admin users */}
+                            {isAdmin && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleClearConcernTypes}
+                                className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                              >
+                                <AlertTriangle />
+                                Clear All Data
+                              </Button>
+                            )}
                           </div>
                         </div>
-                        {importedConcernTypes.length > 0 && (
-                          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                            {/* Filter and Sort Controls */}
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                              {/* Show filter dropdown only for admin users */}
-                              {isAdmin && (
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm text-gray-600">Filter:</span>
-                                  <select
-                                    value={concernTypeFilterMunicipality}
-                                    onChange={(e) => setConcernTypeFilterMunicipality(e.target.value)}
-                                    className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
-                                  >
-                                    <option value="">All Municipalities</option>
-                                    {[...new Set(importedConcernTypes.map(type => type.municipality))].sort().map(municipality => (
-                                      <option key={municipality} value={municipality}>{municipality}</option>
-                                    ))}
-                                  </select>
-                                </div>
-                              )}
-                              {/* Show municipality info for non-admin users */}
-                              {!isAdmin && userMunicipality && (
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm text-gray-600">Municipality:</span>
-                                  <span className="text-sm font-medium text-orange-600 bg-orange-50 px-2 py-1 rounded">{userMunicipality}</span>
-                                </div>
-                              )}
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm text-gray-600">Sort by:</span>
-                                <select
-                                  value={concernTypeSortBy}
-                                  onChange={(e) => handleConcernTypeSort(e.target.value)}
-                                  className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm !text-black caret-black"
-                                >
-                                  <option value="name">Name</option>
-                                  <option value="municipality">Municipality</option>
-                                  <option value="district">District</option>
-                                  <option value="importedAt">Import Date</option>
-                                </select>
-                                <button
-                                  onClick={() => setConcernTypeSortOrder(concernTypeSortOrder === 'asc' ? 'desc' : 'asc')}
-                                  className="p-1 hover:bg-gray-100 rounded transition-colors"
-                                  title={`Sort ${concernTypeSortOrder === 'asc' ? 'Descending' : 'Ascending'}`}
-                                >
-                                  {concernTypeSortOrder === 'asc' ? (
-                                    <ChevronDown className="h-4 w-4 text-gray-500" />
-                                  ) : (
-                                    <ChevronRight className="h-4 w-4 text-gray-500" />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Action Buttons */}
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                onClick={selectedConcernTypes.length === getSortedConcernTypes().length ? handleDeselectAllConcernTypes : handleSelectAllConcernTypes}
-                                className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
-                              >
-                                <Check className="h-4 w-4 mr-2" />
-                                {selectedConcernTypes.length === getSortedConcernTypes().length ? 'Deselect All' : 'Select All'}
-                              </button>
-                              {/* Show Export CSV button only for admin users */}
-                              {isAdmin && (
-                                <button
-                                  onClick={handleExportConcernTypesCSV}
-                                  className="bg-green-50 border border-green-200 hover:bg-green-100 text-green-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
-                                >
-                                  <Download className="h-4 w-4 mr-2" />
-                                  Export CSV
-                                </button>
-                              )}
-                              <button
-                                onClick={handleEditSelectedConcernTypes}
-                                disabled={selectedConcernTypes.length === 0}
-                                className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                <Edit className="h-4 w-4 mr-2" />
-                                Edit Selected ({selectedConcernTypes.length})
-                              </button>
-                              <button
-                                onClick={handleClearSelectedConcernTypes}
-                                disabled={selectedConcernTypes.length === 0}
-                                className="bg-orange-50 border border-orange-200 hover:bg-orange-100 text-orange-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                <X className="h-4 w-4 mr-2" />
-                                Clear Selected ({selectedConcernTypes.length})
-                              </button>
-                              {/* Show Clear All Data button only for admin users */}
-                              {isAdmin && (
-                                <button
-                                  onClick={handleClearConcernTypes}
-                                  className="bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 font-medium py-1 px-3 rounded-md transition-colors duration-200 flex items-center text-sm"
-                                >
-                                  <AlertTriangle className="h-4 w-4 mr-2" />
-                                  Clear All Data
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="p-4 md:p-6 pt-0">
+                      )}
+                    </CardHeader>
+                    <CardContent>
                       {isLoadingConcernTypes ? (
-                        <div className="text-center py-8 text-gray-500">
-                          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600 mx-auto mb-4"></div>
+                        <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                          <Loader2 className="mb-3 size-8 animate-spin text-primary" />
                           <p>Loading concern types from database...</p>
                         </div>
                       ) : importedConcernTypes.length === 0 ? (
-                        <div className="text-center py-8 text-gray-500">
-                          <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                          <p>No concern types imported yet</p>
-                          <p className="text-sm">Use the import form to add concern types</p>
-                        </div>
+                        <EmptyState
+                          icon={AlertTriangle}
+                          title="No concern types imported yet"
+                          description="Use the import form to add concern types"
+                        />
                       ) : (
-                        <div className="space-y-4 max-h-96 overflow-y-auto">
+                        <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
                           {/* Expand/Collapse All Controls */}
-                          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-200">
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={expandAllConcernTypeMunicipalities}
-                                className="text-xs px-2 py-1 bg-orange-100 text-orange-700 rounded hover:bg-orange-200 transition-colors"
-                              >
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <div className="flex items-center gap-1.5">
+                              <Button variant="secondary" size="xs" onClick={expandAllConcernTypeMunicipalities}>
                                 Expand All
-                              </button>
-                              <button
-                                onClick={collapseAllConcernTypeMunicipalities}
-                                className="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors"
-                              >
+                              </Button>
+                              <Button variant="ghost" size="xs" onClick={collapseAllConcernTypeMunicipalities}>
                                 Collapse All
-                              </button>
+                              </Button>
                             </div>
-                            <div className="text-xs text-gray-500">
+                            <div className="text-xs text-muted-foreground">
                               {Object.keys(getGroupedConcernTypes()).length} municipalities
                             </div>
                           </div>
@@ -6958,39 +6739,39 @@ Are you absolutely sure you want to proceed?`;
                               (municipality === activeMunicipalityTab || municipality === "All Municipalities");
 
                             return (
-                              <div key={municipality} className="border border-gray-200 rounded-lg overflow-hidden">
+                              <div key={municipality} className="overflow-hidden rounded-xl border">
                                 {/* Municipality Header */}
                                 <div
-                                  className={`px-4 py-3 cursor-pointer transition-colors ${isForCurrentMunicipality
-                                    ? 'bg-gradient-to-r from-orange-50 to-yellow-50 hover:from-orange-100 hover:to-yellow-100'
-                                    : 'bg-gradient-to-r from-orange-50 to-yellow-50 hover:from-orange-100 hover:to-yellow-100'
+                                  className={`cursor-pointer px-4 py-3 transition-colors ${isForCurrentMunicipality
+                                    ? 'bg-amber-50/60 hover:bg-amber-50'
+                                    : 'bg-slate-50/60 hover:bg-slate-100'
                                     }`}
                                   onClick={() => toggleConcernTypeMunicipality(municipality)}
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                      <AlertTriangle className={`h-5 w-5 ${isForCurrentMunicipality
-                                        ? 'text-orange-600'
-                                        : 'text-orange-500'
+                                  <div className="flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                      <AlertTriangle className={`size-4 shrink-0 ${isForCurrentMunicipality
+                                        ? 'text-amber-600'
+                                        : 'text-slate-400'
                                         }`} />
-                                      <div>
-                                        <div className="font-semibold text-gray-900">{municipality}</div>
-                                        <div className="text-sm text-gray-600">
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-slate-900">{municipality}</div>
+                                        <div className="text-xs text-muted-foreground">
                                           {concernTypes.length} concern type{concernTypes.length !== 1 ? 's' : ''}
                                           {isForCurrentMunicipality && (
-                                            <span className="ml-2 text-orange-600 font-medium">• Available for {activeMunicipalityTab}</span>
+                                            <span className="ml-2 font-medium text-amber-700">• Available for {activeMunicipalityTab}</span>
                                           )}
                                         </div>
                                       </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded-full">
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      <Badge variant="secondary" className="font-medium">
                                         {concernTypes[0]?.district || 'Unknown District'}
-                                      </span>
+                                      </Badge>
                                       {isExpanded ? (
-                                        <ChevronDown className="h-4 w-4 text-gray-500" />
+                                        <ChevronDown className="size-4 text-slate-400" />
                                       ) : (
-                                        <ChevronRight className="h-4 w-4 text-gray-500" />
+                                        <ChevronRight className="size-4 text-slate-400" />
                                       )}
                                     </div>
                                   </div>
@@ -6998,7 +6779,7 @@ Are you absolutely sure you want to proceed?`;
 
                                 {/* Concern Types List */}
                                 {isExpanded && (
-                                  <div className="bg-white">
+                                  <div className="divide-y bg-white">
                                     {concernTypes.map((type) => {
                                       const isForCurrentMunicipality = activeMunicipalityTab &&
                                         (type.municipality === activeMunicipalityTab || type.municipality === "All Municipalities");
@@ -7007,34 +6788,30 @@ Are you absolutely sure you want to proceed?`;
                                       return (
                                         <div
                                           key={type.id}
-                                          className={`flex items-center justify-between px-4 py-3 border-b border-gray-100 last:border-b-0 transition-colors duration-200 ${isSelected
-                                            ? 'bg-blue-50 border-l-4 border-l-blue-400'
+                                          className={`flex items-center justify-between gap-3 border-l-2 px-4 py-2.5 transition-colors ${isSelected
+                                            ? 'border-l-primary bg-blue-50/60'
                                             : isForCurrentMunicipality
-                                              ? 'bg-orange-50 border-l-4 border-l-orange-400'
-                                              : 'hover:bg-gray-50'
+                                              ? 'border-l-amber-400 bg-amber-50/40'
+                                              : 'border-l-transparent hover:bg-slate-50'
                                             }`}
                                         >
-                                          <div className="flex items-center gap-3">
+                                          <div className="flex min-w-0 items-center gap-3">
                                             <input
                                               id={`concern-type-${type.id}`}
                                               name={`concern-type-${type.id}`}
                                               type="checkbox"
                                               checked={isSelected}
                                               onChange={(e) => handleConcernTypeSelection(type.id, e.target.checked)}
-                                              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded text-sm !text-black caret-black"
+                                              className={CHECKBOX}
                                             />
-                                            <AlertTriangle className={`h-4 w-4 ${isForCurrentMunicipality
-                                              ? 'text-orange-600'
-                                              : 'text-orange-500'
-                                              }`} />
-                                            <div>
-                                              <div className="font-medium text-sm">{type.name}</div>
-                                              <div className="text-xs text-gray-600">
+                                            <div className="min-w-0">
+                                              <label htmlFor={`concern-type-${type.id}`} className="block cursor-pointer truncate text-sm font-medium text-slate-900">{type.name}</label>
+                                              <div className="text-xs text-muted-foreground">
                                                 {type.district}
                                               </div>
                                             </div>
                                           </div>
-                                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                                             {new Date(type.importedAt).toLocaleDateString()}
                                           </span>
                                         </div>
@@ -7047,203 +6824,194 @@ Are you absolutely sure you want to proceed?`;
                           })}
                         </div>
                       )}
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
                 </div>
               </div>
             )}
           </div>
-        </section>
+        </PageBody>
 
 
         {/* Weekly Reports Collection Modal */}
-        {showCollectionView && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto border border-gray-200">
-              <div className="p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
-                      <Database className="h-5 w-5 text-purple-600" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-gray-900">Weekly Reports Collection</h2>
-                      <p className="text-sm text-gray-600">View and manage all weekly reports stored in Firestore</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setShowCollectionView(false)}
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
-                  >
-                    <X className="h-5 w-5 text-gray-500" />
-                  </button>
+        <Dialog open={!!showCollectionView} onOpenChange={(open) => { if (!open) setShowCollectionView(false); }}>
+          <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-6xl">
+            <DialogHeader className="border-b p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                  <Database className="size-5" />
                 </div>
-
-                {/* Filters */}
-                <div className="p-3 mb-3">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">Month</label>
-                      <select
-                        value={selectedMonth}
-                        onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm !text-black caret-black"
-                      >
-                        <option value="">All Months</option>
-                        <option value="January">January</option>
-                        <option value="February">February</option>
-                        <option value="March">March</option>
-                        <option value="April">April</option>
-                        <option value="May">May</option>
-                        <option value="June">June</option>
-                        <option value="July">July</option>
-                        <option value="August">August</option>
-                        <option value="September">September</option>
-                        <option value="October">October</option>
-                        <option value="November">November</option>
-                        <option value="December">December</option>
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">Year</label>
-                      <select
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm !text-black caret-black"
-                      >
-                        <option value="">All Years</option>
-                        <option value="2024">2024</option>
-                        <option value="2025">2025</option>
-                        <option value="2026">2026</option>
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">Actions</label>
-                      <div className="space-y-2">
-                        <button
-                          onClick={() => {
-                            // Reload current weekly report data
-                            loadWeeklyReportData();
-                          }}
-                          disabled={isLoadingWeeklyReports}
-                          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-4 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
-                        >
-                          {isLoadingWeeklyReports ? (
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                          ) : (
-                            <CheckCircle className="w-4 h-4" />
-                          )}
-                          <span className="text-sm font-medium">Filter</span>
-                        </button>
-
-                        <button
-                          onClick={handleDeleteAllWeeklyReports}
-                          className="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
-                          title="Delete ALL weekly reports from ALL locations in Firestore"
-                        >
-                          <AlertTriangle className="w-4 h-4" />
-                          <span className="text-sm font-medium">Delete All Reports</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Collection Data */}
-                <div className="space-y-4">
-                  {isLoadingCollection ? (
-                    <div className="flex items-center justify-center py-8">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                      <span className="ml-3 text-gray-600">Loading collection data...</span>
-                    </div>
-                  ) : weeklyReportsCollection.length === 0 ? (
-                    <div className="text-center py-8">
-                      <Database className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                      <h3 className="text-lg font-medium text-gray-900 mb-2">No Reports Found</h3>
-                      <p className="text-gray-600">No weekly reports found in the collection with the current filters.</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-600">
-                          Showing {weeklyReportsCollection.length} report(s)
-                        </p>
-                      </div>
-
-                      {weeklyReportsCollection.map((report) => (
-                        <div key={report.id} className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-3 mb-2">
-                                <h3 className="text-lg font-semibold text-gray-900">
-                                  {report.selectedMonth} {report.selectedYear}
-                                </h3>
-                                <span className="px-2 py-1 bg-purple-100 text-purple-800 text-xs font-medium rounded-full">
-                                  {report.activeMunicipalityTab || 'All Municipalities'}
-                                </span>
-                              </div>
-
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
-                                <div>
-                                  <p className="text-sm text-gray-600">Created:</p>
-                                  <p className="text-sm font-medium text-gray-900">
-                                    {new Date(report.createdAt).toLocaleDateString()} {new Date(report.createdAt).toLocaleTimeString()}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-sm text-gray-600">Last Updated:</p>
-                                  <p className="text-sm font-medium text-gray-900">
-                                    {new Date(report.lastUpdated).toLocaleDateString()} {new Date(report.lastUpdated).toLocaleTimeString()}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-sm text-gray-600">Created By:</p>
-                                  <p className="text-sm font-medium text-gray-900">{report.createdBy}</p>
-                                </div>
-                              </div>
-
-                              <div className="mb-3">
-                                <p className="text-sm text-gray-600">Report Data Summary:</p>
-                                <div className="mt-1 text-sm text-gray-900">
-                                  {report.weeklyReportData && Object.keys(report.weeklyReportData).length > 0 ? (
-                                    <div className="flex flex-wrap gap-2">
-                                      {Object.entries(report.weeklyReportData).map(([date, entries]) => (
-                                        <span key={date} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
-                                          {date}: {Array.isArray(entries) ? entries.length : 0} entries
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <span className="text-gray-500">No data entries</span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="text-xs text-gray-500">
-                                ID: {report.id}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 ml-4">
-                              {/* Delete button temporarily disabled - function needs to be implemented */}
-                              {/* <button
-                              onClick={() => handleDeleteWeeklyReport(report.id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors duration-200"
-                              title="Delete Report"
-                            >
-                              <X className="h-4 w-4" />
-                            </button> */}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <div className="text-left">
+                  <DialogTitle className="text-lg">Weekly Reports Collection</DialogTitle>
+                  <DialogDescription>View and manage all weekly reports stored in Firestore</DialogDescription>
                 </div>
               </div>
+            </DialogHeader>
+
+            <div className="space-y-4 p-6">
+              {/* Filters */}
+              <div className="grid grid-cols-1 gap-3 rounded-xl border bg-slate-50/60 p-4 md:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="collection-month">Month</Label>
+                  <select
+                    id="collection-month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className={NATIVE_SELECT}
+                  >
+                    <option value="">All Months</option>
+                    <option value="January">January</option>
+                    <option value="February">February</option>
+                    <option value="March">March</option>
+                    <option value="April">April</option>
+                    <option value="May">May</option>
+                    <option value="June">June</option>
+                    <option value="July">July</option>
+                    <option value="August">August</option>
+                    <option value="September">September</option>
+                    <option value="October">October</option>
+                    <option value="November">November</option>
+                    <option value="December">December</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="collection-year">Year</Label>
+                  <select
+                    id="collection-year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className={NATIVE_SELECT}
+                  >
+                    <option value="">All Years</option>
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                    <option value="2026">2026</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Actions</Label>
+                  <div className="flex flex-col gap-2 sm:flex-row md:flex-col">
+                    <Button
+                      onClick={() => {
+                        // Reload current weekly report data
+                        loadWeeklyReportData();
+                      }}
+                      disabled={isLoadingWeeklyReports}
+                      className="w-full"
+                    >
+                      {isLoadingWeeklyReports ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <CheckCircle />
+                      )}
+                      Filter
+                    </Button>
+
+                    <Button
+                      variant="destructive"
+                      onClick={handleDeleteAllWeeklyReports}
+                      className="w-full"
+                      title="Delete ALL weekly reports from ALL locations in Firestore"
+                    >
+                      <AlertTriangle />
+                      Delete All Reports
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Collection Data */}
+              <div className="space-y-4">
+                {isLoadingCollection ? (
+                  <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                    <Loader2 className="mr-2 size-5 animate-spin text-primary" />
+                    Loading collection data...
+                  </div>
+                ) : weeklyReportsCollection.length === 0 ? (
+                  <EmptyState
+                    icon={Database}
+                    title="No Reports Found"
+                    description="No weekly reports found in the collection with the current filters."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {weeklyReportsCollection.length} report(s)
+                    </p>
+
+                    {weeklyReportsCollection.map((report) => (
+                      <div key={report.id} className="rounded-xl border bg-white p-4 transition-shadow hover:shadow-card">
+                        <div className="flex items-start justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-3 flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-semibold text-slate-900">
+                                {report.selectedMonth} {report.selectedYear}
+                              </h3>
+                              <ToneBadge tone="blue">
+                                {report.activeMunicipalityTab || 'All Municipalities'}
+                              </ToneBadge>
+                            </div>
+
+                            <div className="mb-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+                              <div>
+                                <p className="text-xs text-muted-foreground">Created:</p>
+                                <p className="text-sm font-medium text-slate-900">
+                                  {new Date(report.createdAt).toLocaleDateString()} {new Date(report.createdAt).toLocaleTimeString()}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-muted-foreground">Last Updated:</p>
+                                <p className="text-sm font-medium text-slate-900">
+                                  {new Date(report.lastUpdated).toLocaleDateString()} {new Date(report.lastUpdated).toLocaleTimeString()}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-muted-foreground">Created By:</p>
+                                <p className="text-sm font-medium text-slate-900">{report.createdBy}</p>
+                              </div>
+                            </div>
+
+                            <div className="mb-3">
+                              <p className="text-xs text-muted-foreground">Report Data Summary:</p>
+                              <div className="mt-1 text-sm text-slate-900">
+                                {report.weeklyReportData && Object.keys(report.weeklyReportData).length > 0 ? (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {Object.entries(report.weeklyReportData).map(([date, entries]) => (
+                                      <Badge key={date} variant="secondary" className="font-medium">
+                                        {date}: {Array.isArray(entries) ? entries.length : 0} entries
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground">No data entries</span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="text-xs text-muted-foreground">
+                              ID: {report.id}
+                            </div>
+                          </div>
+
+                          <div className="ml-4 flex items-center gap-2">
+                            {/* Delete button temporarily disabled - function needs to be implemented */}
+                            {/* <button
+                            onClick={() => handleDeleteWeeklyReport(report.id)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors duration-200"
+                            title="Delete Report"
+                          >
+                            <X className="h-4 w-4" />
+                          </button> */}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          </DialogContent>
+        </Dialog>
         <NotificationContainer notifications={notifications} onRemove={removeNotification} />
 
         {/* Photo Upload Dialog */}
@@ -7258,14 +7026,14 @@ Are you absolutely sure you want to proceed?`;
 
               return (
                 <>
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2 pr-8">
 
                     <div className="flex-1">
                       <DialogHeader>
-                        <DialogTitle className="text-2xl font-bold text-gray-900">
+                        <DialogTitle className="text-lg">
                           {isEditingExistingPhotos ? 'Edit Before & After Photos' : 'Upload Before & After Photos'}
                         </DialogTitle>
-                        <DialogDescription className="text-gray-600">
+                        <DialogDescription>
                           {isEditingExistingPhotos
                             ? isAdminPhotoEdit
                               ? 'Remove, replace, or add photos then save your changes.'
@@ -7274,59 +7042,64 @@ Are you absolutely sure you want to proceed?`;
                         </DialogDescription>
                       </DialogHeader>
                     </div>
-                    <button
+                    <Button
+                      variant="outline"
+                      size="icon"
                       onClick={() => setShowInstructionsModal(true)}
-                      className="mt-[0.66rem] flex items-center px-2 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors font-medium text-sm flex-shrink-0 mr-2"
+                      className="shrink-0"
                       title="View Quick Instructions"
                     >
-
-                      <HelpCircle className="w-4 h-4" />
-                    </button>
+                      <HelpCircle />
+                    </Button>
                   </div>
 
                   {/* Paired Photo Upload - Multiple Rows */}
                   <div className="space-y-4">
                     {/* Photo Rows */}
-                    <div className="space-y-4 max-h-[500px] overflow-y-auto border rounded-lg p-4 bg-gray-50">
+                    <div className="max-h-[500px] space-y-4 overflow-y-auto rounded-xl border bg-slate-50/60 p-4">
                       {photoRows.map((row, rowIndex) => (
-                        <div key={row.id} className="bg-white rounded-lg border-2 border-gray-300 p-4">
+                        <div key={row.id} className="rounded-xl border bg-white p-4 shadow-card">
                           {/* Row Header */}
-                          <div className="flex items-center justify-between mb-4 pb-3 border-b">
+                          <div className="mb-4 flex items-center justify-between border-b pb-3">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-gray-700">Row {rowIndex + 1}</span>
+                              <span className="text-sm font-semibold text-slate-700">Row {rowIndex + 1}</span>
                             </div>
                             {photoRows.length > 1 && isAdminPhotoEdit && (
-                              <button
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => {
                                   setPhotoRows(photoRows.filter(r => r.id !== row.id));
                                 }}
-                                className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                                className="size-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                                 title="Delete this row"
                               >
-                                <X className="w-4 h-4" />
-                              </button>
+                                <X />
+                              </Button>
                             )}
                           </div>
 
                           {/* Row Content - Before and After side by side */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             {/* Before Photos */}
-                            <div className="bg-blue-50 rounded-lg border-2 border-blue-200 p-3 min-h-[260px]">
+                            <div className="min-h-[260px] rounded-lg border border-blue-200 bg-blue-50/50 p-3">
 
-                              <div className="flex items-center gap-2 mb-3">
-                                <div className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-bold">B</div>
-                                <label className="text-xs font-semibold text-blue-700">Before Photos</label>
+                              <div className="mb-3 flex items-center gap-2">
+                                <div className="flex size-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">B</div>
+                                <Label className="text-xs font-semibold text-blue-700">Before Photos</Label>
                               </div>
                               <div className="space-y-2">
                                 {row.beforePreviews.length > 0 && (
                                   <div className="grid grid-cols-2 gap-2">
                                     {row.beforePreviews.map((preview, index) => (
-                                      <div key={index} className="relative aspect-square border-2 border-blue-300 rounded-lg overflow-hidden bg-gray-100 group">
+                                      <div key={index} className="group relative aspect-square overflow-hidden rounded-lg border border-blue-200 bg-slate-100">
                                         <img src={preview} alt={`Before ${index + 1}`} className="w-full h-full object-cover" />
-                                        <div className="absolute top-1 right-1 bg-blue-500 text-white px-1.5 py-0.5 rounded text-xs font-medium">{index + 1}</div>
+                                        <div className="absolute right-1 top-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{index + 1}</div>
                                         {(isAdminPhotoEdit || !isUrlPreview(preview)) && (
-                                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <button
+                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 opacity-0 transition-opacity group-hover:opacity-100">
+                                            <Button
+                                              variant="destructive"
+                                              size="icon-sm"
                                               onClick={() => {
                                                 const newRows = photoRows.map(r => {
                                                   if (r.id !== row.id) return r;
@@ -7352,10 +7125,11 @@ Are you absolutely sure you want to proceed?`;
                                                 });
                                                 setPhotoRows(newRows);
                                               }}
-                                              className="px-1.5 py-0.5 bg-red-600 text-white rounded hover:bg-red-700 transition-colors flex items-center gap-1 text-xs"
+                                              className="size-7"
+                                              aria-label="Remove photo"
                                             >
-                                              <X className="w-2.5 h-2.5" />
-                                            </button>
+                                              <X />
+                                            </Button>
                                           </div>
                                         )}
                                       </div>
@@ -7364,10 +7138,10 @@ Are you absolutely sure you want to proceed?`;
                                 )}
                                 <label
                                   htmlFor={`before-photo-input-${row.id}`}
-                                  className="aspect-square border-2 border-dashed border-blue-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-100 transition-all"
+                                  className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-blue-200 bg-white transition-colors hover:border-blue-400 hover:bg-blue-50"
                                 >
-                                  <Plus className="w-5 h-5 text-blue-400 mb-1" />
-                                  <span className="text-xs font-medium text-blue-600">+ Add 1 or more photos</span>
+                                  <ImagePlus className="mb-1 size-5 text-blue-500" />
+                                  <span className="text-xs font-medium text-blue-700">Add 1 or more photos</span>
                                 </label>
                                 <input
                                   type="file"
@@ -7410,22 +7184,24 @@ Are you absolutely sure you want to proceed?`;
                             </div>
 
                             {/* After Photos */}
-                            <div className="bg-green-50 rounded-lg border-2 border-green-200 p-3 min-h-[260px]">
+                            <div className="min-h-[260px] rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
 
-                              <div className="flex items-center gap-2 mb-3">
-                                <div className="w-4 h-4 bg-green-500 rounded-full flex items-center justify-center text-white text-xs font-bold">A</div>
-                                <label className="text-xs font-semibold text-green-700">After Photos</label>
+                              <div className="mb-3 flex items-center gap-2">
+                                <div className="flex size-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">A</div>
+                                <Label className="text-xs font-semibold text-emerald-700">After Photos</Label>
                               </div>
                               <div className="space-y-2">
                                 {row.afterPreviews.length > 0 && (
                                   <div className="grid grid-cols-2 gap-2">
                                     {row.afterPreviews.map((preview, index) => (
-                                      <div key={index} className="relative aspect-square border-2 border-green-300 rounded-lg overflow-hidden bg-gray-100 group">
+                                      <div key={index} className="group relative aspect-square overflow-hidden rounded-lg border border-emerald-200 bg-slate-100">
                                         <img src={preview} alt={`After ${index + 1}`} className="w-full h-full object-cover" />
-                                        <div className="absolute top-1 right-1 bg-green-500 text-white px-1.5 py-0.5 rounded text-xs font-medium">{index + 1}</div>
+                                        <div className="absolute right-1 top-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{index + 1}</div>
                                         {(isAdminPhotoEdit || !isUrlPreview(preview)) && (
-                                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <button
+                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 opacity-0 transition-opacity group-hover:opacity-100">
+                                            <Button
+                                              variant="destructive"
+                                              size="icon-sm"
                                               onClick={() => {
                                                 const newRows = photoRows.map(r => {
                                                   if (r.id !== row.id) return r;
@@ -7451,10 +7227,11 @@ Are you absolutely sure you want to proceed?`;
                                                 });
                                                 setPhotoRows(newRows);
                                               }}
-                                              className="px-1.5 py-0.5 bg-red-600 text-white rounded hover:bg-red-700 transition-colors flex items-center gap-1 text-xs"
+                                              className="size-7"
+                                              aria-label="Remove photo"
                                             >
-                                              <X className="w-2.5 h-2.5" />
-                                            </button>
+                                              <X />
+                                            </Button>
                                           </div>
                                         )}
                                       </div>
@@ -7463,9 +7240,9 @@ Are you absolutely sure you want to proceed?`;
                                 )}
                                 <label
                                   htmlFor={`after-photo-input-${row.id}`}
-                                  className={`aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center transition-all ${row.beforePreviews.length > 0
-                                    ? 'cursor-pointer border-green-300 hover:border-green-500 hover:bg-green-100'
-                                    : 'cursor-not-allowed border-gray-300 bg-gray-100 opacity-50'
+                                  className={`flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${row.beforePreviews.length > 0
+                                    ? 'cursor-pointer border-emerald-200 bg-white hover:border-emerald-400 hover:bg-emerald-50'
+                                    : 'cursor-not-allowed border-slate-200 bg-slate-100 opacity-50'
                                     }`}
                                   onClick={(e) => {
                                     if (row.beforePreviews.length === 0) {
@@ -7474,8 +7251,8 @@ Are you absolutely sure you want to proceed?`;
                                     }
                                   }}
                                 >
-                                  <Plus className="w-5 h-5 text-green-400 mb-1" />
-                                  <span className="text-xs font-medium text-green-600">+ Add 1 or more photos</span>
+                                  <ImagePlus className="mb-1 size-5 text-emerald-500" />
+                                  <span className="text-xs font-medium text-emerald-700">Add 1 or more photos</span>
                                 </label>
                                 <input
                                   type="file"
@@ -7528,12 +7305,13 @@ Are you absolutely sure you want to proceed?`;
 
                   {/* Action Taken Section - Only show when both before and after photos exist */}
                   {(photoRows.some(row => row.beforePreviews.length > 0) && photoRows.some(row => row.afterPreviews.length > 0)) && (
-                    <div className="mt-4 border-t pt-4">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        <MessageSquare className="w-4 h-4 inline mr-1" />
-                        Action Taken <span className="text-red-500">*</span>
-                      </label>
-                      <textarea
+                    <div className="space-y-2 border-t pt-4">
+                      <Label htmlFor="photo-action-taken" className="text-sm font-semibold text-slate-900">
+                        <MessageSquare className="size-4 text-slate-500" />
+                        Action Taken <span className="text-rose-500">*</span>
+                      </Label>
+                      <Textarea
+                        id="photo-action-taken"
                         value={currentPhotoEntry?.entry?.remarks || ''}
                         onChange={(e) => {
                           if (currentPhotoEntry) {
@@ -7557,54 +7335,53 @@ Are you absolutely sure you want to proceed?`;
                         }}
                         placeholder="Add any additional notes or action taken about this concern..."
                         rows={3}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none text-sm !text-black caret-black placeholder:text-gray-400"
+                        className="resize-none text-sm"
                         required
                       />
-                      <p className="text-xs text-gray-500 mt-1">Required: Please add action taken after uploading after photos</p>
+                      <p className="text-xs text-muted-foreground">Required: Please add action taken after uploading after photos</p>
                     </div>
                   )}
 
-                  <DialogFooter className="mt-6 flex items-center gap-3">
-                    <button
+                  <DialogFooter className="flex-row items-center gap-2 sm:justify-between">
+                    <Button
+                      variant="outline"
                       onClick={() => {
                         const newId = Math.max(...photoRows.map(r => r.id), 0) + 1;
                         setPhotoRows([...photoRows, { id: newId, beforePhotos: [], afterPhotos: [], beforePreviews: [], afterPreviews: [] }]);
                       }}
-                      className="px-5 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg flex items-center gap-2 transition-colors font-medium"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus />
                       Add Row
-                    </button>
-                    <div className="flex gap-3 ml-auto">
-                      <button
+                    </Button>
+                    <div className="ml-auto flex gap-2">
+                      <Button
+                        variant="outline"
                         onClick={() => setShowPhotoUploadDialog(false)}
-                        className="px-5 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
                         disabled={isUploadingPhotos}
                       >
                         Cancel
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={handleUploadPhotos}
                         disabled={isUploadingPhotos || isCompressingPhotos || !canSavePhotos}
-                        className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed transition-all flex items-center gap-2 font-medium shadow-lg"
                       >
                         {isCompressingPhotos ? (
                           <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                            <Loader2 className="animate-spin" />
                             Compressing...
                           </>
                         ) : isUploadingPhotos ? (
                           <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                            <Loader2 className="animate-spin" />
                             {isEditingExistingPhotos ? 'Saving...' : 'Uploading...'}
                           </>
                         ) : (
                           <>
-                            {isEditingExistingPhotos ? <Save className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
+                            {isEditingExistingPhotos ? <Save /> : <Upload />}
                             {isEditingExistingPhotos ? 'Save Changes' : 'Upload Photos'}
                           </>
                         )}
-                      </button>
+                      </Button>
                     </div>
                   </DialogFooter>
                 </>
@@ -7617,7 +7394,7 @@ Are you absolutely sure you want to proceed?`;
         <Dialog open={showPhotoViewDialog} onOpenChange={setShowPhotoViewDialog}>
           <DialogContent className="sm:max-w-[800px]">
             <DialogHeader>
-              <DialogTitle>Before & After Photos</DialogTitle>
+              <DialogTitle className="text-lg">Before & After Photos</DialogTitle>
               <DialogDescription>
                 View the before and after photos for this entry.
               </DialogDescription>
@@ -7625,19 +7402,19 @@ Are you absolutely sure you want to proceed?`;
 
             {/* Fixed Header Section - Barangay and Municipality */}
             {viewingPhotos?.barangay && (
-              <div className="grid grid-cols-2 gap-4 mb-4">
+              <div className="grid grid-cols-2 gap-3">
                 {/* Barangay - Left Side */}
-                <div className="bg-purple-50 border border-purple-200 rounded-md p-3">
-                  <p className="text-xs font-semibold text-purple-700 mb-1">Barangay</p>
-                  <p className="text-sm text-gray-800 font-medium">
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">Barangay</p>
+                  <p className="text-sm font-semibold text-slate-900">
                     {viewingPhotos.barangay.split(',')[0].trim()}
                   </p>
                 </div>
 
                 {/* Municipality - Right Side */}
-                <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-                  <p className="text-xs font-semibold text-blue-700 mb-1">Municipality</p>
-                  <p className="text-sm text-gray-800 font-medium">
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">Municipality</p>
+                  <p className="text-sm font-semibold text-slate-900">
                     {viewingPhotos.barangay.includes(',') ? `${viewingPhotos.barangay.split(',')[1].trim().toUpperCase()}, BATAAN` : 'N/A'}
                   </p>
                 </div>
@@ -7645,15 +7422,15 @@ Are you absolutely sure you want to proceed?`;
             )}
 
             {/* Scrollable Photos Section */}
-            <div className="max-h-[500px] overflow-y-auto border-t border-b space-y-6 p-4">
+            <div className="max-h-[500px] space-y-4 overflow-y-auto rounded-xl border bg-slate-50/60 p-4">
               {/* Display photos by row if available */}
               {viewingPhotos?.rows && viewingPhotos.rows.length > 0 ? (
                 viewingPhotos.rows.map((row, rowIndex) => (
-                  <div key={rowIndex} className="border-2 border-gray-300 rounded-lg p-4 bg-gray-50">
-                    <div className="mb-4 pb-2 border-b">
-                      <h3 className="text-sm font-semibold text-gray-700">Row {rowIndex + 1}</h3>
+                  <div key={rowIndex} className="rounded-xl border bg-white p-4">
+                    <div className="mb-4 border-b pb-2">
+                      <h3 className="text-sm font-semibold text-slate-700">Row {rowIndex + 1}</h3>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       {/* Before Photos for this row */}
                       {row.before && Array.isArray(row.before) && row.before.length > 0 && (
                         <PhotoCarousel
@@ -7676,7 +7453,7 @@ Are you absolutely sure you want to proceed?`;
                 ))
               ) : (
                 // Fallback for old format (backward compatibility)
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   {/* Before Photos Carousel */}
                   {viewingPhotos?.before && Array.isArray(viewingPhotos.before) && viewingPhotos.before.length > 0 && (
                     <PhotoCarousel
@@ -7699,12 +7476,12 @@ Are you absolutely sure you want to proceed?`;
             </div>
 
             {/* Fixed Footer Section - Concern Type and Action Taken */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {/* Concern Type - Left Side */}
               {viewingPhotos?.concernType && (
-                <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-                  <p className="text-xs font-semibold text-blue-700 mb-1">Concern Type</p>
-                  <p className="text-sm text-gray-800">{viewingPhotos.concernType}</p>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+                  <p className="mb-1 text-xs font-semibold text-amber-700">Concern Type</p>
+                  <p className="text-sm text-slate-800">{viewingPhotos.concernType}</p>
                 </div>
               )}
 
@@ -7713,104 +7490,98 @@ Are you absolutely sure you want to proceed?`;
                 (viewingPhotos?.after && Array.isArray(viewingPhotos.after) && viewingPhotos.after.length > 0) ||
                 (viewingPhotos?.rows && viewingPhotos.rows.some(row => row.after && Array.isArray(row.after) && row.after.length > 0))
               ) && (
-                  <div className="bg-green-50 border border-green-200 rounded-md p-3">
-                    <p className="text-xs font-semibold text-green-700 mb-1">Action Taken</p>
-                    <p className="text-sm text-gray-800 whitespace-pre-wrap">{viewingPhotos.remarks}</p>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                    <p className="mb-1 text-xs font-semibold text-emerald-700">Action Taken</p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-800">{viewingPhotos.remarks}</p>
                   </div>
                 )}
             </div>
 
             <DialogFooter>
-              <button
-                onClick={() => setShowPhotoViewDialog(false)}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors"
-              >
+              <Button variant="outline" onClick={() => setShowPhotoViewDialog(false)}>
                 Close
-              </button>
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Action Taken Entries Modal */}
         <Dialog open={showActionTakenModal} onOpenChange={setShowActionTakenModal}>
-          <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-2xl">
-                <CheckCircle className="h-6 w-6 text-green-600" />
-                Mga May Action Taken (with After Photos)
-              </DialogTitle>
-              <DialogDescription>
-                List of all entries na may action taken at may after photos
-                {activeMunicipalityTab && (
-                  <span className="block mt-1 text-blue-600 font-medium">
-                    {activeMunicipalityTab} — Overall Average: {getCriteriaOverallPercentage()}%
-                  </span>
-                )}
-              </DialogDescription>
+          <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-[900px]">
+            <DialogHeader className="border-b p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+                  <CheckCircle className="size-5" />
+                </div>
+                <div className="text-left">
+                  <DialogTitle className="text-lg">Mga May Action Taken (with After Photos)</DialogTitle>
+                  <DialogDescription>
+                    List of all entries na may action taken at may after photos
+                    {activeMunicipalityTab && (
+                      <span className="mt-1 block font-medium text-primary">
+                        {activeMunicipalityTab} — Overall Average: {getCriteriaOverallPercentage()}%
+                      </span>
+                    )}
+                  </DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
 
-            <div className="space-y-4 py-4">
+            <div className="space-y-3 p-6">
               {getActionTakenCount().entries.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="inline-flex items-center justify-center h-16 w-16 rounded-full bg-gray-100 mb-4">
-                    <CheckCircle className="h-8 w-8 text-gray-400" />
-                  </div>
-                  <p className="text-gray-500">Walang entries na may action taken at after photos</p>
-                </div>
+                <EmptyState icon={CheckCircle} title="Walang entries na may action taken at after photos" />
               ) : (
                 getActionTakenCount().entries.map(({ date, entry, entryIndex, afterPhotosCount }) => (
-                  <div key={`${date}-${entryIndex}`} className="border border-gray-200 rounded-lg p-4 bg-white hover:shadow-md transition-shadow">
+                  <div key={`${date}-${entryIndex}`} className="rounded-xl border bg-white p-4 transition-shadow hover:shadow-card">
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 space-y-2">
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
-                          <Clock className="h-4 w-4" />
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Clock className="size-3.5" />
                           <span className="font-medium">{date}</span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                           <div>
-                            <p className="text-xs text-gray-500 font-medium">Barangay</p>
-                            <p className="text-sm font-semibold text-gray-900">{entry.barangay || 'N/A'}</p>
+                            <p className="text-xs font-medium text-muted-foreground">Barangay</p>
+                            <p className="text-sm font-semibold text-slate-900">{entry.barangay || 'N/A'}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-gray-500 font-medium">Concern Type</p>
-                            <p className="text-sm font-semibold text-orange-600">{entry.concernType || 'N/A'}</p>
+                            <p className="text-xs font-medium text-muted-foreground">Concern Type</p>
+                            <p className="text-sm font-semibold text-amber-700">{entry.concernType || 'N/A'}</p>
                           </div>
                         </div>
 
-                        <div className="bg-green-50 border border-green-200 rounded-md p-3">
-                          <p className="text-xs font-semibold text-green-700 mb-1">Action Taken</p>
-                          <p className="text-sm text-gray-800">{entry.actionTaken}</p>
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                          <p className="mb-1 text-xs font-semibold text-emerald-700">Action Taken</p>
+                          <p className="text-sm text-slate-800">{entry.actionTaken}</p>
                         </div>
 
                         {entry.remarks && (
-                          <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-                            <p className="text-xs font-semibold text-blue-700 mb-1">Remarks</p>
-                            <p className="text-sm text-gray-800">{entry.remarks}</p>
+                          <div className="rounded-lg border bg-slate-50 p-3">
+                            <p className="mb-1 text-xs font-semibold text-slate-600">Remarks</p>
+                            <p className="text-sm text-slate-800">{entry.remarks}</p>
                           </div>
                         )}
 
                         {entry.photos && (
-                          <div className="pt-2">
+                          <div className="pt-1">
                             <div className="flex items-center gap-2">
-                              <p className="text-xs text-gray-500 font-medium">After Photos:</p>
-                              <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full font-bold text-sm">
-                                {afterPhotosCount}
-                              </span>
+                              <p className="text-xs font-medium text-muted-foreground">After Photos:</p>
+                              <ToneBadge tone="emerald">{afterPhotosCount}</ToneBadge>
                             </div>
-                            <div className="flex gap-2 text-xs mt-1 flex-wrap">
+                            <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                               {/* New format: rows structure */}
                               {entry.photos.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.map((row, rowIndex) => (
-                                <div key={rowIndex} className="flex gap-2">
+                                <div key={rowIndex} className="flex gap-1.5">
                                   {row.before && Array.isArray(row.before) && row.before.length > 0 && (
-                                    <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded">
+                                    <ToneBadge tone="blue">
                                       Row {rowIndex + 1}: {row.before.length} before
-                                    </span>
+                                    </ToneBadge>
                                   )}
                                   {row.after && Array.isArray(row.after) && row.after.length > 0 && (
-                                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded">
+                                    <ToneBadge tone="emerald">
                                       {row.after.length} after
-                                    </span>
+                                    </ToneBadge>
                                   )}
                                 </div>
                               ))}
@@ -7818,14 +7589,14 @@ Are you absolutely sure you want to proceed?`;
                               {!entry.photos.rows && (
                                 <>
                                   {entry.photos.before && (
-                                    <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded">
+                                    <ToneBadge tone="blue">
                                       1 before
-                                    </span>
+                                    </ToneBadge>
                                   )}
                                   {entry.photos.after && (
-                                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded">
+                                    <ToneBadge tone="emerald">
                                       {Array.isArray(entry.photos.after) ? entry.photos.after.length : 1} after
-                                    </span>
+                                    </ToneBadge>
                                   )}
                                 </>
                               )}
@@ -7835,7 +7606,8 @@ Are you absolutely sure you want to proceed?`;
                       </div>
 
                       <div className="flex flex-col gap-2">
-                        <button
+                        <Button
+                          size="sm"
                           onClick={() => {
                             // Handle both photo formats
                             const photoData = entry.photos || {};
@@ -7856,24 +7628,24 @@ Are you absolutely sure you want to proceed?`;
                             setShowPhotoViewDialog(true);
                             setShowActionTakenModal(false);
                           }}
-                          className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors flex items-center gap-2 text-sm"
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye />
                           View Photos
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             // Copy to clipboard
                             const text = `Date: ${date}\nBarangay: ${entry.barangay}\nConcern: ${entry.concernType}\nAction Taken: ${entry.actionTaken}${entry.remarks ? `\nRemarks: ${entry.remarks}` : ''}`;
                             navigator.clipboard.writeText(text);
                             toast.success('Copied to clipboard!');
                           }}
-                          className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md transition-colors flex items-center gap-2 text-sm"
                           title="Copy details"
                         >
-                          <Copy className="h-4 w-4" />
-                        </button>
+                          <Copy />
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -7881,88 +7653,56 @@ Are you absolutely sure you want to proceed?`;
               )}
             </div>
 
-            <DialogFooter className="border-t pt-4">
-              <div className="flex items-center justify-between w-full">
-                <div className="text-sm text-gray-600">
-                  <span className="font-bold text-gray-900">{getActionTakenCount().entryCount}</span> entries •
-                  <span className="font-bold text-green-700 ml-1">{getActionTakenCount().count}</span> after photos
-                </div>
-                <button
-                  onClick={() => setShowActionTakenModal(false)}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors"
-                >
-                  Close
-                </button>
+            <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
+              <div className="text-sm text-muted-foreground">
+                <span className="font-semibold text-slate-900">{getActionTakenCount().entryCount}</span> entries •
+                <span className="ml-1 font-semibold text-emerald-700">{getActionTakenCount().count}</span> after photos
               </div>
+              <Button variant="outline" onClick={() => setShowActionTakenModal(false)}>
+                Close
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Instructions Modal */}
         <Dialog open={showInstructionsModal} onOpenChange={setShowInstructionsModal}>
-          <DialogContent className="sm:max-w-[420px]">
+          <DialogContent className="sm:max-w-[440px]">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-bold text-gray-900">Quick Instructions</DialogTitle>
-              <DialogDescription className="text-gray-600">
+              <DialogTitle className="text-lg">Quick instructions</DialogTitle>
+              <DialogDescription>
                 Step-by-step guide for uploading before and after photos
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 max-h-[500px] overflow-y-auto">
-              <div className="flex gap-3">
-                <div className="flex-shrink-0">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-blue-500 text-white font-bold text-sm">1</div>
+            <div className="max-h-[500px] space-y-3 overflow-y-auto">
+              {[
+                { n: 1, title: 'Before Photo', text: 'Capture the situation/area BEFORE taking action' },
+                { n: 2, title: 'After Photo', text: 'Capture the same area AFTER action completed' },
+                { n: 3, title: 'Multiple Rows', text: 'Click "Add Row" to upload photos for different areas/concerns' },
+                { n: 4, title: 'Action Taken', text: 'Describe what action was taken (required when after photos exist)' },
+              ].map((step) => (
+                <div key={step.n} className="flex gap-3 rounded-xl border p-3">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">{step.n}</div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-slate-900">{step.title}</h4>
+                    <p className="text-sm text-muted-foreground">{step.text}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900">Before Photo</h4>
-                  <p className="text-sm text-gray-600">Capture the situation/area BEFORE taking action</p>
-                </div>
-              </div>
+              ))}
 
-              <div className="flex gap-3">
-                <div className="flex-shrink-0">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-green-500 text-white font-bold text-sm">2</div>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900">After Photo</h4>
-                  <p className="text-sm text-gray-600">Capture the same area AFTER action completed</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <div className="flex-shrink-0">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-purple-500 text-white font-bold text-sm">3</div>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900">Multiple Rows</h4>
-                  <p className="text-sm text-gray-600">Click "Add Row" to upload photos for different areas/concerns</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <div className="flex-shrink-0">
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-orange-500 text-white font-bold text-sm">4</div>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900">Action Taken</h4>
-                  <p className="text-sm text-gray-600">Describe what action was taken (required when after photos exist)</p>
-                </div>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-sm text-blue-900">
-                  <strong>💡 Tips:</strong> Photos auto-compress to under 2MB • Upload both before & after for complete documentation
+              <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                <Lightbulb className="mt-0.5 size-4 shrink-0 text-blue-600" />
+                <p>
+                  <strong className="font-semibold">Tips:</strong> Photos auto-compress to under 2MB • Upload both before & after for complete documentation
                 </p>
               </div>
             </div>
 
             <DialogFooter>
-              <button
-                onClick={() => setShowInstructionsModal(false)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-              >
+              <Button onClick={() => setShowInstructionsModal(false)}>
                 Got it!
-              </button>
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
