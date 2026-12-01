@@ -9,6 +9,16 @@
 
 export const CHANGELOG = [
   {
+    version: "3.2.1",
+    date: "2026-12-01",
+    title: "Paste from Viber fixes",
+    changes: [
+      { type: "fixed", text: "Paste from Viber now works on the live site: messages copied with special line breaks are read correctly, so every field fills in." },
+      { type: "improved", text: "Warrant of arrest / wanted person operations are classified as \"Other\" instead of a wrong department." },
+      { type: "improved", text: "The signature at the end of a report (name and rank) goes to Other information as \"Reported by\" instead of inside How." },
+    ],
+  },
+  {
     version: "3.2.0",
     date: "2026-12-01",
     title: "Paste incident reports from Viber",

@@ -138,6 +138,8 @@ export function detectIncidentType(whatText, fullText = "", incidentTypes = []) 
       if (/\b(accident|collision|crash|incident)\b/.test(t)) return pick("Traffic Accident");
     }
     const rules = [
+      // Warrant service / manhunt operations have no own department → "Other (…)"
+      [/\b(wanted\s+persons?|most\s+wanted|warrants?\s+of\s+arrest|service\s+of\s+(a\s+)?warrant|oplan\s+galugad|manhunt)\b/, "Other"],
       [/\b(carnap\w*)\b/, "Carnapping"],
       [/\b(robbery|robbed|hold[\s-]?up)\b/, "Robbery"],
       [/\b(theft|stole|stolen|snatch\w*)\b/, "Theft"],
@@ -205,8 +207,36 @@ export function toIsoDate(whenText) {
  *   district, link). Only detected keys are present.
  */
 export function parseViberReport(text, { incidentTypes = [], actionTypes = [] } = {}) {
-  const raw = String(text || "").replace(/\r\n?/g, "\n");
-  const lines = raw.split("\n");
+  // Normalise every kind of line break. Text copied from Viber/browsers on some devices uses
+  // Unicode line/paragraph separators (U+2028/U+2029) instead of "\n" — without this the
+  // whole message is read as one line and no labels are found.
+  const raw = String(text || "")
+    .replace(/\r\n?|[\u2028\u2029\u0085\u000B\u000C]/g, "\n")
+    .replace(/[\u00A0\u2007\u202F]/g, " "); // non-breaking spaces -> normal spaces
+  let lines = raw.split("\n");
+
+  // Strip a trailing signature block, e.g. "JESS B MENDEZ" / "Police Brigadier General",
+  // so it doesn't end up inside HOW / ACTION TAKEN. It is kept in "Other information".
+  let signature = "";
+  {
+    let end = lines.length;
+    while (end > 0 && !cleanLine(lines[end - 1])) end--;
+    let start = end;
+    while (start > 0 && cleanLine(lines[start - 1])) start--;
+    const block = lines.slice(start, end).map(cleanLine);
+    const RANK_RE = /\b(police|pnp|brigadier|general|colonel|lieutenant|major|captain|commander|director|chief|superintendent|inspector|sergeant|corporal|patrolman|patrolwoman|p?bgen|p?col|p?ltcol|p?maj|p?cpt|p?lt|pssg|pmsg|psmsg|pcpl|pat|sgd\.?|signed|officer[-\s]in[-\s]charge|oic|acting|chief\s+of\s+police|cop)\b/i;
+    const looksLikeSignature =
+      start > 0 &&
+      block.length >= 1 && block.length <= 3 &&
+      block.every((l) => l.length <= 60 && !matchLabel(l) && !/[.!?]$/.test(l.replace(/\b[A-Z]\.$/, ""))) &&
+      // first line is a NAME in capitals, e.g. "JESS B MENDEZ" or "PCOL JUAN A. DELA CRUZ"
+      /^[A-ZÑ][A-ZÑ.'\-]*(\s+[A-ZÑ][A-ZÑ.'\-]*){1,4}$/.test(block[0]) &&
+      block.some((l) => RANK_RE.test(l));
+    if (looksLikeSignature) {
+      signature = block.join(", ");
+      lines = lines.slice(0, start);
+    }
+  }
   const sections = {};
   const order = [];
   let current = null;
@@ -251,6 +281,9 @@ export function parseViberReport(text, { incidentTypes = [], actionTypes = [] } 
     if (get("action")) fields.actionDescription = get("action");
     if (getLine("assigned")) fields.assignedOfficer = getLine("assigned");
     if (get("other")) fields.followUpNotes = get("other");
+    if (signature) {
+      fields.followUpNotes = [fields.followUpNotes, `Reported by: ${signature}`].filter(Boolean).join("\n\n");
+    }
     if (getLine("link")) fields.link = getLine("link");
   }
 
