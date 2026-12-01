@@ -37,6 +37,7 @@ import * as XLSX from "xlsx";
 import { toPng, toJpeg } from 'html-to-image';
 import { ipatrollerLog, createSectionGroup, CONSOLE_GROUPS } from '../utils/consoleGrouping';
 import { fetchMunicipalWeeklyReport, calculateWeeklyActionCounts } from '../utils/weeklyReportLoader';
+import { loadTopPerformersSource, rankTopPerformers } from '../utils/topPerformersRanking';
 import {
   Plus,
   Save,
@@ -1108,59 +1109,10 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
     try {
       setLoadingTopPerformers(true);
 
-      const monthNames = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-      ];
-      const monthYearId = `${String(month + 1).padStart(2, "0")}-${year}`;
-      const monthYear = `${monthNames[month]}_${year}`;
-
-      const municipalities = [
-        "Abucay", "Bagac", "Balanga City", "Dinalupihan", "Hermosa",
-        "Limay", "Mariveles", "Morong", "Orani", "Orion", "Pilar", "Samal"
-      ];
-      // Same logic as main criteria: April to December 2026 and future years count based on after photos
-      const isAprilToDecember2026OrLater = 
-        (year === 2026 && month >= 3) || 
-        (year > 2026 && month >= 3);
-      const isMarchToOctober = month >= 2 && month <= 9;
-
-      // Load patrol data AND Command Center action data IN PARALLEL for the correct month/year (supports split docs)
-      const [querySnapshot, ccResults] = await Promise.all([
-        getDocs(collection(db, 'patrolData', monthYearId, 'municipalities')),
-        Promise.all(municipalities.map(async (municipality) => {
-          try {
-            const report = await fetchMunicipalWeeklyReport(db, municipality, monthYear);
-            const { counts } = calculateWeeklyActionCounts(report.weeklyReportData, month, year);
-            return { municipality, counts };
-          } catch {
-            return { municipality, counts: [0, 0, 0, 0] };
-          }
-        }))
-      ]);
-
-      // Build action data map for this specific month/year
-      const actionData = {};
-      ccResults.forEach(({ municipality, counts }) => {
-        actionData[municipality] = counts;
-      });
+      // Load patrol data AND Command Center action data for the selected month/year
+      const { patrolItems, actionData } = await loadTopPerformersSource(db, month, year);
       setTopPerformersActionData(actionData);
-
-      // Build patrol data
-      const topPerformersData = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        if (data && data.municipality) {
-          topPerformersData.push({
-            id: doc.id,
-            municipality: data.municipality,
-            district: data.district,
-            data: data.data || []
-          });
-        }
-      });
-
-      setFilteredTopPerformersData(topPerformersData);
+      setFilteredTopPerformersData(patrolItems);
     } catch (error) {
       ipatrollerLog('Error loading top performers data:', error, 'error');
       setFilteredTopPerformersData([]);
@@ -1171,116 +1123,14 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   };
 
   const getTopPerformers = () => {
-    const dataToUse = filteredTopPerformersData;
-
-    if (!dataToUse || dataToUse.length === 0) {
-      return [];
-    }
-
-    return dataToUse
-      .filter(item => item && (item.municipality || item.id))
-      .map(item => {
-        // Calculate Active Days from Daily Counts tab logic (days with >= 14 patrols)
-        const activeDays = item.data.filter(count => count >= DAILY_ACTIVE_COUNT).length;
-        const inactiveDays = item.data.filter(count => count <= DAILY_INACTIVE_MAX && count > 0).length;
-        const totalDays = item.data.length;
-
-        // Calculate Total Patrols (sum of all daily patrols)
-        const totalPatrols = item.data.reduce((sum, count) => sum + (count || 0), 0);
-
-        // Get Action Taken counts from the Top Performers-specific Command Center data
-        // (loaded for the correct Top Performers month/year, NOT the main page month)
-        const municipalityActionCounts = topPerformersActionData[item.municipality] || [0, 0, 0, 0];
-        const WEEKLY_MIN = 98; // 14 weekly patrols × 7 days
-
-        // Determine which period we're in
-        const isNovDec2025 = selectedTopPerformersYear === 2025 && (selectedTopPerformersMonth === 10 || selectedTopPerformersMonth === 11);
-        const isMarchToOctober2025 = selectedTopPerformersYear === 2025 && selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9;
-        const isJan2026OrLater = selectedTopPerformersYear >= 2026;
-
-        let rawPercentage; // Uncapped value — used for sorting
-
-        if (isJan2026OrLater) {
-          // Jan 2026 onwards: Use Overall Average from Criteria tab / Command Center formula:
-          // Overall % = (Total Attended / Total Minimum) × 100, capped at 100%
-          const totalAttended = municipalityActionCounts.slice(0, 4).reduce((sum, attended) => sum + (attended || 0), 0);
-          const totalMinimum = WEEKLY_MIN * 4; // 98 × 4 = 392
-          rawPercentage = Math.min(Math.floor((totalAttended / totalMinimum) * 100), 100);
-
-          // Active Days score: (activeDays / totalDays) * 100, capped at 100
-          const computedActiveDaysScore = totalDays > 0 ? Math.min(Math.round((activeDays / totalDays) * 100), 100) : 0;
-
-        } else if (isNovDec2025) {
-          // Nov–Dec 2025: average of 4 weekly efficiencies (each capped per week at 100)
-          const weeklyEfficiency = [];
-          for (let week = 0; week < 4; week++) {
-            const attended = municipalityActionCounts[week] || 0;
-            weeklyEfficiency.push(Math.min(Math.floor((attended / WEEKLY_MIN) * 100), 100));
-          }
-          rawPercentage = Math.round(weeklyEfficiency.reduce((sum, e) => sum + e, 0) / 4);
-
-        } else if (isMarchToOctober2025) {
-          // March–Oct 2025: based on total patrols vs expected max
-          const expectedMaxPatrols = totalDays * DAILY_ACTIVE_COUNT;
-          rawPercentage = expectedMaxPatrols > 0 ? Math.round((totalPatrols / expectedMaxPatrols) * 100) : 0;
-
-        } else {
-          // Legacy months: sum of 4 weekly efficiencies (each capped at 100 per week)
-          const weeklyEfficiency = [];
-          for (let week = 0; week < 4; week++) {
-            const weekStart = week * 7;
-            if (weekStart < totalDays) {
-              const attended = municipalityActionCounts[week] || 0;
-              weeklyEfficiency.push(Math.min(Math.floor((attended / WEEKLY_MIN) * 100), 100));
-            } else {
-              weeklyEfficiency.push(0);
-            }
-          }
-          rawPercentage = weeklyEfficiency.reduce((sum, e) => sum + e, 0);
-        }
-
-        rawPercentage = Math.max(0, Number(rawPercentage) || 0);
-
-        // activePercentage = display value, capped at 100% for the ranking column
-        const activePercentage = Math.min(rawPercentage, 100);
-
-        // Always compute it so we can show it to the user.
-        const activeDaysScore = totalDays > 0 ? Math.min(Math.round((activeDays / totalDays) * 100), 100) : 0;
-
-        // Calculate total weekly attendance (sum of Week 1 + Week 2 + Week 3 + Week 4)
-        const totalWeeklyAttendance = municipalityActionCounts.slice(0, 4).reduce((sum, attended) => {
-          return sum + (attended || 0);
-        }, 0);
-
-        return {
-          ...item,
-          activeDays,
-          activeDaysScore,
-          inactiveDays,
-          totalDays,
-          activePercentage,   // capped at 100 — for display
-          rawPercentage,      // uncapped — for sorting
-          totalPatrols,
-          totalWeeklyAttendance
-        };
-      })
-      .sort((a, b) => {
-        // Jan 2026+: sort by rawPercentage (uncapped) so municipalities with higher total weighted score rank higher
-        // March–Oct 2025: sort by total patrols first
-        // All others: sort by rawPercentage
-        const isMarchToOctober2025Sort = selectedTopPerformersYear === 2025 && selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9;
-
-        if (isMarchToOctober2025Sort) {
-          if (b.totalPatrols !== a.totalPatrols) return b.totalPatrols - a.totalPatrols;
-          if (b.activeDays !== a.activeDays) return b.activeDays - a.activeDays;
-          return b.rawPercentage - a.rawPercentage;
-        } else {
-          if (b.rawPercentage !== a.rawPercentage) return b.rawPercentage - a.rawPercentage;
-          if (b.activeDays !== a.activeDays) return b.activeDays - a.activeDays;
-          return b.totalPatrols - a.totalPatrols;
-        }
-      })
-      .slice(0, 12); // Top 12 performers
+    // Shared with Command Center rank badges (src/utils/topPerformersRanking.js)
+    return rankTopPerformers(
+      filteredTopPerformersData,
+      topPerformersActionData,
+      selectedTopPerformersMonth,
+      selectedTopPerformersYear,
+      { activeMin: DAILY_ACTIVE_COUNT, inactiveMax: DAILY_INACTIVE_MAX }
+    );
   };
 
   // Function to generate PDF report for Top Performers

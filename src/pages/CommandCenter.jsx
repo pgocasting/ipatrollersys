@@ -45,7 +45,8 @@ import {
   ImagePlus,
   Lightbulb,
   Loader2,
-  NotebookPen
+  NotebookPen,
+Trophy
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
@@ -71,6 +72,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
 import { PageHeader, PageBody, StatCard, Dot, ToneBadge, SearchInput, SectionTitle, EmptyState } from "../components/app";
 import { cloudinaryUtils } from '../utils/cloudinary';
+import { loadMunicipalityRanks, getMunicipalityRank, RANKING_MONTH_NAMES } from '../utils/topPerformersRanking';
+import { cn } from '@/lib/utils';
 import imageCompression from 'browser-image-compression';
 import PhotoCarousel from '../components/PhotoCarousel';
 
@@ -242,6 +245,26 @@ export default function CommandCenter({ onLogout, onNavigate, currentPage }) {
   const [showCollectionView, setShowCollectionView] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toLocaleDateString("en-US", { month: "long" }));
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
+
+  // Top Performers rank per municipality (same ranking as I-Patroller > Top performers)
+  const [municipalityRanks, setMunicipalityRanks] = useState({});
+  const [ranksLoading, setRanksLoading] = useState(false);
+  const [rankRefreshKey, setRankRefreshKey] = useState(0);
+  useEffect(() => {
+    const monthIndex = RANKING_MONTH_NAMES.indexOf(selectedMonth);
+    const yearNum = parseInt(selectedYear, 10);
+    if (monthIndex < 0 || !yearNum) return;
+    let cancelled = false;
+    setRanksLoading(true);
+    loadMunicipalityRanks(db, monthIndex, yearNum)
+      .then((ranks) => { if (!cancelled) setMunicipalityRanks(ranks); })
+      .catch((err) => {
+        console.error('Failed to load Top Performers ranking:', err);
+        if (!cancelled) setMunicipalityRanks({});
+      })
+      .finally(() => { if (!cancelled) setRanksLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedMonth, selectedYear, rankRefreshKey]);
   const [selectedBarangayFilter, setSelectedBarangayFilter] = useState("");
   const [selectedReportMunicipality, setSelectedReportMunicipality] = useState("");
   const [importedConcernTypes, setImportedConcernTypes] = useState([]);
@@ -4162,6 +4185,9 @@ Are you absolutely sure you want to proceed?`;
         // Mark as no unsaved changes
         setHasUnsavedChanges(false);
 
+        // Action Taken counts changed — refresh the Top Performers ranks
+        setRankRefreshKey((k) => k + 1);
+
         // Clear memory data
         const monthKey = selectedMonth.toLowerCase();
         if (allMonthsData[monthKey]) {
@@ -4891,6 +4917,21 @@ Are you absolutely sure you want to proceed?`;
                               <Building2 className="size-3.5 text-slate-400" />
                               {activeMunicipalityTab}
                             </span>
+                            {(() => {
+                              const rankInfo = getMunicipalityRank(municipalityRanks, activeMunicipalityTab);
+                              if (!rankInfo) return null;
+                              return (
+                                <ToneBadge
+                                  tone={rankInfo.rank <= 3 ? "amber" : "blue"}
+                                  icon={Trophy}
+                                  className="tabular-nums"
+                                >
+                                  <span title={`Top Performers rank (I-Patroller) for ${selectedMonth} ${selectedYear}`}>
+                                    Rank #{rankInfo.rank} of {rankInfo.total}
+                                  </span>
+                                </ToneBadge>
+                              );
+                            })()}
                             <span>
                               {getConcernTypesForMunicipality(activeMunicipalityTab).length} concern types •{' '}
                               {importedBarangays.filter(b => {
@@ -4924,6 +4965,10 @@ Are you absolutely sure you want to proceed?`;
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
                                 <div className="text-xs font-medium text-muted-foreground">Municipality</div>
+                                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Rank from I-Patroller > Top performers for the selected month">
+                                  {ranksLoading ? <Loader2 className="size-3 animate-spin" /> : <Trophy className="size-3 text-amber-500" />}
+                                  #rank = Top performers
+                                </span>
                                 {!Object.values(municipalitiesByDistrict).flat().length && (
                                   <div className="ml-auto text-xs text-rose-600">No municipalities configured</div>
                                 )}
@@ -4932,6 +4977,7 @@ Are you absolutely sure you want to proceed?`;
                               <div className="mt-1.5 grid grid-cols-3 justify-items-stretch gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
                                 {Object.values(municipalitiesByDistrict).flat().map((municipality) => {
                                   const isActive = activeMunicipalityTab === municipality;
+                                  const rankInfo = getMunicipalityRank(municipalityRanks, municipality);
                                   return (
                                     <Button
                                       key={municipality}
@@ -4939,9 +4985,27 @@ Are you absolutely sure you want to proceed?`;
                                       size="sm"
                                       variant={isActive ? 'default' : 'outline'}
                                       onClick={() => handleMunicipalityTabChange(municipality)}
-                                      className="w-full min-w-0 px-2"
-                                      title={municipality}
+                                      className="w-full min-w-0 gap-1.5 px-2"
+                                      title={rankInfo ? `${municipality} — Top performers rank #${rankInfo.rank}` : municipality}
                                     >
+                                      {rankInfo && (
+                                        <span
+                                          className={cn(
+                                            "shrink-0 rounded px-1 text-[10px] font-bold leading-4 tabular-nums",
+                                            isActive
+                                              ? "bg-white/20 text-white"
+                                              : rankInfo.rank === 1
+                                                ? "bg-amber-100 text-amber-800"
+                                                : rankInfo.rank === 2
+                                                  ? "bg-slate-200 text-slate-700"
+                                                  : rankInfo.rank === 3
+                                                    ? "bg-orange-100 text-orange-800"
+                                                    : "bg-slate-100 text-slate-500"
+                                          )}
+                                        >
+                                          #{rankInfo.rank}
+                                        </span>
+                                      )}
                                       <span className="block truncate">{municipality}</span>
                                     </Button>
                                   );
