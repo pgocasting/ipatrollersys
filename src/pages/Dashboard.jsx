@@ -334,7 +334,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
 
   const [selectedTimePeriod, setSelectedTimePeriod] = useState('weekly');
   const [expandedLocations, setExpandedLocations] = useState({});
-  const { notifications, showSuccess, removeNotification } = useNotification();
+  const { notifications, showSuccess, showError, removeNotification } = useNotification();
   
   // Executive Hub Tab & Filter States
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'ipatroller' | 'commandcenter' | 'incidents'
@@ -1081,8 +1081,8 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
   // Fetch real Action Center data from Firebase (same approach as Action Center page)
   const fetchActionCenterData = async () => {
     setIsLoadingActionCenter(true);
+    const actionCenterGroup = createSectionGroup(CONSOLE_GROUPS.ACTION_CENTER, false);
     try {
-      const actionCenterGroup = createSectionGroup(CONSOLE_GROUPS.ACTION_CENTER, false);
       actionCenterGroup.log('🚀 COMPREHENSIVE ACTION DATA FETCH STARTED');
       const allActionData = [];
       
@@ -1202,8 +1202,8 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
   // Fetch real Incidents data from Firebase (same approach as Incidents page)
   const fetchIncidentsData = async () => {
     setIsLoadingIncidents(true);
+    const incidentsGroup = createSectionGroup(CONSOLE_GROUPS.INCIDENTS, false);
     try {
-      const incidentsGroup = createSectionGroup(CONSOLE_GROUPS.INCIDENTS, false);
       incidentsGroup.log('🚀 Loading Incidents data from Firebase');
       const incidentsRef = collection(db, 'incidents');
       const querySnapshot = await getDocs(incidentsRef);
@@ -2083,7 +2083,6 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
                 onClick={() => {
                   dashboardLog('🔄 Refreshing all dashboard systems...');
                   loadIPatrollerData();
-                  refreshIPatrollerData();
                   fetchActionCenterData();
                   fetchIncidentsData();
                   fetchCommandCenterData();

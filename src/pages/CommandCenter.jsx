@@ -3842,18 +3842,27 @@ Are you absolutely sure you want to proceed?`;
       showError('No barangays to clear');
       return;
     }
-    try {
-      const result = await deleteWeeklyReportFromCollection(docId);
-      if (result.success) {
-        toast.success('Weekly report deleted successfully');
-        // Data will update automatically through state management
-        loadWeeklyReportData(); // Reload current view
-      } else {
-        toast.error(`Failed to delete weekly report: ${result.error}`);
-      }
-    } catch (error) {
-      console.error('❌ Error deleting weekly report:', error);
-      toast.error('Error deleting weekly report');
+
+    const ok = window.confirm(`Clear ALL barangays (${importedBarangays.length})?`);
+    if (!ok) return;
+
+    const previous = importedBarangays;
+    setImportedBarangays([]);
+    setSelectedBarangays([]);
+
+    const saveResult = await saveWithQuotaCheck(
+      () => saveBarangays([]),
+      'Clear Barangays'
+    );
+
+    if (saveResult.success) {
+      barangaysCache.current = [];
+      toast.success('All barangays cleared');
+      showSuccess('All barangays cleared');
+    } else {
+      setImportedBarangays(previous);
+      toast.error('Failed to clear barangays: ' + (saveResult.error || 'Unknown error'));
+      showError('Failed to clear barangays: ' + (saveResult.error || 'Unknown error'));
     }
   };
 

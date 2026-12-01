@@ -35,4 +35,11 @@ export default defineConfig([
       'no-console': ['warn', { allow: ['error'] }],
     },
   },
+  {
+    // Node.js utility scripts (run outside the browser)
+    files: ['scripts/**/*.{js,cjs,mjs}', '*.config.js'],
+    languageOptions: {
+      globals: { ...globals.node },
+    },
+  },
 ])
