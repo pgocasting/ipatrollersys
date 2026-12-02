@@ -143,9 +143,11 @@ import {
   Menu,
   ClipboardPaste,
   History,
+  FileSpreadsheet,
   WandSparkles
 } from "lucide-react";
 import { parseViberReport, detectIncidentType, suggestIncidentType, looksLikeReport } from '../utils/viberReportParser';
+import { exportIncidentsByMonth, incidentsForMonth, MONTH_NAMES } from '../utils/incidentExcelExport';
 import { Combobox } from '../components/ui/combobox';
 
 // Empty "Add new action report" form
@@ -209,7 +211,7 @@ function DetailField({ label, className, children }) {
   return (
     <div className={cn("rounded-xl border bg-slate-50/70 p-4", className)}>
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 break-words text-sm leading-relaxed text-slate-900">{children}</div>
+      <div className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-slate-900">{children}</div>
     </div>
   );
 }
@@ -513,6 +515,11 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   const [loading, setLoading] = useState(false);
   const [firestoreStatus, setFirestoreStatus] = useState('connecting');
   const [showAddModal, setShowAddModal] = useState(false);
+  // Monthly Excel export (one sheet per month)
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportYear, setExportYear] = useState(String(new Date().getFullYear()));
+  const [exportMonths, setExportMonths] = useState([]);
+  const [exporting, setExporting] = useState(false);
   // Paste-from-Viber helper for the Add Incident form
   const [viberText, setViberText] = useState("");
   const [viberFilled, setViberFilled] = useState(null); // { labels: string[], unlabeled: boolean, muniGuessed: boolean }
@@ -1871,6 +1878,117 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     if (diffMin < 24 * 60) return `${Math.floor(diffMin / 60)} hr ago`;
     return new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   };
+  // ── Monthly Excel export ──
+  const openExportModal = () => {
+    // Start from what the list is showing: its year and (if one is picked) its month
+    const year = selectedYear && selectedYear !== "all" ? String(selectedYear) : String(new Date().getFullYear());
+    setExportYear(year);
+    setExportMonths(selectedMonth && selectedMonth !== "all" ? [selectedMonth] : [...MONTH_NAMES]);
+    setShowExportModal(true);
+  };
+  const toggleExportMonth = (month) => {
+    setExportMonths((prev) => (prev.includes(month) ? prev.filter((m) => m !== month) : [...prev, month]));
+  };
+  const handleExportExcel = async () => {
+    if (!exportMonths.length) {
+      toast.error("Pick at least one month to export.");
+      return;
+    }
+    try {
+      setExporting(true);
+      const { filename, sheets, rows } = await exportIncidentsByMonth(incidents, exportYear, exportMonths);
+      toast.success("Excel exported", {
+        description: `${filename} — ${sheets} sheet${sheets === 1 ? "" : "s"}, ${rows} report${rows === 1 ? "" : "s"}.`,
+      });
+      setShowExportModal(false);
+    } catch (error) {
+      console.error("Export error:", error);
+      toast.error("Couldn't export the Excel file. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+  // ── Incidents table helpers ──
+  // "Other (long description…)" is shown as just "Other" (full text on hover / in details)
+  const departmentLabel = (type) => {
+    const t = String(type || "").trim();
+    if (!t) return "No department";
+    return t.startsWith("Other (") ? "Other" : t;
+  };
+  const departmentTone = (type) => {
+    const t = String(type || "").toLowerCase();
+    if (!t) return "slate";
+    if (/traffic|accident|vehicular/.test(t)) return "amber";
+    if (/drug/.test(t)) return "rose";
+    if (/murder|homicide|rape|kidnap|assault|suicide|domestic|firearm/.test(t)) return "rose";
+    if (/theft|robbery|carnap|car theft|carjack|fraud|extortion|bribery/.test(t)) return "violet";
+    if (/gambling/.test(t)) return "indigo";
+    if (t.startsWith("other")) return "slate";
+    return "blue";
+  };
+  const renderRowActions = (incident) => (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => openIncidentDetails(incident)}
+        className="text-slate-500 hover:bg-blue-50 hover:text-blue-600"
+        title="View details"
+        aria-label="View details"
+      >
+        <Eye />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => {
+          setShowAddModal(false);
+          setShowViewModal(false);
+          setShowSummaryModal(false);
+          setShowPdfEditModal(false);
+          setShowPdfPreviewModal(false);
+          setEditingIncident(validateIncidentForEdit(incident));
+          setShowEditModal(true);
+        }}
+        className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        title="Edit"
+        aria-label="Edit"
+      >
+        <Edit />
+      </Button>
+      {incident.link && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => window.open(incident.link, '_blank')}
+          className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          title="Open link"
+          aria-label="Open link"
+        >
+          <Link />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => {
+          setShowAddModal(false);
+          setShowViewModal(false);
+          setShowEditModal(false);
+          setShowSummaryModal(false);
+          setShowPdfEditModal(false);
+          setShowPdfPreviewModal(false);
+          setDeletingIncident(incident);
+          setShowDeleteModal(true);
+        }}
+        className="text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+        title="Delete"
+        aria-label="Delete"
+      >
+        <Trash2 />
+      </Button>
+    </>
+  );
   const openIncidentDetails = (incident) => {
     setShowAddModal(false);
     setShowEditModal(false);
@@ -2078,7 +2196,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         'Location': incident.location,
         'District': incident.district,
         'Municipality': incident.municipality,
-        'Officer': incident.officer,
+        'Who': incident.officer,
         'Description': incident.description,
         'Why': incident.why,
         'How': incident.how || '',
@@ -2129,7 +2247,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     try {
       const headers = [
         'Incident Type', 'Date', 'Time', 'Location', 'District', 'Municipality',
-        'Officer', 'Description', 'Why', 'How', 'Action Type', 'Action Description',
+        'Who', 'Description', 'Why', 'How', 'Action Type', 'Action Description',
         'Assigned Officer', 'Action Date', 'Priority', 'Status', 'Follow-up Notes', 'Link'
       ];
       const csvData = incidents
@@ -3820,6 +3938,13 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     <Upload className="size-4 text-slate-500" />
                     <span>Import Excel/CSV</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={openExportModal}
+                    className="cursor-pointer gap-3"
+                  >
+                    <FileSpreadsheet className="size-4 text-slate-500" />
+                    <span>Export Excel (monthly sheets)</span>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Data cleanup</DropdownMenuLabel>
                   <DropdownMenuItem
@@ -4044,193 +4169,195 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           </Card>
           {/* Incidents Table */}
           <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="border-b px-5 py-4">
-              <CardTitle className="text-base">Incident reports</CardTitle>
-              <CardDescription>
-                {filteredIncidents.length.toLocaleString()} {filteredIncidents.length === 1 ? 'record' : 'records'} for {selectedMonth} {selectedYear}
-              </CardDescription>
+            <CardHeader className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <CardTitle className="text-base">Incident reports</CardTitle>
+                <CardDescription>
+                  {filteredIncidents.length.toLocaleString()} {filteredIncidents.length === 1 ? 'record' : 'records'} for {selectedMonth === "all" ? "all months" : selectedMonth} {selectedYear === "all" ? "" : selectedYear}
+                  <span className="hidden sm:inline"> · newest entered first</span>
+                </CardDescription>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button variant="outline" size="sm" onClick={openExportModal}>
+                  <FileSpreadsheet />
+                  Export Excel
+                </Button>
+                <Button size="sm" onClick={() => setShowAddModal(true)} disabled={loading}>
+                  <Plus />
+                  Add report
+                </Button>
+              </div>
             </CardHeader>
-            <Table className="w-full">
-              <TableCaption className="sr-only">Incident reports and their current status.</TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Type</TableHead>
-                  <TableHead className="min-w-[200px] whitespace-normal px-4 text-xs font-semibold">Description</TableHead>
-                  <TableHead className="min-w-[100px] whitespace-normal px-4 text-xs font-semibold">Date</TableHead>
-                  <TableHead className="min-w-[150px] whitespace-normal px-4 text-xs font-semibold">Location</TableHead>
-                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Officer</TableHead>
-                  <TableHead className="min-w-[120px] whitespace-normal px-4 text-xs font-semibold">Action Taken</TableHead>
-                  <TableHead className="min-w-[100px] whitespace-normal px-4 text-center text-xs font-semibold">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="p-10 text-center align-middle">
-                      <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                        <RotateCcw className="size-4 animate-spin" />
-                        <span>Loading incident reports...</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredIncidents.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="p-0 whitespace-normal">
-                      {incidents.length === 0 ? (
-                        <EmptyState
-                          icon={FileText}
-                          title="No incidents found."
-                          description={'Click "Add Incident" to create your first incident or import data from Excel.'}
-                        />
-                      ) : (
-                        <EmptyState
-                          icon={Search}
-                          title="No incidents match your current filters."
-                          description="Try adjusting your search terms or filters."
-                        />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedIncidents.map((incident, index) => {
-                    // Debug: Log incident data being displayed in table
-                    console.log('📋 Displaying incident in table:', {
-                      index: index,
-                      incident: incident,
-                      incidentType: incident.incidentType,
-                      date: incident.date,
-                      location: incident.location,
-                      officer: incident.officer
-                    });
+
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
+                <RotateCcw className="size-4 animate-spin" />
+                <span>Loading incident reports...</span>
+              </div>
+            ) : filteredIncidents.length === 0 ? (
+              incidents.length === 0 ? (
+                <EmptyState
+                  icon={FileText}
+                  title="No incidents found."
+                  description={'Click "Add report" to create your first incident or import data from Excel.'}
+                />
+              ) : (
+                <EmptyState
+                  icon={Search}
+                  title="No incidents match your current filters."
+                  description='Try another month or year, or open "Last added" to find a report you just entered.'
+                />
+              )
+            ) : (
+              <>
+                {/* Desktop / tablet: table */}
+                <div className="hidden md:block">
+                  <Table className="w-full table-fixed">
+                    <TableCaption className="sr-only">Incident reports for the selected period.</TableCaption>
+                    <colgroup>
+                      <col className="w-12" />
+                      <col className="w-[26%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-[16%]" />
+                      <col className="w-[17%]" />
+                      <col className="w-[17%]" />
+                      <col className="w-28" />
+                    </colgroup>
+                    <TableHeader className="sticky top-0 z-10 bg-slate-50">
+                      <TableRow className="hover:bg-slate-50">
+                        {["#", "Incident", "When", "Where", "Who", "Action taken"].map((h) => (
+                          <TableHead key={h} className="h-10 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            {h}
+                          </TableHead>
+                        ))}
+                        <TableHead className="h-10 px-3 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <span className="sr-only">Actions</span>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedIncidents.map((incident, index) => {
+                        const isLast = incident.id && incident.id === lastAddedId;
+                        return (
+                          <TableRow
+                            key={incident.id || index}
+                            onClick={() => openIncidentDetails(incident)}
+                            className={cn(
+                              "group cursor-pointer align-top",
+                              isLast ? "bg-blue-50/50 hover:bg-blue-50" : "hover:bg-slate-50/80"
+                            )}
+                          >
+                            <TableCell className="px-3 py-3 align-top text-xs tabular-nums text-slate-400">
+                              {startIndex + index + 1}
+                            </TableCell>
+                            <TableCell className="whitespace-normal px-3 py-3 align-top">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span title={incident.incidentType}>
+                                  <ToneBadge tone={departmentTone(incident.incidentType)} className="max-w-full">
+                                    <span className="truncate">{departmentLabel(incident.incidentType)}</span>
+                                  </ToneBadge>
+                                </span>
+                                {isLast && (
+                                  <ToneBadge tone="blue" icon={History}>
+                                    Last added · {formatAddedAt(incident)}
+                                  </ToneBadge>
+                                )}
+                              </div>
+                              <p className="mt-1.5 line-clamp-3 break-words text-[13px] font-medium leading-snug text-slate-900" title={incident.description}>
+                                {incident.description || '-'}
+                              </p>
+                            </TableCell>
+                            <TableCell className="whitespace-normal px-3 py-3 align-top">
+                              <p className="line-clamp-3 break-words text-xs leading-relaxed text-slate-700" title={incident.date}>
+                                {incident.date || '-'}
+                              </p>
+                            </TableCell>
+                            <TableCell className="whitespace-normal px-3 py-3 align-top">
+                              <p className="line-clamp-2 break-words text-xs leading-relaxed text-slate-700" title={incident.location}>
+                                {incident.location || '-'}
+                              </p>
+                              {(incident.municipality || incident.district) && (
+                                <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                                  <MapPin className="size-3 shrink-0" />
+                                  <span className="truncate">
+                                    {[incident.municipality, incident.district].filter(Boolean).join(" · ")}
+                                  </span>
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-normal px-3 py-3 align-top">
+                              <p className="line-clamp-3 whitespace-pre-line break-words text-xs leading-relaxed text-slate-700" title={incident.officer}>
+                                {incident.officer || '-'}
+                              </p>
+                            </TableCell>
+                            <TableCell className="whitespace-normal px-3 py-3 align-top">
+                              {incident.actionType ? (
+                                <ToneBadge tone="emerald" className="h-auto whitespace-normal text-left leading-tight">
+                                  {incident.actionType}
+                                </ToneBadge>
+                              ) : (
+                                <span className="text-xs italic text-muted-foreground">No action yet</span>
+                              )}
+                              {incident.actionDescription && (
+                                <p className="mt-1.5 line-clamp-2 break-words text-xs leading-relaxed text-slate-600" title={incident.actionDescription}>
+                                  {incident.actionDescription}
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell className="px-2 py-2.5 align-top" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
+                                {renderRowActions(incident)}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Phone: cards */}
+                <ul className="divide-y md:hidden">
+                  {paginatedIncidents.map((incident, index) => {
+                    const isLast = incident.id && incident.id === lastAddedId;
                     return (
-                    <TableRow key={incident.id || index} className={incident.id && incident.id === lastAddedId ? "bg-blue-50/60 hover:bg-blue-50" : undefined}>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        {incident.id && incident.id === lastAddedId && (
-                          <span className="mb-1 inline-block" title={`Entered ${formatAddedAt(incident)}`}>
-                            <ToneBadge tone="blue" icon={History}>
-                              Last added · {formatAddedAt(incident)}
+                      <li
+                        key={incident.id || index}
+                        className={cn("space-y-2 px-4 py-3", isLast && "bg-blue-50/50")}
+                        onClick={() => openIncidentDetails(incident)}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <ToneBadge tone={departmentTone(incident.incidentType)}>
+                              <span className="truncate">{departmentLabel(incident.incidentType)}</span>
                             </ToneBadge>
-                          </span>
-                        )}
-                        <p className="break-words text-xs font-semibold leading-tight text-slate-900">
-                          {incident.incidentType}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        <p className="break-words text-xs leading-relaxed text-slate-700">
-                          {incident.description || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        <p className="break-words text-xs text-slate-700">
-                          {incident.date || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        <p className="break-words text-xs leading-tight text-slate-700">
-                          {incident.location || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        <p className="break-words text-xs text-slate-700">
-                          {incident.officer || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-normal px-4 align-top">
-                        {incident.actionType ? (
-                          <ToneBadge tone="emerald" className="h-auto whitespace-normal text-left leading-tight">
-                            {incident.actionType}
-                          </ToneBadge>
-                        ) : (
-                          <span className="text-xs italic text-muted-foreground">
-                            No Action
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="px-4 align-top">
-                        <div className="flex items-center justify-center gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => {
-                              // Close all other modals first
-                              setShowAddModal(false);
-                              setShowEditModal(false);
-                              setShowSummaryModal(false);
-                              setShowPdfEditModal(false);
-                              setShowPdfPreviewModal(false);
-
-                              setViewingIncident(incident);
-                              setShowViewModal(true);
-                            }}
-                            className="text-slate-500 hover:bg-blue-50 hover:text-blue-600"
-                            title="View Details"
-                            aria-label="View Details"
-                          >
-                            <Eye />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => {
-                              // Close all other modals first
-                              setShowAddModal(false);
-                              setShowViewModal(false);
-                              setShowSummaryModal(false);
-                              setShowPdfEditModal(false);
-                              setShowPdfPreviewModal(false);
-
-                              const validatedIncident = validateIncidentForEdit(incident);
-                              setEditingIncident(validatedIncident);
-                              setShowEditModal(true);
-                            }}
-                            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                            title="Edit Incident"
-                            aria-label="Edit Incident"
-                          >
-                            <Edit />
-                          </Button>
-                          {incident.link && (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              onClick={() => window.open(incident.link, '_blank')}
-                              className="text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                              title="Open Link"
-                              aria-label="Open Link"
-                            >
-                              <Link />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => {
-                              // Close all other modals first
-                              setShowAddModal(false);
-                              setShowViewModal(false);
-                              setShowEditModal(false);
-                              setShowSummaryModal(false);
-                              setShowPdfEditModal(false);
-                              setShowPdfPreviewModal(false);
-
-                              setDeletingIncident(incident);
-                              setShowDeleteModal(true);
-                            }}
-                            className="text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                            title="Delete Incident"
-                            aria-label="Delete Incident"
-                          >
-                            <Trash2 />
-                          </Button>
+                            {isLast && <ToneBadge tone="blue" icon={History}>Last added</ToneBadge>}
+                          </div>
+                          <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+                            {renderRowActions(incident)}
+                          </div>
                         </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                  })
-                )}
-              </TableBody>
-            </Table>
+                        <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900">{incident.description || '-'}</p>
+                        <div className="space-y-1 text-xs text-slate-600">
+                          {incident.date && (
+                            <p className="flex items-start gap-1.5"><Calendar className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.date}</span></p>
+                          )}
+                          {(incident.location || incident.municipality) && (
+                            <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.location || incident.municipality}</span></p>
+                          )}
+                          {incident.officer && (
+                            <p className="flex items-start gap-1.5"><Users className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.officer}</span></p>
+                          )}
+                        </div>
+                        {incident.actionType && (
+                          <ToneBadge tone="emerald" className="h-auto whitespace-normal text-left leading-tight">{incident.actionType}</ToneBadge>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
 
             {/* Pagination Controls */}
             {filteredIncidents.length > 0 && (
@@ -4631,6 +4758,97 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               disabled={cleanupLoading}
             >
               Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Excel (monthly sheets) Modal */}
+      <Dialog open={showExportModal} onOpenChange={(open) => { if (!open && !exporting) setShowExportModal(false); }}>
+        <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="border-b p-6 pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                <FileSpreadsheet className="size-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle>Export Excel</DialogTitle>
+                <DialogDescription>Each month is saved as its own sheet (WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN).</DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+            <div className="space-y-2">
+              <Label htmlFor="exportYear">Year</Label>
+              <Select value={exportYear} onValueChange={setExportYear}>
+                <SelectTrigger id="exportYear" className="w-full sm:w-40">
+                  <SelectValue placeholder="Select year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[...new Set([...yearOptions, exportYear])].sort().map((y) => (
+                    <SelectItem key={y} value={y}>{y}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Months</Label>
+                <div className="flex items-center gap-1">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setExportMonths([...MONTH_NAMES])}>
+                    All months
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setExportMonths([])}>
+                    Clear
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {MONTH_NAMES.map((month) => {
+                  const count = incidentsForMonth(incidents, month, exportYear).length;
+                  const selected = exportMonths.includes(month);
+                  return (
+                    <button
+                      key={month}
+                      type="button"
+                      onClick={() => toggleExportMonth(month)}
+                      aria-pressed={selected}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                        selected
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className={cn("flex size-4 items-center justify-center rounded border", selected ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300")}>
+                          {selected && <CheckCircle className="size-3" />}
+                        </span>
+                        {month.slice(0, 3)}
+                      </span>
+                      <span className={cn("text-xs", count ? "font-medium text-slate-600" : "text-slate-400")}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {exportMonths.length === 12
+                  ? `All 12 months in one file — one sheet per month (January ${exportYear} … December ${exportYear}).`
+                  : exportMonths.length
+                    ? `${exportMonths.length} sheet${exportMonths.length === 1 ? "" : "s"}: ${MONTH_NAMES.filter((m) => exportMonths.includes(m)).map((m) => `${m} ${exportYear}`).join(", ")}.`
+                    : "Pick the months to export."}
+                {" "}Total: {exportMonths.reduce((sum, m) => sum + incidentsForMonth(incidents, m, exportYear).length, 0)} reports.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="border-t bg-white p-4">
+            <Button variant="outline" onClick={() => setShowExportModal(false)} disabled={exporting}>
+              Cancel
+            </Button>
+            <Button onClick={handleExportExcel} disabled={exporting || !exportMonths.length}>
+              {exporting ? <RefreshCw className="animate-spin" /> : <Download />}
+              {exporting ? "Exporting…" : "Export Excel"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -5788,7 +6006,7 @@ Top Location: ${insights.topLocation}`);
                   </span>
                 </DetailField>
 
-                <DetailField label="Reporting officer">
+                <DetailField label="Who" className="sm:col-span-2">
                   {viewingIncident.officer || 'Not specified'}
                 </DetailField>
 
@@ -6029,14 +6247,15 @@ Top Location: ${insights.topLocation}`);
                 {/* Officer and Additional Info */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="edit-officer">Reporting officer</Label>
-                    <Input
+                    <Label htmlFor="edit-officer">Who</Label>
+                    <Textarea
                       id="edit-officer"
                       name="officer"
-                      type="text"
                       value={editingIncident.officer}
                       onChange={(e) => setEditingIncident({...editingIncident, officer: e.target.value})}
-                      placeholder="Enter officer name..."
+                      placeholder="Persons, vehicles or officers involved"
+                      rows={3}
+                      className="max-h-60 resize-y"
                     />
                   </div>
 

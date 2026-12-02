@@ -9,6 +9,21 @@
 
 export const CHANGELOG = [
   {
+    version: "3.3.0",
+    date: "2026-12-02",
+    title: "Monthly Excel export",
+    changes: [
+      { type: "new", text: "Incidents: \"Export Excel (monthly sheets)\" in View options — same format as the PGB X PNP INCIDENT REPORT sheet (WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN with the green header)." },
+      { type: "new", text: "Pick the year and one or more months, or \"All months\" for one file with a sheet per month (January 2026 … December 2026)." },
+      { type: "improved", text: "Each month shows how many reports it has before exporting; rows are ordered by the incident date." },
+      { type: "improved", text: "Redesigned incidents table: Incident (department + what), When, Where, Who and Action taken columns, compact rows, colour-coded departments and row numbers." },
+      { type: "improved", text: "Click anywhere on a row to open the report; Export Excel and Add report buttons sit on top of the table." },
+      { type: "improved", text: "On phones the incidents list shows as easy-to-read cards." },
+      { type: "fixed", text: "The \"Officer\" / \"Reporting officer\" label is now \"Who\" everywhere (table, view, edit and exports), matching the report format." },
+      { type: "fixed", text: "Editing a report keeps the line breaks in Who; view details shows paragraphs as written." },
+    ],
+  },
+  {
     version: "3.2.4",
     date: "2026-12-02",
     title: "See the last report you entered",
