@@ -142,6 +142,7 @@ import {
   MonitorSpeaker as MonitorSpeakerIcon,
   Menu,
   ClipboardPaste,
+  History,
   WandSparkles
 } from "lucide-react";
 import { parseViberReport, detectIncidentType, suggestIncidentType, looksLikeReport } from '../utils/viberReportParser';
@@ -1161,13 +1162,25 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         updatedAt: new Date().toISOString()
       };
       // Save to Firestore
-      await saveIncident(incidentData);
+      const newId = await saveIncident(incidentData);
       // Reload incidents from Firestore
       await loadIncidents();
       // Reset form
     setNewIncident(BLANK_INCIDENT);
     deptAutoRef.current = true;
     setShowAddModal(false);
+    // Tell where the report was filed (the list may be showing another month) + quick View
+    const filedUnder = [incidentData.month, incidentData.year].filter(Boolean).join(" ");
+    const inCurrentView =
+      (selectedMonth === "all" || selectedMonth === incidentData.month) &&
+      (selectedYear === "all" || String(selectedYear) === String(incidentData.year));
+    toast.success("Report saved", {
+      description: filedUnder
+        ? `Filed under ${filedUnder}.${inCurrentView ? " It is at the top of the list." : " Open \"Last added\" to see it."}`
+        : "Open \"Last added\" to see it.",
+      action: { label: "View", onClick: () => openIncidentDetails({ ...incidentData, id: newId }) },
+      duration: 8000,
+    });
     } catch (error) {
       console.error('Error adding incident:', error);
       alert('Error adding incident. Please try again.');
@@ -1846,6 +1859,27 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
     return acc;
   }, []);
+  // When a report was entered in the system (createdAt), as a number for sorting
+  const addedTime = (incident) => Date.parse(incident?.createdAt || "") || 0;
+  // "5 min ago" / "Yesterday, 3:20 PM" / "Nov 4, 2026, 9:35 AM"
+  const formatAddedAt = (incident) => {
+    const t = addedTime(incident);
+    if (!t) return "";
+    const diffMin = Math.floor((Date.now() - t) / 60000);
+    if (diffMin < 1) return "Just now";
+    if (diffMin < 60) return `${diffMin} min ago`;
+    if (diffMin < 24 * 60) return `${Math.floor(diffMin / 60)} hr ago`;
+    return new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  };
+  const openIncidentDetails = (incident) => {
+    setShowAddModal(false);
+    setShowEditModal(false);
+    setShowSummaryModal(false);
+    setShowPdfEditModal(false);
+    setShowPdfPreviewModal(false);
+    setViewingIncident(incident);
+    setShowViewModal(true);
+  };
   const filteredIncidents = uniqueIncidents.filter((incident) => {
     // Filter out incidents with "No description available"
     const hasValidDescription = incident.description && 
@@ -1860,7 +1894,16 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                          (incident.location && incident.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
                          (incident.municipality && incident.municipality.toLowerCase().includes(searchTerm.toLowerCase()));
     return hasValidDescription && matchesMonth && matchesYear && matchesDistrict && matchesSearch;
-  });
+  })
+    // Newest added first, so the report you just entered is at the top
+    .sort((a, b) => addedTime(b) - addedTime(a));
+
+  // The last reports entered (any month), for the "Last added" menu
+  const recentlyAdded = uniqueIncidents
+    .filter((incident) => addedTime(incident) > 0)
+    .sort((a, b) => addedTime(b) - addedTime(a))
+    .slice(0, 5);
+  const lastAddedId = recentlyAdded[0]?.id;
   // Get available months from incidents data
   const availableMonths = [...new Set(incidents.map(incident => incident.month).filter(month => month))];
   // Get available districts from incidents data
@@ -3712,6 +3755,43 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           description="Manage and track incident reports with comprehensive analytics"
           actions={
             <>
+              {/* Last added: the latest reports entered, from any month */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="w-full sm:w-auto">
+                    <History />
+                    Last added
+                    <ChevronDown className="opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-80" align="end" sideOffset={5}>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Last 5 reports entered (any month)</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {recentlyAdded.length === 0 ? (
+                    <p className="px-2 py-3 text-xs text-muted-foreground">No reports entered yet.</p>
+                  ) : (
+                    recentlyAdded.map((incident, i) => (
+                      <DropdownMenuItem
+                        key={incident.id || i}
+                        onClick={() => openIncidentDetails(incident)}
+                        className="cursor-pointer flex-col items-start gap-0.5"
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="truncate text-xs font-semibold text-slate-900">
+                            {incident.incidentType || "No department"}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-muted-foreground">{formatAddedAt(incident)}</span>
+                        </div>
+                        <span className="line-clamp-1 text-xs text-slate-600">{incident.description || "-"}</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {[incident.municipality, [incident.month, incident.year].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}
+                          {i === 0 && <span className="ml-1 font-medium text-blue-600">· Latest</span>}
+                        </span>
+                      </DropdownMenuItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
               {/* View Options Dropdown */}
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
@@ -4023,8 +4103,15 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       officer: incident.officer
                     });
                     return (
-                    <TableRow key={index}>
+                    <TableRow key={incident.id || index} className={incident.id && incident.id === lastAddedId ? "bg-blue-50/60 hover:bg-blue-50" : undefined}>
                       <TableCell className="whitespace-normal px-4 align-top">
+                        {incident.id && incident.id === lastAddedId && (
+                          <span className="mb-1 inline-block" title={`Entered ${formatAddedAt(incident)}`}>
+                            <ToneBadge tone="blue" icon={History}>
+                              Last added · {formatAddedAt(incident)}
+                            </ToneBadge>
+                          </span>
+                        )}
                         <p className="break-words text-xs font-semibold leading-tight text-slate-900">
                           {incident.incidentType}
                         </p>
@@ -5670,7 +5757,11 @@ Top Location: ${insights.topLocation}`);
               </div>
               <div className="text-left">
                 <DialogTitle>View incident details</DialogTitle>
-                <DialogDescription>Detailed information about the selected incident report</DialogDescription>
+                <DialogDescription>
+                  {viewingIncident && formatAddedAt(viewingIncident)
+                    ? `Entered ${formatAddedAt(viewingIncident)}`
+                    : "Detailed information about the selected incident report"}
+                </DialogDescription>
               </div>
             </div>
           </DialogHeader>

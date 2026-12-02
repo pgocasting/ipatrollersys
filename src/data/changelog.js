@@ -9,6 +9,18 @@
 
 export const CHANGELOG = [
   {
+    version: "3.2.4",
+    date: "2026-12-02",
+    title: "See the last report you entered",
+    changes: [
+      { type: "new", text: "Incidents: \"Last added\" button lists the last 5 reports entered (from any month) — click one to open it." },
+      { type: "new", text: "The most recently entered report is highlighted in the list with a \"Last added\" badge and how long ago it was entered." },
+      { type: "improved", text: "The incidents list now shows the newest entered reports first." },
+      { type: "improved", text: "After saving, a message shows which month the report was filed under, with a View button." },
+      { type: "improved", text: "View incident details shows when the report was entered." },
+    ],
+  },
+  {
     version: "3.2.3",
     date: "2026-12-02",
     title: "Cleaner Add report form and smarter paste",
