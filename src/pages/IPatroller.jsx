@@ -101,13 +101,19 @@ const buildYearOptions = (start, end) =>
 const CRITERIA_HEAD = "h-auto whitespace-normal py-3 align-top text-center text-[11px] normal-case tracking-normal leading-tight text-slate-600";
 
 // Map the daily status text to a semantic tone
-const PATROL_STATUS_TONES = { Active: "emerald", Warning: "amber", Inactive: "rose", "No Entry": "slate" };
+// Solid status colours (same as the daily cells: green / yellow / red)
+const PATROL_STATUS_SOLID = {
+  Active: "border-green-600 bg-green-600 text-white",
+  Warning: "border-yellow-500 bg-yellow-500 text-white",
+  Inactive: "border-red-600 bg-red-600 text-white",
+  "No Entry": "border-slate-400 bg-slate-400 text-white",
+};
 
-function PatrolStatusBadge({ status }) {
+function PatrolStatusBadge({ status, className }) {
   return (
-    <ToneBadge tone={PATROL_STATUS_TONES[status] || "slate"} className="px-1.5 py-0 text-[10px]">
+    <Badge className={cn("px-1.5 py-0 text-[10px] font-semibold", PATROL_STATUS_SOLID[status] || PATROL_STATUS_SOLID["No Entry"], className)}>
       {status}
-    </ToneBadge>
+    </Badge>
   );
 }
 
@@ -3305,9 +3311,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                               <TableCell className="font-medium text-slate-900">{data.municipality}</TableCell>
                               <TableCell className="text-center font-medium text-slate-900 tabular-nums">{data.dailyCount}</TableCell>
                               <TableCell className="text-center">
-                                <ToneBadge tone={data.isActive ? 'emerald' : 'rose'}>
-                                  {data.isActive ? 'Active' : 'Inactive'}
-                                </ToneBadge>
+                                <PatrolStatusBadge status={data.isActive ? 'Active' : 'Inactive'} className="px-2 py-0.5 text-xs" />
                               </TableCell>
                               <TableCell>
                                 <div className="flex min-w-[140px] items-center gap-2">

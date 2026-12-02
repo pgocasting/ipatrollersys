@@ -9,6 +9,15 @@
 
 export const CHANGELOG = [
   {
+    version: "3.4.3",
+    date: "2026-12-02",
+    title: "Solid status colours",
+    pages: ["ipatroller"],
+    changes: [
+      { type: "improved", text: "Active, Warning and Inactive labels now use solid colours (green, yellow, red with white text) so they are easier to see." },
+    ],
+  },
+  {
     version: "3.4.2",
     date: "2026-12-02",
     title: "Account settings for Command Center users",
