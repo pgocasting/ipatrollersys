@@ -4771,11 +4771,12 @@ Are you absolutely sure you want to proceed?`;
                   <ol className="relative space-y-4 pl-11 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-slate-200">
                     {[
                       { title: 'Pick the month and year', body: <>Use the filters at the top. Your municipality is already selected — you only see your area.</> },
+                      { title: 'Click "Add entry" on the date', body: <>Days are grouped by week. Click <b className="text-slate-900">Add entry</b> on the day the concern happened.</> },
                       { title: 'Select the barangay', body: <>Choose the barangay where the concern happened.</> },
                       { title: 'Select the type of concern', body: <>Pick the concern from the list (for example Road Obstructions).</> },
-                      { title: 'Enter the counts', body: <>Type the number of cases. Fill in at least one.</> },
-                      { title: 'Write the action taken', body: <>What the barangay did — e.g. "Cleared road obstruction", "Issued verbal warning", "Coordinated with PNP".</> },
-                      { title: 'Add another entry if needed', body: <>Click <b className="text-slate-900">Add entry</b> for another barangay or concern on the same date.</> },
+                      { title: 'Enter the number of cases', body: <>Type it in the highlighted <b className="text-slate-900">Week</b> box — only the week of that date can be filled in.</> },
+                      { title: 'Write the remarks', body: <>What the barangay did — e.g. "Cleared road obstruction", "Issued verbal warning", "Coordinated with PNP".</> },
+                      { title: 'Add another entry if needed', body: <>Click <b className="text-slate-900">Add entry</b> under the date for another barangay or concern on the same day. The ✕ at the end of a row removes it.</> },
                       { title: 'Upload before & after photos', body: <>Click <b className="text-slate-900">Upload</b> on the entry. See "Photos" below.</>, tone: 'blue' },
                       { title: 'Click "Save data"', body: <>The <b className="text-slate-900">Save data</b> button is at the top of the report. <b className="text-rose-700">If you leave without saving, your changes are lost.</b></>, tone: 'emerald' },
                     ].map((step, index) => (
@@ -5433,484 +5434,367 @@ Are you absolutely sure you want to proceed?`;
                   <div className="flex-1 overflow-auto">
                     <div className="pt-4">
                       <Card className={`relative gap-0 overflow-hidden py-0 ${isCommandUser ? 'cc-compact' : ''}`}>
-                        {/* Table with sticky header */}
-                        <div className="max-h-[calc(100vh-400px)] overflow-x-auto overflow-y-auto" style={{ paddingBottom: '72px', paddingRight: '12px' }}>
-                          <table className="command-center-table w-full min-w-[1200px] caption-bottom text-sm">
-                            <TableHeader className="sticky top-0 z-40 bg-slate-50">
-                              <TableRow className="border-b bg-slate-50 hover:bg-slate-50">
-                                <TableHead className="border-r bg-slate-50 text-slate-700">Date</TableHead>
-                                <TableHead className="w-32 border-r bg-slate-50 text-slate-700">
-                                  <div className="flex items-center gap-1.5">
-                                    <MapPinIcon className="size-3.5 text-slate-400" />
-                                    Barangay
-                                  </div>
-                                  <div className="mt-0.5 text-[11px] font-normal normal-case tracking-normal text-muted-foreground">Select from dropdown</div>
-                                </TableHead>
-                                <TableHead className="border-r bg-slate-50 text-slate-700">
-                                  <div className="flex items-center gap-1.5">
-                                    <AlertTriangle className="size-3.5 text-slate-400" />
-                                    Concern type
-                                  </div>
-                                  <div className="mt-0.5 text-[11px] font-normal normal-case tracking-normal text-muted-foreground">Select from dropdown</div>
-                                </TableHead>
-                                <TableHead className="border-r bg-slate-50 text-center text-slate-700" colSpan="4">
-                                  <div className="flex items-center justify-center gap-1.5">
-                                    <BarChart3 className="size-3.5 text-slate-400" />
-                                    Weekly report
-                                  </div>
-                                </TableHead>
-                                <TableHead className="table-cell-spacing border-r bg-slate-50 text-slate-700">
-                                  <div className="flex items-center gap-1.5">
-                                    <MessageSquare className="size-3.5 text-slate-400" />
-                                    Remarks
-                                  </div>
-                                </TableHead>
-                                <TableHead className="table-cell-spacing bg-slate-50 text-slate-700">
-                                  <div className="flex items-center gap-1.5">
-                                    <CheckCircle className="size-3.5 text-slate-400" />
-                                    Action taken
-                                  </div>
-                                </TableHead>
-                              </TableRow>
-                              <TableRow className="border-b bg-white hover:bg-white">
-                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
-                                  <div className="font-semibold text-slate-800">Week 1</div>
-                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 1-7</div>
-                                </TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
-                                  <div className="font-semibold text-slate-800">Week 2</div>
-                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 8-14</div>
-                                </TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
-                                  <div className="font-semibold text-slate-800">Week 3</div>
-                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 15-21</div>
-                                </TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5 text-center normal-case tracking-normal">
-                                  <div className="font-semibold text-slate-800">Week 4</div>
-                                  <div className="text-[11px] font-normal text-muted-foreground">{selectedMonth} 22-{new Date(selectedYear, months.indexOf(selectedMonth) + 1, 0).getDate()}</div>
-                                </TableHead>
-                                <TableHead className="h-auto border-r bg-white py-1.5"></TableHead>
-                                <TableHead className="h-auto bg-white py-1.5"></TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody className="bg-white">
-                              {currentDates.map((date, index) => {
-                                const weekNumber = getWeekNumber(date);
-                                const isWeekend = index % 7 >= 5; // Saturday and Sunday
-                                const dateEntries = getSearchFilteredEntries(date);
+                        {(() => {
+                          // ── Helpers for the redesigned weekly table ──
+                          const monthIndex = months.indexOf(selectedMonth);
+                          const lastDay = new Date(selectedYear, monthIndex + 1, 0).getDate();
+                          const WEEK_RANGES = { 1: [1, 7], 2: [8, 14], 3: [15, 21], 4: [22, lastDay] };
+                          const shortMonth = String(selectedMonth).slice(0, 3);
+                          const toNum = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
+                          const entryTotal = (e) => toNum(e.week1) + toNum(e.week2) + toNum(e.week3) + toNum(e.week4);
+                          const todayLabel = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+                          const COLS = 10;
+                          const hasPhotos = (entry) => !!entry.photos && (
+                            !!(entry.photos.before || entry.photos.after) ||
+                            (Array.isArray(entry.photos.rows) && entry.photos.rows.length > 0)
+                          );
+                          const photoCount = (entry) => {
+                            const list = (v) => (Array.isArray(v) ? v.length : v ? 1 : 0);
+                            const p = entry.photos || {};
+                            if (Array.isArray(p.rows) && p.rows.length) {
+                              return p.rows.reduce((n, r) => n + list(r.before) + list(r.after), 0);
+                            }
+                            return list(p.before) + list(p.after);
+                          };
+                          const hasAfterWithRemarks = (entry) => entry.remarks && (
+                            (Array.isArray(entry.photos?.after) && entry.photos.after.length > 0) ||
+                            (Array.isArray(entry.photos?.rows) && entry.photos.rows.some((row) => Array.isArray(row.after) && row.after.length > 0))
+                          );
+                          // Week totals (of what is shown) for the week header rows
+                          const weekTotals = { 1: { entries: 0, total: 0 }, 2: { entries: 0, total: 0 }, 3: { entries: 0, total: 0 }, 4: { entries: 0, total: 0 } };
+                          currentDates.forEach((d) => {
+                            const w = getWeekNumber(d);
+                            getSearchFilteredEntries(d).forEach(({ entry }) => {
+                              weekTotals[w].entries += 1;
+                              weekTotals[w].total += entryTotal(entry);
+                            });
+                          });
 
-                                return (
-                                  <React.Fragment key={index}>
-                                    {dateEntries.length === 0 ? (
-                                      // Empty row when no entries
-                                      <TableRow className={`${isWeekend ? 'bg-slate-50/70' : 'bg-white'} hover:bg-slate-50`}>
-                                        <TableCell className="px-3 py-0.5 text-xs font-medium leading-tight text-slate-700">
-                                          <div className="flex items-center gap-2 leading-tight">
-                                            <Clock className="size-3 text-slate-400" />
-                                            {date}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <select
-                                            id={`barangay-select-${date}`}
-                                            name={`barangay-select-${date}`}
-                                            disabled={isReadOnly}
-                                            className={CELL_INPUT}
-                                            value={selectedBarangayFilter || ""}
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'barangay', e.target.value);
-                                              }
-                                            }}
-                                          >
-                                            <option value="">Select Barangay</option>
-                                            {availableBarangays.map((barangay) => (
-                                              <option key={barangay.id} value={`${barangay.name}, ${barangay.municipality}`}>
-                                                {barangay.name} ({barangay.municipality})
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <select
-                                            id={`concern-type-select-${date}`}
-                                            name={`concern-type-select-${date}`}
-                                            disabled={isReadOnly}
-                                            className={CELL_INPUT}
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'concernType', e.target.value);
-                                              }
-                                            }}
-                                          >
-                                            <option value="">Select Concern Type</option>
-                                            {availableConcernTypes.map((type) => (
-                                              <option key={type.id || type} value={type.name || type}>
-                                                {type.name || type}
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <input
-                                            id={`week1-${date}`}
-                                            name={`week1-${date}`}
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            disabled={isReadOnly}
-                                            className={CELL_NUMBER}
-                                            placeholder="0"
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'week1', e.target.value);
-                                              }
-                                            }}
-                                          />
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <input
-                                            id={`week2-${date}`}
-                                            name={`week2-${date}`}
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            disabled={isReadOnly}
-                                            className={CELL_NUMBER}
-                                            placeholder="0"
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'week2', e.target.value);
-                                              }
-                                            }}
-                                          />
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <input
-                                            id={`week3-${date}`}
-                                            name={`week3-${date}`}
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            disabled={isReadOnly}
-                                            className={CELL_NUMBER}
-                                            placeholder="0"
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'week3', e.target.value);
-                                              }
-                                            }}
-                                          />
-                                        </TableCell>
-                                        <TableCell className="px-3 py-0.5">
-                                          <input
-                                            id={`week4-${date}`}
-                                            name={`week4-${date}`}
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            disabled={isReadOnly}
-                                            className={CELL_NUMBER}
-                                            placeholder="0"
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'week4', e.target.value);
-                                              }
-                                            }}
-                                          />
-                                        </TableCell>
-                                        <TableCell className="table-cell-spacing table-cell-hover px-3 py-0.5" data-tooltip="">
-                                          <input
-                                            id={`action-taken-${date}`}
-                                            name={`action-taken-${date}`}
-                                            type="text"
-                                            disabled={isReadOnly}
-                                            className={CELL_INPUT}
-                                            placeholder=""
-                                            value=""
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                addDateEntryWithField(date, 'actionTaken', e.target.value);
-                                              }
-                                            }}
-                                          />
-                                        </TableCell>
-                                        <TableCell className="table-cell-spacing px-3 py-0.5">
-                                          <div className="flex items-center justify-center">
-                                            <span className="text-xs italic text-muted-foreground">Add entry to upload</span>
-                                          </div>
-                                        </TableCell>
-                                      </TableRow>
-                                    ) : (
-                                      // Render existing entries
-                                      dateEntries.map(({ entry, entryIndex }, filteredIndex) => {
-                                        const shouldHighlight =
-                                          isViewingUser &&
-                                          !!selectedBarangayFilter &&
-                                          entry?.barangay === selectedBarangayFilter &&
-                                          isEntryCompleteForViewingHighlight(entry);
+                          const barangayOptions = availableBarangays.map((barangay) => (
+                            <option key={barangay.id} value={`${barangay.name}, ${barangay.municipality}`}>
+                              {isCommandUser ? barangay.name : `${barangay.name} (${barangay.municipality})`}
+                            </option>
+                          ));
+                          const concernOptions = availableConcernTypes.map((type) => (
+                            <option key={type.id || type} value={type.name || type}>
+                              {type.name || type}
+                            </option>
+                          ));
 
-                                        return (
-                                          <TableRow
-                                            key={`${date}-${entryIndex}`}
-                                            className={shouldHighlight
-                                              ? 'bg-amber-50 hover:bg-amber-100/70'
-                                              : isWeekend
-                                                ? 'bg-slate-50/70 hover:bg-slate-100/70'
-                                                : 'bg-white hover:bg-slate-50'
-                                            }
-                                          >
-                                            {filteredIndex === 0 && (
-                                              <TableCell className="px-3 py-0.5 text-xs font-medium leading-tight text-slate-700" rowSpan={dateEntries.length}>
-                                                <div className="flex items-center gap-2 leading-tight">
-                                                  <Clock className="size-3 text-slate-400" />
-                                                  {date}
-                                                </div>
-                                              </TableCell>
-                                            )}
-                                            <TableCell className="table-cell-hover px-3 py-0.5" data-tooltip={entry.barangay || "Select barangay"}>
-                                              <div className="flex items-center gap-1.5">
-                                                <select
-                                                  id={`existing-barangay-${date}-${entryIndex}`}
-                                                  name={`existing-barangay-${date}-${entryIndex}`}
-                                                  disabled={isReadOnly}
-                                                  className={`${CELL_INPUT} flex-1`}
-                                                  value={entry.barangay}
-                                                  onChange={(e) => updateDateData(date, entryIndex, 'barangay', e.target.value)}
-                                                >
-                                                  <option value="">Select Barangay</option>
-                                                  {availableBarangays.map((barangay) => (
-                                                    <option key={barangay.id} value={`${barangay.name}, ${barangay.municipality}`}>
-                                                      {barangay.name} ({barangay.municipality})
-                                                    </option>
-                                                  ))}
-                                                </select>
-                                                {!isReadOnly && (
-                                                  <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => removeDateEntry(date, entryIndex)}
-                                                    className="text-rose-500 hover:bg-rose-50 hover:text-rose-700"
-                                                    title="Remove entry"
-                                                  >
-                                                    <X />
-                                                  </Button>
-                                                )}
-                                              </div>
-                                            </TableCell>
-                                            <TableCell className="table-cell-hover px-3 py-0.5" data-tooltip={entry.concernType || "Select concern type"}>
-                                              <select
-                                                id={`existing-concern-type-${date}-${entryIndex}`}
-                                                name={`existing-concern-type-${date}-${entryIndex}`}
-                                                disabled={isReadOnly}
-                                                className={CELL_INPUT}
-                                                value={entry.concernType}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'concernType', e.target.value)}
-                                              >
-                                                <option value="">Select Concern Type</option>
-                                                {availableConcernTypes.map((type) => (
-                                                  <option key={type.id || type} value={type.name || type}>
-                                                    {type.name || type}
-                                                  </option>
-                                                ))}
-                                              </select>
-                                            </TableCell>
-                                            <TableCell className="px-3 py-0.5">
-                                              <input
-                                                id={`existing-week1-${date}-${entryIndex}`}
-                                                name={`existing-week1-${date}-${entryIndex}`}
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                disabled={isReadOnly}
-                                                className={CELL_NUMBER}
-                                                placeholder="0"
-                                                value={entry.week1}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'week1', e.target.value)}
-                                              />
-                                            </TableCell>
-                                            <TableCell className="px-3 py-0.5">
-                                              <input
-                                                id={`existing-week2-${date}-${entryIndex}`}
-                                                name={`existing-week2-${date}-${entryIndex}`}
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                disabled={isReadOnly}
-                                                className={CELL_NUMBER}
-                                                placeholder="0"
-                                                value={entry.week2}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'week2', e.target.value)}
-                                              />
-                                            </TableCell>
-                                            <TableCell className="px-3 py-0.5">
-                                              <input
-                                                id={`existing-week3-${date}-${entryIndex}`}
-                                                name={`existing-week3-${date}-${entryIndex}`}
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                disabled={isReadOnly}
-                                                className={CELL_NUMBER}
-                                                placeholder="0"
-                                                value={entry.week3}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'week3', e.target.value)}
-                                              />
-                                            </TableCell>
-                                            <TableCell className="px-3 py-0.5">
-                                              <input
-                                                id={`existing-week4-${date}-${entryIndex}`}
-                                                name={`existing-week4-${date}-${entryIndex}`}
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                disabled={isReadOnly}
-                                                className={CELL_NUMBER}
-                                                placeholder="0"
-                                                value={entry.week4}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'week4', e.target.value)}
-                                              />
-                                            </TableCell>
-                                            <TableCell className="table-cell-spacing table-cell-hover px-3 py-0.5" data-tooltip={entry.actionTaken || ""}>
-                                              <input
-                                                id={`existing-action-taken-${date}-${entryIndex}`}
-                                                name={`existing-action-taken-${date}-${entryIndex}`}
-                                                type="text"
-                                                disabled={isReadOnly}
-                                                className={CELL_INPUT}
-                                                placeholder=""
-                                                value={entry.actionTaken}
-                                                onChange={(e) => updateDateData(date, entryIndex, 'actionTaken', e.target.value)}
-                                              />
-                                            </TableCell>
-                                            <TableCell className="table-cell-spacing px-3 py-0.5">
-                                              <div className="flex h-full items-center justify-center gap-1.5">
-                                                {entry.photos && (
-                                                  (entry.photos.before || entry.photos.after) ||
-                                                  (entry.photos.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.length > 0)
-                                                ) ? (
-                                                  <>
-                                                    {/* View button when photos exist */}
-                                                    <Button
-                                                      variant="outline"
-                                                      size="sm"
-                                                      onClick={() => handleViewPhotos(date, entryIndex)}
-                                                      className="h-7 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
-                                                      title="View Photos"
-                                                    >
-                                                      <Eye />
-                                                      View
-                                                    </Button>
-                                                    {/* Edit button - command users can add/update; admin can also remove */}
-                                                    {!isReadOnly && canUserEditPhotos(entry) && (
-                                                      <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => handleOpenPhotoUpload(date, entryIndex)}
-                                                        className="h-7"
-                                                        title={isAdmin ? 'Edit Photos (Admin)' : 'Edit / Add Photos'}
-                                                      >
-                                                        <Edit />
-                                                        Edit
-                                                      </Button>
-                                                    )}
-                                                    {/* Reset button for administrators only */}
-                                                    {isAdmin && (
-                                                      <Button
-                                                        variant="outline"
-                                                        size="icon-sm"
-                                                        onClick={() => handleResetPhotos(date, entryIndex)}
-                                                        className="size-7 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                                                        title="Reset Photos (Admin Only)"
-                                                      >
-                                                        <X />
-                                                      </Button>
-                                                    )}
-                                                  </>
-                                                ) : (
-                                                  // Show Upload button only when no photos exist (non-readonly users)
-                                                  !isReadOnly && (
-                                                    <span
-                                                      className="inline-flex"
-                                                      title={
-                                                        isEntryIncomplete(entry)
-                                                          ? 'Complete all required fields first: Barangay, Concern Type, at least one Week, and Action Taken'
-                                                          : 'Upload Photos & Add Remarks'
-                                                      }
-                                                    >
-                                                      <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => handleOpenPhotoUpload(date, entryIndex)}
-                                                        disabled={isEntryIncomplete(entry)}
-                                                        className="h-7 text-primary hover:bg-blue-50 hover:text-blue-700"
-                                                      >
-                                                        <Upload />
-                                                        Upload
-                                                      </Button>
-                                                    </span>
-                                                  )
-                                                )}
-                                                {entry.remarks && (
-                                                  (entry.photos?.after && Array.isArray(entry.photos.after) && entry.photos.after.length > 0) ||
-                                                  (entry.photos?.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.some(row => row.after && Array.isArray(row.after) && row.after.length > 0))
-                                                ) && (
-                                                    <div className="group relative">
-                                                      <div className="flex cursor-pointer items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-amber-800 transition-colors hover:bg-amber-100">
-                                                        <NotebookPen className="size-3.5 text-amber-600" />
-                                                        <span className="text-xs font-medium">Action Taken</span>
-                                                      </div>
-                                                      {/* Tooltip on hover - positioned above and aligned to right, extends to the left */}
-                                                      <div className="pointer-events-none invisible absolute bottom-full right-0 z-[9999] mb-2 min-w-[200px] max-w-[280px] rounded-lg border bg-white p-3 opacity-0 shadow-elevated transition-all duration-200 group-hover:visible group-hover:opacity-100">
-                                                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                                                          <NotebookPen className="size-3.5 text-amber-600" />
-                                                          <span className="text-xs font-semibold text-slate-900">Action Taken</span>
-                                                        </div>
-                                                        <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-xs leading-relaxed text-slate-700">{entry.remarks}</p>
-                                                        {/* Arrow pointing down to the button */}
-                                                        <div className="absolute -bottom-1.5 right-6 size-3 rotate-45 border-b border-r bg-white"></div>
-                                                      </div>
-                                                    </div>
-                                                  )}
+                          const renderDateCell = (date, weekNumber, rowSpan, hasEntries) => {
+                            const d = new Date(date);
+                            const valid = !isNaN(d.getTime());
+                            const isToday = date === todayLabel;
+                            return (
+                              <TableCell rowSpan={rowSpan} className={cn('border-r px-3 py-1.5 align-top', isToday && 'bg-blue-50/60')}>
+                                <div className="flex items-baseline gap-1.5">
+                                  <span className="text-sm font-semibold tabular-nums text-slate-900">
+                                    {valid ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : date}
+                                  </span>
+                                  {valid && <span className="text-xs text-muted-foreground">{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>}
+                                </div>
+                                {isToday && <span className="mt-0.5 inline-block rounded bg-blue-600 px-1.5 py-px text-[10px] font-semibold text-white">Today</span>}
+                                {hasEntries && !isReadOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() => addDateEntry(date)}
+                                    className="mt-1 flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-medium text-primary hover:bg-blue-50"
+                                    title={`Add another entry for ${date}`}
+                                  >
+                                    <Plus className="size-3" />
+                                    Add entry
+                                  </button>
+                                )}
+                              </TableCell>
+                            );
+                          };
+
+                          const renderWeekCell = (date, entryIndex, entry, w, weekNumber) => {
+                            const field = `week${w}`;
+                            const isOwnWeek = w === weekNumber;
+                            const hasValue = toNum(entry[field]) > 0;
+                            if (!isOwnWeek && !hasValue) {
+                              return (
+                                <TableCell key={w} className="px-1.5 py-1 text-center text-slate-300" title={`${date} is in Week ${weekNumber}`}>
+                                  –
+                                </TableCell>
+                              );
+                            }
+                            return (
+                              <TableCell key={w} className={cn('px-1.5 py-1', isOwnWeek && 'bg-blue-50/40')}>
+                                <input
+                                  id={`existing-week${w}-${date}-${entryIndex}`}
+                                  name={`existing-week${w}-${date}-${entryIndex}`}
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  disabled={isReadOnly}
+                                  className={cn(CELL_NUMBER, !isOwnWeek && 'border-amber-300 bg-amber-50/60')}
+                                  placeholder="0"
+                                  value={entry[field]}
+                                  onChange={(e) => updateDateData(date, entryIndex, field, e.target.value)}
+                                  title={isOwnWeek ? `Number of cases — Week ${w}` : `Saved under Week ${w} (this date is in Week ${weekNumber})`}
+                                  aria-label={`Week ${w} count for ${date}`}
+                                />
+                              </TableCell>
+                            );
+                          };
+
+                          const renderPhotosCell = (date, entryIndex, entry) => (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {hasPhotos(entry) ? (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleViewPhotos(date, entryIndex)}
+                                    className="h-7 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                                    title="View photos"
+                                  >
+                                    <Eye />
+                                    View
+                                    <span className="rounded bg-emerald-100 px-1 text-[10px] font-semibold tabular-nums text-emerald-800">{photoCount(entry)}</span>
+                                  </Button>
+                                  {!isReadOnly && canUserEditPhotos(entry) && (
+                                    <Button
+                                      variant="outline"
+                                      size="icon-sm"
+                                      onClick={() => handleOpenPhotoUpload(date, entryIndex)}
+                                      className="size-7"
+                                      title={isAdmin ? 'Edit photos (admin)' : 'Edit / add photos'}
+                                      aria-label="Edit photos"
+                                    >
+                                      <Edit />
+                                    </Button>
+                                  )}
+                                  {isAdmin && (
+                                    <Button
+                                      variant="outline"
+                                      size="icon-sm"
+                                      onClick={() => handleResetPhotos(date, entryIndex)}
+                                      className="size-7 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                      title="Reset photos (admin only)"
+                                      aria-label="Reset photos"
+                                    >
+                                      <X />
+                                    </Button>
+                                  )}
+                                </>
+                              ) : (
+                                !isReadOnly && (
+                                  <span
+                                    className="inline-flex"
+                                    title={
+                                      isEntryIncomplete(entry)
+                                        ? 'Fill in Barangay, Concern type, the number of cases and Remarks first'
+                                        : 'Upload before & after photos'
+                                    }
+                                  >
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleOpenPhotoUpload(date, entryIndex)}
+                                      disabled={isEntryIncomplete(entry)}
+                                      className="h-7 text-primary hover:bg-blue-50 hover:text-blue-700"
+                                    >
+                                      <Upload />
+                                      Upload
+                                    </Button>
+                                  </span>
+                                )
+                              )}
+                              {hasAfterWithRemarks(entry) && (
+                                <div className="group relative">
+                                  <div className="flex cursor-default items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 text-amber-800">
+                                    <NotebookPen className="size-3.5 text-amber-600" />
+                                    <span className="text-[11px] font-medium">Action taken</span>
+                                  </div>
+                                  <div className="pointer-events-none invisible absolute bottom-full right-0 z-[9999] mb-2 min-w-[200px] max-w-[280px] rounded-lg border bg-white p-3 opacity-0 shadow-elevated transition-all duration-200 group-hover:visible group-hover:opacity-100">
+                                    <div className="mb-2 flex items-center gap-2 border-b pb-2">
+                                      <NotebookPen className="size-3.5 text-amber-600" />
+                                      <span className="text-xs font-semibold text-slate-900">Action taken</span>
+                                    </div>
+                                    <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-xs leading-relaxed text-slate-700">{entry.remarks}</p>
+                                    <div className="absolute -bottom-1.5 right-6 size-3 rotate-45 border-b border-r bg-white"></div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+
+                          return (
+                            <div className="max-h-[calc(100vh-400px)] overflow-x-auto overflow-y-auto" style={{ paddingBottom: '72px' }}>
+                              <table className="command-center-table w-full min-w-[1180px] table-fixed caption-bottom text-sm">
+                                <colgroup>
+                                  <col className="w-[104px]" />
+                                  <col className="w-[190px]" />
+                                  <col className="w-[210px]" />
+                                  <col className="w-[72px]" />
+                                  <col className="w-[72px]" />
+                                  <col className="w-[72px]" />
+                                  <col className="w-[72px]" />
+                                  <col />
+                                  <col className="w-[210px]" />
+                                  <col className="w-[44px]" />
+                                </colgroup>
+                                <TableHeader className="sticky top-0 z-40 bg-slate-50">
+                                  <TableRow className="border-b bg-slate-50 hover:bg-slate-50">
+                                    <TableHead className="border-r bg-slate-50 text-slate-700">Date</TableHead>
+                                    <TableHead className="bg-slate-50 text-slate-700">
+                                      <span className="flex items-center gap-1.5"><MapPinIcon className="size-3.5 text-slate-400" />Barangay</span>
+                                    </TableHead>
+                                    <TableHead className="border-r bg-slate-50 text-slate-700">
+                                      <span className="flex items-center gap-1.5"><AlertTriangle className="size-3.5 text-slate-400" />Concern type</span>
+                                    </TableHead>
+                                    {[1, 2, 3, 4].map((w) => (
+                                      <TableHead key={w} className={cn('bg-slate-50 px-1 text-center normal-case tracking-normal', w === 4 && 'border-r')}>
+                                        <div className="text-xs font-semibold text-slate-800">Week {w}</div>
+                                        <div className="text-[10px] font-normal text-muted-foreground">{shortMonth} {WEEK_RANGES[w][0]}–{WEEK_RANGES[w][1]}</div>
+                                      </TableHead>
+                                    ))}
+                                    <TableHead className="border-r bg-slate-50 text-slate-700">
+                                      <span className="flex items-center gap-1.5"><MessageSquare className="size-3.5 text-slate-400" />Remarks</span>
+                                    </TableHead>
+                                    <TableHead className="bg-slate-50 text-slate-700">
+                                      <span className="flex items-center gap-1.5"><Image className="size-3.5 text-slate-400" />Photos</span>
+                                    </TableHead>
+                                    <TableHead className="bg-slate-50"><span className="sr-only">Remove</span></TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody className="bg-white">
+                                  {currentDates.map((date, index) => {
+                                    const weekNumber = getWeekNumber(date);
+                                    const isFirstOfWeek = index === 0 || getWeekNumber(currentDates[index - 1]) !== weekNumber;
+                                    const dateEntries = getSearchFilteredEntries(date);
+                                    const wt = weekTotals[weekNumber];
+
+                                    return (
+                                      <React.Fragment key={index}>
+                                        {/* Week divider */}
+                                        {isFirstOfWeek && (
+                                          <TableRow className="border-y bg-slate-100/80 hover:bg-slate-100/80">
+                                            <TableCell colSpan={COLS} className="px-3 py-1.5">
+                                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                                                  <CalendarDays className="size-3.5 text-slate-500" />
+                                                  Week {weekNumber}
+                                                  <span className="font-normal text-muted-foreground">· {selectedMonth} {WEEK_RANGES[weekNumber][0]}–{WEEK_RANGES[weekNumber][1]}</span>
+                                                </span>
+                                                <span className="text-xs text-muted-foreground">
+                                                  {wt.entries} {wt.entries === 1 ? 'entry' : 'entries'} · <span className="font-semibold tabular-nums text-slate-700">{wt.total}</span> total
+                                                </span>
                                               </div>
                                             </TableCell>
                                           </TableRow>
-                                        );
-                                      })
-                                    )}
-                                    {/* Add new entry button */}
-                                    <TableRow className={`${isWeekend ? 'bg-slate-50/70' : 'bg-slate-50/40'} add-entry-row hover:bg-slate-50`}>
-                                      <TableCell colSpan="9" className="px-4 py-1.5 text-center">
-                                        {!isReadOnly && (
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => addDateEntry(date)}
-                                            className="mx-auto h-7 text-xs text-primary hover:bg-blue-50 hover:text-blue-700"
-                                          >
-                                            <Plus />
-                                            Add Entry for {date}
-                                          </Button>
                                         )}
-                                      </TableCell>
-                                    </TableRow>
-                                  </React.Fragment>
-                                );
-                              })}
-                              <tr>
-                                <td colSpan="9" className="h-16"></td>
-                              </tr>
-                            </TableBody>
-                          </table>
-                        </div>
+
+                                        {dateEntries.length === 0 ? (
+                                          // A day with no entries: one short row
+                                          <TableRow className="hover:bg-slate-50/60">
+                                            {renderDateCell(date, weekNumber, 1, false)}
+                                            <TableCell colSpan={COLS - 1} className="px-3 py-1.5">
+                                              {isReadOnly ? (
+                                                <span className="text-xs italic text-muted-foreground">No entries</span>
+                                              ) : (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => addDateEntry(date)}
+                                                  className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-500 transition-colors hover:border-primary hover:bg-blue-50 hover:text-primary"
+                                                >
+                                                  <Plus className="size-3.5" />
+                                                  Add entry
+                                                </button>
+                                              )}
+                                            </TableCell>
+                                          </TableRow>
+                                        ) : (
+                                          dateEntries.map(({ entry, entryIndex }, filteredIndex) => {
+                                            const shouldHighlight =
+                                              isViewingUser &&
+                                              !!selectedBarangayFilter &&
+                                              entry?.barangay === selectedBarangayFilter &&
+                                              isEntryCompleteForViewingHighlight(entry);
+
+                                            return (
+                                              <TableRow
+                                                key={`${date}-${entryIndex}`}
+                                                className={shouldHighlight ? 'bg-amber-50 hover:bg-amber-100/70' : 'bg-white hover:bg-slate-50/70'}
+                                              >
+                                                {filteredIndex === 0 && renderDateCell(date, weekNumber, dateEntries.length, true)}
+                                                <TableCell className="table-cell-hover px-2 py-1" data-tooltip={entry.barangay ? entry.barangay.split(',')[0] : ''}>
+                                                  <select
+                                                    id={`existing-barangay-${date}-${entryIndex}`}
+                                                    name={`existing-barangay-${date}-${entryIndex}`}
+                                                    disabled={isReadOnly}
+                                                    className={cn(CELL_INPUT, !entry.barangay && !isReadOnly && 'border-amber-300')}
+                                                    value={entry.barangay}
+                                                    onChange={(e) => updateDateData(date, entryIndex, 'barangay', e.target.value)}
+                                                    aria-label={`Barangay for ${date}`}
+                                                  >
+                                                    <option value="">Select barangay</option>
+                                                    {barangayOptions}
+                                                  </select>
+                                                </TableCell>
+                                                <TableCell className="table-cell-hover border-r px-2 py-1" data-tooltip={entry.concernType || ''}>
+                                                  <select
+                                                    id={`existing-concern-type-${date}-${entryIndex}`}
+                                                    name={`existing-concern-type-${date}-${entryIndex}`}
+                                                    disabled={isReadOnly}
+                                                    className={cn(CELL_INPUT, !entry.concernType && !isReadOnly && 'border-amber-300')}
+                                                    value={entry.concernType}
+                                                    onChange={(e) => updateDateData(date, entryIndex, 'concernType', e.target.value)}
+                                                    aria-label={`Concern type for ${date}`}
+                                                  >
+                                                    <option value="">Select concern type</option>
+                                                    {concernOptions}
+                                                  </select>
+                                                </TableCell>
+                                                {[1, 2, 3, 4].map((w) => renderWeekCell(date, entryIndex, entry, w, weekNumber))}
+                                                <TableCell className="table-cell-spacing table-cell-hover border-l px-2 py-1" data-tooltip={entry.actionTaken || ''}>
+                                                  <input
+                                                    id={`existing-action-taken-${date}-${entryIndex}`}
+                                                    name={`existing-action-taken-${date}-${entryIndex}`}
+                                                    type="text"
+                                                    disabled={isReadOnly}
+                                                    className={CELL_INPUT}
+                                                    placeholder={isReadOnly ? '' : 'What was done?'}
+                                                    value={entry.actionTaken}
+                                                    onChange={(e) => updateDateData(date, entryIndex, 'actionTaken', e.target.value)}
+                                                    aria-label={`Remarks for ${date}`}
+                                                  />
+                                                </TableCell>
+                                                <TableCell className="table-cell-spacing border-l px-2 py-1">
+                                                  {renderPhotosCell(date, entryIndex, entry)}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-1 text-center">
+                                                  {!isReadOnly && (
+                                                    <Button
+                                                      variant="ghost"
+                                                      size="icon-xs"
+                                                      onClick={() => removeDateEntry(date, entryIndex)}
+                                                      className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                                      title="Remove this entry"
+                                                      aria-label={`Remove entry for ${date}`}
+                                                    >
+                                                      <X />
+                                                    </Button>
+                                                  )}
+                                                </TableCell>
+                                              </TableRow>
+                                            );
+                                          })
+                                        )}
+                                      </React.Fragment>
+                                    );
+                                  })}
+                                  <tr>
+                                    <td colSpan={COLS} className="h-16"></td>
+                                  </tr>
+                                </TableBody>
+                              </table>
+                            </div>
+                          );
+                        })()}
                       </Card>
                     </div>
                   </div>

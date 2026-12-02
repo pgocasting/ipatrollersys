@@ -9,6 +9,20 @@
 
 export const CHANGELOG = [
   {
+    version: "3.4.0",
+    date: "2026-12-02",
+    title: "Easier weekly report",
+    pages: ["commandcenter"],
+    changes: [
+      { type: "improved", text: "Weekly report is grouped by week, with each week's number of entries and total cases." },
+      { type: "improved", text: "Only the week of the date can be filled in (highlighted); the other weeks show a dash. Numbers already saved under another week are still shown so nothing is lost." },
+      { type: "improved", text: "Full barangay names are visible — the Barangay column is wider and the Concern type column narrower." },
+      { type: "improved", text: "Days without entries take one short row with an \"Add entry\" button; \"Add entry\" for busy days sits under the date." },
+      { type: "improved", text: "Dates show as \"Dec 1 · Mon\" with a Today marker; the remove button moved to the end of each row." },
+      { type: "improved", text: "Photos column shows how many photos an entry has, and Remarks shows a hint of what to write." },
+    ],
+  },
+  {
     version: "3.3.3",
     date: "2026-12-02",
     title: "New Help & Guide",
