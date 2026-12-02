@@ -9,6 +9,21 @@
 
 export const CHANGELOG = [
   {
+    version: "3.3.1",
+    date: "2026-12-02",
+    title: "Redesigned before & after photos",
+    changes: [
+      { type: "improved", text: "Command Center: the before & after photos window is wider, with one scroll area and the header and buttons always visible." },
+      { type: "improved", text: "Photos show as even thumbnails with a small \"Add\" tile; each set shows how many before and after photos it has." },
+      { type: "new", text: "Drag and drop images onto the Before or After box to add them." },
+      { type: "improved", text: "Shows the barangay and date of the entry, marks photos that are not saved yet as \"New\", and \"Add another photo set\" sits under the sets." },
+      { type: "fixed", text: "Picking the same photo again after removing it now works." },
+      { type: "improved", text: "Viewing before & after photos: barangay, date and concern type at the top, Before and After side by side, and Action taken below — all in one scroll." },
+      { type: "improved", text: "Photos are shown whole (not cropped) so the time stamp and location on the photo stay readable; thumbnails let you jump between photos." },
+      { type: "fixed", text: "Full-screen photo view now covers the whole screen, with arrow keys to move between photos." },
+    ],
+  },
+  {
     version: "3.3.0",
     date: "2026-12-02",
     title: "Monthly Excel export",

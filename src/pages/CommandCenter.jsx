@@ -7080,344 +7080,336 @@ Are you absolutely sure you want to proceed?`;
         <NotificationContainer notifications={notifications} onRemove={removeNotification} />
 
         {/* Photo Upload Dialog */}
-        <Dialog open={showPhotoUploadDialog} onOpenChange={setShowPhotoUploadDialog}>
-          <DialogContent className="sm:max-w-[900px]">
+        <Dialog open={showPhotoUploadDialog} onOpenChange={(open) => { if (!isUploadingPhotos) setShowPhotoUploadDialog(open); }}>
+          <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-4xl">
             {(() => {
               const isEditingExistingPhotos = entryHasExistingPhotos(currentPhotoEntry?.entry);
               const isAdminPhotoEdit = isAdmin;
               const canSavePhotos = isEditingExistingPhotos || photoRows.some(
                 (row) => row.beforePhotos.length > 0 || row.afterPhotos.length > 0 || row.beforePreviews.length > 0 || row.afterPreviews.length > 0
               );
+              const totalBefore = photoRows.reduce((n, r) => n + r.beforePreviews.length, 0);
+              const totalAfter = photoRows.reduce((n, r) => n + r.afterPreviews.length, 0);
+              const entryBarangay = String(currentPhotoEntry?.entry?.barangay || '').split(',')[0].trim();
+              const entryDate = currentPhotoEntry?.date;
+
+              // Compress the picked/dropped images and add them to a set
+              const addPhotos = async (rowId, kind, fileList) => {
+                const files = Array.from(fileList || []).filter((f) => f.type?.startsWith('image/'));
+                if (!files.length) return;
+                const row = photoRows.find((r) => r.id === rowId);
+                if (kind === 'after' && (!row || row.beforePreviews.length === 0)) {
+                  showError('Please upload before photos first');
+                  return;
+                }
+                try {
+                  setIsCompressingPhotos(true);
+                  const compressed = await Promise.all(files.map((f) => compressImage(f, 1)));
+                  const previews = await Promise.all(compressed.map((f) => new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => resolve(ev.target.result);
+                    reader.readAsDataURL(f);
+                  })));
+                  const previewKey = kind === 'before' ? 'beforePreviews' : 'afterPreviews';
+                  const photoKey = kind === 'before' ? 'beforePhotos' : 'afterPhotos';
+                  setPhotoRows((prev) => prev.map((r) => (r.id === rowId
+                    ? { ...r, [previewKey]: [...r[previewKey], ...previews], [photoKey]: [...r[photoKey], ...compressed] }
+                    : r)));
+                } catch (err) {
+                  console.error(`Error compressing ${kind} photos:`, err);
+                  showError('Failed to compress image. Please try again.');
+                } finally {
+                  setIsCompressingPhotos(false);
+                }
+              };
+
+              // Remove one photo (saved photos only by admins — enforced where the button is shown)
+              const removePhoto = (rowId, kind, index) => {
+                const previewKey = kind === 'before' ? 'beforePreviews' : 'afterPreviews';
+                const photoKey = kind === 'before' ? 'beforePhotos' : 'afterPhotos';
+                setPhotoRows((prev) => prev.map((r) => {
+                  if (r.id !== rowId) return r;
+                  const previewToRemove = r[previewKey][index];
+                  if (isUrlPreview(previewToRemove)) {
+                    return { ...r, [previewKey]: r[previewKey].filter((_, idx) => idx !== index) };
+                  }
+                  const savedBefore = r[previewKey].slice(0, index).filter(isUrlPreview).length;
+                  const newFileIndex = index - savedBefore;
+                  return {
+                    ...r,
+                    [previewKey]: r[previewKey].filter((_, idx) => idx !== index),
+                    [photoKey]: r[photoKey].filter((_, idx) => idx !== newFileIndex),
+                  };
+                }));
+              };
+
+              const PANEL = {
+                before: {
+                  label: 'Before',
+                  hint: 'Condition before the action',
+                  letter: 'B',
+                  badge: 'bg-blue-600',
+                  text: 'text-blue-700',
+                  border: 'border-blue-200',
+                  tile: 'border-blue-200 text-blue-600 hover:border-blue-400 hover:bg-blue-50',
+                  drop: 'border-blue-400 bg-blue-50',
+                },
+                after: {
+                  label: 'After',
+                  hint: 'Result after the action',
+                  letter: 'A',
+                  badge: 'bg-emerald-600',
+                  text: 'text-emerald-700',
+                  border: 'border-emerald-200',
+                  tile: 'border-emerald-200 text-emerald-600 hover:border-emerald-400 hover:bg-emerald-50',
+                  drop: 'border-emerald-400 bg-emerald-50',
+                },
+              };
+
+              const renderPanel = (row, kind) => {
+                const p = PANEL[kind];
+                const previews = kind === 'before' ? row.beforePreviews : row.afterPreviews;
+                const locked = kind === 'after' && row.beforePreviews.length === 0;
+                const inputId = `${kind}-photo-input-${row.id}`;
+                const dropProps = locked ? {} : {
+                  onDragOver: (e) => { e.preventDefault(); e.currentTarget.dataset.drag = 'on'; },
+                  onDragLeave: (e) => { delete e.currentTarget.dataset.drag; },
+                  onDrop: (e) => {
+                    e.preventDefault();
+                    delete e.currentTarget.dataset.drag;
+                    addPhotos(row.id, kind, e.dataTransfer?.files);
+                  },
+                };
+                return (
+                  <div className="flex min-w-0 flex-col rounded-lg border bg-white">
+                    <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white', p.badge)}>{p.letter}</span>
+                        <span className={cn('text-sm font-semibold', p.text)}>{p.label}</span>
+                        <span className="hidden truncate text-xs text-muted-foreground sm:inline">· {p.hint}</span>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {previews.length} photo{previews.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+
+                    <div className="p-3">
+                      {previews.length === 0 ? (
+                        /* Empty: one wide drop zone */
+                        <label
+                          htmlFor={locked ? undefined : inputId}
+                          {...dropProps}
+                          onClick={(e) => { if (locked) { e.preventDefault(); showError('Please upload before photos first'); } }}
+                          className={cn(
+                            'flex h-36 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-center transition-colors data-[drag=on]:border-solid',
+                            locked
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
+                              : cn('cursor-pointer bg-white', p.tile, kind === 'before' ? 'data-[drag=on]:border-blue-400 data-[drag=on]:bg-blue-50' : 'data-[drag=on]:border-emerald-400 data-[drag=on]:bg-emerald-50')
+                          )}
+                        >
+                          <ImagePlus className="size-6" />
+                          <span className="text-sm font-medium">
+                            {locked ? 'Add before photos first' : `Add ${p.label.toLowerCase()} photos`}
+                          </span>
+                          {!locked && <span className="text-xs text-muted-foreground">Click or drag images here · you can pick several</span>}
+                        </label>
+                      ) : (
+                        /* Thumbnails + a small "Add" tile of the same size */
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" {...dropProps}>
+                          {previews.map((preview, index) => {
+                            const canRemove = isAdminPhotoEdit || !isUrlPreview(preview);
+                            return (
+                              <div key={index} className={cn('group relative aspect-square overflow-hidden rounded-md border bg-slate-100', p.border)}>
+                                <img src={preview} alt={`${p.label} ${index + 1}`} className="size-full object-cover" />
+                                <span className={cn('absolute left-1 top-1 rounded px-1.5 py-px text-[10px] font-semibold text-white', p.badge)}>{index + 1}</span>
+                                {!isUrlPreview(preview) && (
+                                  <span className="absolute bottom-1 left-1 rounded bg-slate-900/70 px-1.5 py-px text-[10px] font-medium text-white">New</span>
+                                )}
+                                {canRemove && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removePhoto(row.id, kind, index)}
+                                    className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-600 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                                    aria-label={`Remove ${p.label.toLowerCase()} photo ${index + 1}`}
+                                    title="Remove photo"
+                                  >
+                                    <X className="size-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <label
+                            htmlFor={inputId}
+                            className={cn('flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed bg-white text-center transition-colors', p.tile)}
+                            title={`Add more ${p.label.toLowerCase()} photos`}
+                          >
+                            <Plus className="size-5" />
+                            <span className="text-[11px] font-medium">Add</span>
+                          </label>
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        id={inputId}
+                        className="hidden"
+                        onChange={(e) => {
+                          addPhotos(row.id, kind, e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              };
 
               return (
                 <>
-                  <div className="flex items-start justify-between gap-2 pr-8">
-
-                    <div className="flex-1">
-                      <DialogHeader>
+                  {/* Header */}
+                  <DialogHeader className="border-b p-5 pr-14 text-left">
+                    <div className="flex items-start gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                        <Image className="size-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
                         <DialogTitle className="text-lg">
-                          {isEditingExistingPhotos ? 'Edit Before & After Photos' : 'Upload Before & After Photos'}
+                          {isEditingExistingPhotos ? 'Edit before & after photos' : 'Upload before & after photos'}
                         </DialogTitle>
                         <DialogDescription>
                           {isEditingExistingPhotos
                             ? isAdminPhotoEdit
-                              ? 'Remove, replace, or add photos then save your changes.'
-                              : 'Add or update photos. Only administrators can remove existing photos.'
-                            : 'Document the before and after state of your action with photos.'}
+                              ? 'Remove, replace or add photos, then save your changes.'
+                              : 'Add or update photos. Only administrators can remove saved photos.'
+                            : 'Show the condition before and after the action, one set per spot or concern.'}
                         </DialogDescription>
-                      </DialogHeader>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setShowInstructionsModal(true)}
-                      className="shrink-0"
-                      title="View Quick Instructions"
-                    >
-                      <HelpCircle />
-                    </Button>
-                  </div>
-
-                  {/* Paired Photo Upload - Multiple Rows */}
-                  <div className="space-y-4">
-                    {/* Photo Rows */}
-                    <div className="max-h-[500px] space-y-4 overflow-y-auto rounded-xl border bg-slate-50/60 p-4">
-                      {photoRows.map((row, rowIndex) => (
-                        <div key={row.id} className="rounded-xl border bg-white p-4 shadow-card">
-                          {/* Row Header */}
-                          <div className="mb-4 flex items-center justify-between border-b pb-3">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-slate-700">Row {rowIndex + 1}</span>
-                            </div>
-                            {photoRows.length > 1 && isAdminPhotoEdit && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  setPhotoRows(photoRows.filter(r => r.id !== row.id));
-                                }}
-                                className="size-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                                title="Delete this row"
-                              >
-                                <X />
-                              </Button>
+                        {(entryBarangay || entryDate) && (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            {entryBarangay && (
+                              <span className="inline-flex items-center gap-1 rounded-md border bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
+                                <MapPin className="size-3 text-slate-400" />
+                                {entryBarangay}
+                              </span>
+                            )}
+                            {entryDate && (
+                              <span className="inline-flex items-center gap-1 rounded-md border bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
+                                <CalendarDays className="size-3 text-slate-400" />
+                                {entryDate}
+                              </span>
                             )}
                           </div>
+                        )}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        onClick={() => setShowInstructionsModal(true)}
+                        className="shrink-0"
+                        title="How to upload photos"
+                        aria-label="How to upload photos"
+                      >
+                        <HelpCircle />
+                      </Button>
+                    </div>
+                  </DialogHeader>
 
-                          {/* Row Content - Before and After side by side */}
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            {/* Before Photos */}
-                            <div className="min-h-[260px] rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                  {/* Body: the only scrolling area */}
+                  <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                    {isCompressingPhotos && (
+                      <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">
+                        <Loader2 className="size-3.5 animate-spin" />
+                        Preparing photos…
+                      </div>
+                    )}
 
-                              <div className="mb-3 flex items-center gap-2">
-                                <div className="flex size-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">B</div>
-                                <Label className="text-xs font-semibold text-blue-700">Before Photos</Label>
-                              </div>
-                              <div className="space-y-2">
-                                {row.beforePreviews.length > 0 && (
-                                  <div className="grid grid-cols-2 gap-2">
-                                    {row.beforePreviews.map((preview, index) => (
-                                      <div key={index} className="group relative aspect-square overflow-hidden rounded-lg border border-blue-200 bg-slate-100">
-                                        <img src={preview} alt={`Before ${index + 1}`} className="w-full h-full object-cover" />
-                                        <div className="absolute right-1 top-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{index + 1}</div>
-                                        {(isAdminPhotoEdit || !isUrlPreview(preview)) && (
-                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 opacity-0 transition-opacity group-hover:opacity-100">
-                                            <Button
-                                              variant="destructive"
-                                              size="icon-sm"
-                                              onClick={() => {
-                                                const newRows = photoRows.map(r => {
-                                                  if (r.id !== row.id) return r;
-
-                                                  const previewToRemove = r.beforePreviews[index];
-                                                  if (isUrlPreview(previewToRemove)) {
-                                                    return {
-                                                      ...r,
-                                                      beforePreviews: r.beforePreviews.filter((_, idx) => idx !== index)
-                                                    };
-                                                  }
-
-                                                  const existingCountBefore = r.beforePreviews
-                                                    .slice(0, index)
-                                                    .filter(isUrlPreview).length;
-                                                  const newFileIndex = index - existingCountBefore;
-
-                                                  return {
-                                                    ...r,
-                                                    beforePreviews: r.beforePreviews.filter((_, idx) => idx !== index),
-                                                    beforePhotos: r.beforePhotos.filter((_, idx) => idx !== newFileIndex)
-                                                  };
-                                                });
-                                                setPhotoRows(newRows);
-                                              }}
-                                              className="size-7"
-                                              aria-label="Remove photo"
-                                            >
-                                              <X />
-                                            </Button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                <label
-                                  htmlFor={`before-photo-input-${row.id}`}
-                                  className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-blue-200 bg-white transition-colors hover:border-blue-400 hover:bg-blue-50"
-                                >
-                                  <ImagePlus className="mb-1 size-5 text-blue-500" />
-                                  <span className="text-xs font-medium text-blue-700">Add 1 or more photos</span>
-                                </label>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  onChange={async (e) => {
-                                    const files = Array.from(e.target.files || []);
-                                    if (files.length > 0) {
-                                      try {
-                                        setIsCompressingPhotos(true);
-                                        // Compress all selected before photos using browser-image-compression
-                                        const compressed = await Promise.all(files.map(f => compressImage(f, 1)));
-                                        const previews = await Promise.all(compressed.map(f => new Promise((resolve) => {
-                                          const reader = new FileReader();
-                                          reader.onload = (ev) => resolve(ev.target.result);
-                                          reader.readAsDataURL(f);
-                                        })));
-                                        setPhotoRows(photoRows.map(r => {
-                                          if (r.id === row.id) {
-                                            return {
-                                              ...r,
-                                              beforePreviews: [...r.beforePreviews, ...previews],
-                                              beforePhotos: [...r.beforePhotos, ...compressed]
-                                            };
-                                          }
-                                          return r;
-                                        }));
-                                      } catch (err) {
-                                        console.error('Error compressing before photos:', err);
-                                        showError('Failed to compress image. Please try again.');
-                                      } finally {
-                                        setIsCompressingPhotos(false);
-                                      }
-                                    }
-                                  }}
-                                  className="hidden"
-                                  id={`before-photo-input-${row.id}`}
-                                />
-                              </div>
-                            </div>
-
-                            {/* After Photos */}
-                            <div className="min-h-[260px] rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-
-                              <div className="mb-3 flex items-center gap-2">
-                                <div className="flex size-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">A</div>
-                                <Label className="text-xs font-semibold text-emerald-700">After Photos</Label>
-                              </div>
-                              <div className="space-y-2">
-                                {row.afterPreviews.length > 0 && (
-                                  <div className="grid grid-cols-2 gap-2">
-                                    {row.afterPreviews.map((preview, index) => (
-                                      <div key={index} className="group relative aspect-square overflow-hidden rounded-lg border border-emerald-200 bg-slate-100">
-                                        <img src={preview} alt={`After ${index + 1}`} className="w-full h-full object-cover" />
-                                        <div className="absolute right-1 top-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{index + 1}</div>
-                                        {(isAdminPhotoEdit || !isUrlPreview(preview)) && (
-                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 opacity-0 transition-opacity group-hover:opacity-100">
-                                            <Button
-                                              variant="destructive"
-                                              size="icon-sm"
-                                              onClick={() => {
-                                                const newRows = photoRows.map(r => {
-                                                  if (r.id !== row.id) return r;
-
-                                                  const previewToRemove = r.afterPreviews[index];
-                                                  if (isUrlPreview(previewToRemove)) {
-                                                    return {
-                                                      ...r,
-                                                      afterPreviews: r.afterPreviews.filter((_, idx) => idx !== index)
-                                                    };
-                                                  }
-
-                                                  const existingCountBefore = r.afterPreviews
-                                                    .slice(0, index)
-                                                    .filter(isUrlPreview).length;
-                                                  const newFileIndex = index - existingCountBefore;
-
-                                                  return {
-                                                    ...r,
-                                                    afterPreviews: r.afterPreviews.filter((_, idx) => idx !== index),
-                                                    afterPhotos: r.afterPhotos.filter((_, idx) => idx !== newFileIndex)
-                                                  };
-                                                });
-                                                setPhotoRows(newRows);
-                                              }}
-                                              className="size-7"
-                                              aria-label="Remove photo"
-                                            >
-                                              <X />
-                                            </Button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                <label
-                                  htmlFor={`after-photo-input-${row.id}`}
-                                  className={`flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${row.beforePreviews.length > 0
-                                    ? 'cursor-pointer border-emerald-200 bg-white hover:border-emerald-400 hover:bg-emerald-50'
-                                    : 'cursor-not-allowed border-slate-200 bg-slate-100 opacity-50'
-                                    }`}
-                                  onClick={(e) => {
-                                    if (row.beforePreviews.length === 0) {
-                                      e.preventDefault();
-                                      showError('Please upload before photos first');
-                                    }
-                                  }}
-                                >
-                                  <ImagePlus className="mb-1 size-5 text-emerald-500" />
-                                  <span className="text-xs font-medium text-emerald-700">Add 1 or more photos</span>
-                                </label>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  onChange={async (e) => {
-                                    if (row.beforePreviews.length === 0) {
-                                      showError('Please upload before photos first');
-                                      return;
-                                    }
-                                    const files = Array.from(e.target.files || []);
-                                    if (files.length > 0) {
-                                      try {
-                                        setIsCompressingPhotos(true);
-                                        // Compress all selected after photos using browser-image-compression
-                                        const compressed = await Promise.all(files.map(f => compressImage(f, 1)));
-                                        const previews = await Promise.all(compressed.map(f => new Promise((resolve) => {
-                                          const reader = new FileReader();
-                                          reader.onload = (ev) => resolve(ev.target.result);
-                                          reader.readAsDataURL(f);
-                                        })));
-                                        setPhotoRows(photoRows.map(r => {
-                                          if (r.id === row.id) {
-                                            return {
-                                              ...r,
-                                              afterPreviews: [...r.afterPreviews, ...previews],
-                                              afterPhotos: [...r.afterPhotos, ...compressed]
-                                            };
-                                          }
-                                          return r;
-                                        }));
-                                      } catch (err) {
-                                        console.error('Error compressing after photos:', err);
-                                        showError('Failed to compress image. Please try again.');
-                                      } finally {
-                                        setIsCompressingPhotos(false);
-                                      }
-                                    }
-                                  }}
-                                  className="hidden"
-                                  id={`after-photo-input-${row.id}`}
-                                />
-                              </div>
-                            </div>
+                    {photoRows.map((row, rowIndex) => (
+                      <section key={row.id} className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="flex size-6 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white tabular-nums">{rowIndex + 1}</span>
+                            <h3 className="text-sm font-semibold text-slate-900">Photo set {rowIndex + 1}</h3>
+                            <span className="text-xs text-muted-foreground">
+                              {row.beforePreviews.length} before · {row.afterPreviews.length} after
+                            </span>
                           </div>
+                          {photoRows.length > 1 && isAdminPhotoEdit && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setPhotoRows((prev) => prev.filter((r) => r.id !== row.id))}
+                              className="h-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              title="Remove this photo set"
+                            >
+                              <X />
+                              <span className="hidden sm:inline">Remove set</span>
+                            </Button>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          {renderPanel(row, 'before')}
+                          {renderPanel(row, 'after')}
+                        </div>
+                      </section>
+                    ))}
 
-                  {/* Action Taken Section - Only show when both before and after photos exist */}
-                  {(photoRows.some(row => row.beforePreviews.length > 0) && photoRows.some(row => row.afterPreviews.length > 0)) && (
-                    <div className="space-y-2 border-t pt-4">
-                      <Label htmlFor="photo-action-taken" className="text-sm font-semibold text-slate-900">
-                        <MessageSquare className="size-4 text-slate-500" />
-                        Action Taken <span className="text-rose-500">*</span>
-                      </Label>
-                      <Textarea
-                        id="photo-action-taken"
-                        value={currentPhotoEntry?.entry?.remarks || ''}
-                        onChange={(e) => {
-                          if (currentPhotoEntry) {
-                            const newValue = e.target.value;
-
-                            // Update currentPhotoEntry immediately for responsive UI
-                            setCurrentPhotoEntry(prev => ({
-                              ...prev,
-                              entry: { ...prev.entry, remarks: newValue }
-                            }));
-
-                            // Debounce the weeklyReportData update to prevent slowness
-                            if (remarksDebounceRef.current) {
-                              clearTimeout(remarksDebounceRef.current);
-                            }
-
-                            remarksDebounceRef.current = setTimeout(() => {
-                              updateDateData(currentPhotoEntry.date, currentPhotoEntry.entryIndex, 'remarks', newValue);
-                            }, 300); // Wait 300ms after user stops typing
-                          }
-                        }}
-                        placeholder="Add any additional notes or action taken about this concern..."
-                        rows={3}
-                        className="resize-none text-sm"
-                        required
-                      />
-                      <p className="text-xs text-muted-foreground">Required: Please add action taken after uploading after photos</p>
-                    </div>
-                  )}
-
-                  <DialogFooter className="flex-row items-center gap-2 sm:justify-between">
-                    <Button
-                      variant="outline"
+                    <button
+                      type="button"
                       onClick={() => {
                         const newId = Math.max(...photoRows.map(r => r.id), 0) + 1;
                         setPhotoRows([...photoRows, { id: newId, beforePhotos: [], afterPhotos: [], beforePreviews: [], afterPreviews: [] }]);
                       }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white py-3 text-sm font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900"
                     >
-                      <Plus />
-                      Add Row
-                    </Button>
+                      <Plus className="size-4" />
+                      Add another photo set
+                    </button>
+
+                    {/* Action taken — needed once there are before and after photos */}
+                    {(photoRows.some(row => row.beforePreviews.length > 0) && photoRows.some(row => row.afterPreviews.length > 0)) && (
+                      <section className="space-y-2 rounded-xl border bg-white p-4 shadow-sm">
+                        <Label htmlFor="photo-action-taken" className="text-sm font-semibold text-slate-900">
+                          <MessageSquare className="size-4 text-slate-500" />
+                          Action taken <span className="text-rose-500">*</span>
+                        </Label>
+                        <Textarea
+                          id="photo-action-taken"
+                          value={currentPhotoEntry?.entry?.remarks || ''}
+                          onChange={(e) => {
+                            if (currentPhotoEntry) {
+                              const newValue = e.target.value;
+
+                              // Update currentPhotoEntry immediately for responsive UI
+                              setCurrentPhotoEntry(prev => ({
+                                ...prev,
+                                entry: { ...prev.entry, remarks: newValue }
+                              }));
+
+                              // Debounce the weeklyReportData update to prevent slowness
+                              if (remarksDebounceRef.current) {
+                                clearTimeout(remarksDebounceRef.current);
+                              }
+
+                              remarksDebounceRef.current = setTimeout(() => {
+                                updateDateData(currentPhotoEntry.date, currentPhotoEntry.entryIndex, 'remarks', newValue);
+                              }, 300); // Wait 300ms after user stops typing
+                            }
+                          }}
+                          placeholder="What was done about this concern?"
+                          rows={3}
+                          className="resize-y text-sm"
+                          required
+                        />
+                        <p className="text-xs text-muted-foreground">Required once after photos are added.</p>
+                      </section>
+                    )}
+                  </div>
+
+                  {/* Footer */}
+                  <DialogFooter className="flex-row items-center gap-2 border-t bg-white p-4 sm:justify-between">
+                    <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">
+                      {photoRows.length} set{photoRows.length === 1 ? '' : 's'} · {totalBefore} before · {totalAfter} after
+                    </span>
                     <div className="ml-auto flex gap-2">
                       <Button
                         variant="outline"
@@ -7433,17 +7425,17 @@ Are you absolutely sure you want to proceed?`;
                         {isCompressingPhotos ? (
                           <>
                             <Loader2 className="animate-spin" />
-                            Compressing...
+                            Preparing…
                           </>
                         ) : isUploadingPhotos ? (
                           <>
                             <Loader2 className="animate-spin" />
-                            {isEditingExistingPhotos ? 'Saving...' : 'Uploading...'}
+                            {isEditingExistingPhotos ? 'Saving…' : 'Uploading…'}
                           </>
                         ) : (
                           <>
                             {isEditingExistingPhotos ? <Save /> : <Upload />}
-                            {isEditingExistingPhotos ? 'Save Changes' : 'Upload Photos'}
+                            {isEditingExistingPhotos ? 'Save changes' : 'Upload photos'}
                           </>
                         )}
                       </Button>
@@ -7457,116 +7449,113 @@ Are you absolutely sure you want to proceed?`;
 
         {/* Photo View Dialog */}
         <Dialog open={showPhotoViewDialog} onOpenChange={setShowPhotoViewDialog}>
-          <DialogContent className="sm:max-w-[800px]">
-            <DialogHeader>
-              <DialogTitle className="text-lg">Before & After Photos</DialogTitle>
-              <DialogDescription>
-                View the before and after photos for this entry.
-              </DialogDescription>
-            </DialogHeader>
+          <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-4xl">
+            {(() => {
+              const vp = viewingPhotos || {};
+              const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+              // Same data for new (rows) and old (single before/after) entries
+              const sets = Array.isArray(vp.rows) && vp.rows.length > 0
+                ? vp.rows.map((row) => ({
+                    before: asList(row.before),
+                    after: asList(row.after),
+                    beforeAt: row.beforeUploadedAt || [],
+                    afterAt: row.afterUploadedAt || [],
+                  }))
+                : [{
+                    before: asList(vp.before),
+                    after: asList(vp.after),
+                    beforeAt: vp.beforeUploadedAt || [],
+                    afterAt: vp.afterUploadedAt || [],
+                  }];
+              const shownSets = sets.filter((s) => s.before.length || s.after.length);
+              const totalBefore = sets.reduce((n, s) => n + s.before.length, 0);
+              const totalAfter = sets.reduce((n, s) => n + s.after.length, 0);
+              const [barangayName, municipalityName] = String(vp.barangay || '').split(',').map((p) => p.trim());
+              const actionTaken = vp.remarks && totalAfter > 0 ? vp.remarks : '';
 
-            {/* Fixed Header Section - Barangay and Municipality */}
-            {viewingPhotos?.barangay && (
-              <div className="grid grid-cols-2 gap-3">
-                {/* Barangay - Left Side */}
-                <div className="rounded-lg border bg-slate-50 p-3">
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">Barangay</p>
-                  <p className="text-sm font-semibold text-slate-900">
-                    {viewingPhotos.barangay.split(',')[0].trim()}
-                  </p>
-                </div>
-
-                {/* Municipality - Right Side */}
-                <div className="rounded-lg border bg-slate-50 p-3">
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">Municipality</p>
-                  <p className="text-sm font-semibold text-slate-900">
-                    {viewingPhotos.barangay.includes(',') ? `${viewingPhotos.barangay.split(',')[1].trim().toUpperCase()}, BATAAN` : 'N/A'}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Scrollable Photos Section */}
-            <div className="max-h-[500px] space-y-4 overflow-y-auto rounded-xl border bg-slate-50/60 p-4">
-              {/* Display photos by row if available */}
-              {viewingPhotos?.rows && viewingPhotos.rows.length > 0 ? (
-                viewingPhotos.rows.map((row, rowIndex) => (
-                  <div key={rowIndex} className="rounded-xl border bg-white p-4">
-                    <div className="mb-4 border-b pb-2">
-                      <h3 className="text-sm font-semibold text-slate-700">Row {rowIndex + 1}</h3>
+              return (
+                <>
+                  {/* Header */}
+                  <DialogHeader className="border-b p-5 pr-14 text-left">
+                    <div className="flex items-start gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                        <Image className="size-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <DialogTitle className="text-lg">Before & after photos</DialogTitle>
+                        <DialogDescription>
+                          {totalBefore} before · {totalAfter} after
+                          {shownSets.length > 1 ? ` · ${shownSets.length} sets` : ''}
+                          {' '}· click a photo to see it full screen
+                        </DialogDescription>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {barangayName && (
+                            <span className="inline-flex items-center gap-1 rounded-md border bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                              <MapPin className="size-3 text-slate-400" />
+                              {barangayName}
+                              {municipalityName && <span className="font-normal text-muted-foreground">· {municipalityName}, Bataan</span>}
+                            </span>
+                          )}
+                          {vp.date && (
+                            <span className="inline-flex items-center gap-1 rounded-md border bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
+                              <CalendarDays className="size-3 text-slate-400" />
+                              {vp.date}
+                            </span>
+                          )}
+                          {vp.concernType && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              <AlertTriangle className="size-3" />
+                              {vp.concernType}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                      {/* Before Photos for this row */}
-                      {row.before && Array.isArray(row.before) && row.before.length > 0 && (
-                        <PhotoCarousel
-                          photos={row.before}
-                          timestamps={row.beforeUploadedAt || []}
-                          title={`Before Photos (Row ${rowIndex + 1})`}
-                        />
-                      )}
+                  </DialogHeader>
 
-                      {/* After Photos for this row */}
-                      {row.after && Array.isArray(row.after) && row.after.length > 0 && (
-                        <PhotoCarousel
-                          photos={row.after}
-                          timestamps={row.afterUploadedAt || []}
-                          title={`After Photos (Row ${rowIndex + 1})`}
-                        />
-                      )}
-                    </div>
+                  {/* Body: the only scrolling area */}
+                  <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                    {shownSets.length === 0 ? (
+                      <EmptyState icon={Image} title="No photos yet" description="This entry has no before or after photos." />
+                    ) : (
+                      shownSets.map((set, i) => (
+                        <section key={i} className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
+                          {shownSets.length > 1 && (
+                            <div className="mb-3 flex items-center gap-2">
+                              <span className="flex size-6 items-center justify-center rounded-md bg-slate-900 text-xs font-bold tabular-nums text-white">{i + 1}</span>
+                              <h3 className="text-sm font-semibold text-slate-900">Photo set {i + 1}</h3>
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <PhotoCarousel photos={set.before} timestamps={set.beforeAt} tone="before" label="Before" emptyText="No before photos" />
+                            <PhotoCarousel photos={set.after} timestamps={set.afterAt} tone="after" label="After" emptyText="No after photos yet" />
+                          </div>
+                        </section>
+                      ))
+                    )}
+
+                    {actionTaken && (
+                      <section className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
+                        <div className="mb-2 flex items-center gap-2">
+                          <span className="flex size-6 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">
+                            <CheckCircle className="size-3.5" />
+                          </span>
+                          <h3 className="text-sm font-semibold text-slate-900">Action taken</h3>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{actionTaken}</p>
+                      </section>
+                    )}
                   </div>
-                ))
-              ) : (
-                // Fallback for old format (backward compatibility)
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  {/* Before Photos Carousel */}
-                  {viewingPhotos?.before && Array.isArray(viewingPhotos.before) && viewingPhotos.before.length > 0 && (
-                    <PhotoCarousel
-                      photos={viewingPhotos.before}
-                      timestamps={viewingPhotos.beforeUploadedAt || []}
-                      title="Before Photos"
-                    />
-                  )}
 
-                  {/* After Photos Carousel */}
-                  {viewingPhotos?.after && Array.isArray(viewingPhotos.after) && viewingPhotos.after.length > 0 && (
-                    <PhotoCarousel
-                      photos={viewingPhotos.after}
-                      timestamps={viewingPhotos.afterUploadedAt || []}
-                      title="After Photos"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Fixed Footer Section - Concern Type and Action Taken */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {/* Concern Type - Left Side */}
-              {viewingPhotos?.concernType && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-                  <p className="mb-1 text-xs font-semibold text-amber-700">Concern Type</p>
-                  <p className="text-sm text-slate-800">{viewingPhotos.concernType}</p>
-                </div>
-              )}
-
-              {/* Action Taken - Right Side - Only show if after photos exist */}
-              {viewingPhotos?.remarks && (
-                (viewingPhotos?.after && Array.isArray(viewingPhotos.after) && viewingPhotos.after.length > 0) ||
-                (viewingPhotos?.rows && viewingPhotos.rows.some(row => row.after && Array.isArray(row.after) && row.after.length > 0))
-              ) && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-                    <p className="mb-1 text-xs font-semibold text-emerald-700">Action Taken</p>
-                    <p className="whitespace-pre-wrap text-sm text-slate-800">{viewingPhotos.remarks}</p>
-                  </div>
-                )}
-            </div>
-
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setShowPhotoViewDialog(false)}>
-                Close
-              </Button>
-            </DialogFooter>
+                  {/* Footer */}
+                  <DialogFooter className="border-t bg-white p-4">
+                    <Button variant="outline" onClick={() => setShowPhotoViewDialog(false)}>
+                      Close
+                    </Button>
+                  </DialogFooter>
+                </>
+              );
+            })()}
           </DialogContent>
         </Dialog>
 
