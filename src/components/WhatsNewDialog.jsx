@@ -3,7 +3,7 @@ import { Sparkles, Wrench, ArrowUpRight, CalendarDays, ChevronDown, History } fr
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Badge } from "./ui/badge";
 import { cn } from "@/lib/utils";
-import { CHANGELOG, APP_VERSION, formatReleaseDate } from "../data/changelog";
+import { APP_VERSION, formatReleaseDate, releasesForPage, changePages, PAGE_LABELS } from "../data/changelog";
 
 // Change groups, in the order they are shown
 const GROUPS = [
@@ -39,17 +39,27 @@ function splitArea(text) {
   return { area: m[1].trim(), text: rest.charAt(0).toUpperCase() + rest.slice(1) };
 }
 
-function groupChanges(changes) {
+// showPages: label each change with the page(s) it belongs to (used in "All updates");
+// on a single page the label is left out because every change is for that page.
+function groupChanges(release, showPages) {
   return GROUPS.map((g) => ({
     ...g,
-    items: changes.filter((c) => (c.type || "improved") === g.type).map((c) => splitArea(c.text)),
+    items: release.changes
+      .filter((c) => (c.type || "improved") === g.type)
+      .map((c) => {
+        const { text } = splitArea(c.text);
+        const area = showPages
+          ? changePages(c, release).map((pg) => PAGE_LABELS[pg] || pg).join(" · ")
+          : "";
+        return { area, text };
+      }),
   })).filter((g) => g.items.length);
 }
 
-function ChangeGroups({ changes, compact = false }) {
+function ChangeGroups({ release, showPages = false, compact = false }) {
   return (
     <div className={cn("space-y-4", compact && "space-y-3")}>
-      {groupChanges(changes).map((group) => {
+      {groupChanges(release, showPages).map((group) => {
         const Icon = group.icon;
         return (
           <section key={group.type}>
@@ -96,14 +106,25 @@ function CountChips({ changes }) {
   );
 }
 
-export default function WhatsNewDialog({ open, onOpenChange }) {
-  const [latest, ...older] = CHANGELOG;
+/**
+ * page:       the page the user is on (sidebar id, e.g. "commandcenter") — only its updates are shown
+ * canViewAll: admins can switch to "All updates"
+ */
+export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = false }) {
+  const pageLabel = PAGE_LABELS[page] || "";
+  const [scope, setScope] = React.useState(page ? "page" : "all");
+  const showAll = scope === "all" || !page;
+  const releases = releasesForPage(showAll ? "all" : page);
+  const [latest, ...older] = releases;
   const [expanded, setExpanded] = React.useState(() => new Set());
 
-  // Collapse the older updates each time the dialog opens
+  // Each time the dialog opens: back to this page's updates, older updates collapsed
   React.useEffect(() => {
-    if (open) setExpanded(new Set());
-  }, [open]);
+    if (open) {
+      setExpanded(new Set());
+      setScope(page ? "page" : "all");
+    }
+  }, [open, page]);
 
   const toggle = (version) =>
     setExpanded((prev) => {
@@ -121,15 +142,45 @@ export default function WhatsNewDialog({ open, onOpenChange }) {
               <Sparkles className="size-5" />
             </div>
             <div>
-              <DialogTitle className="text-xl">What's new</DialogTitle>
+              <DialogTitle className="text-xl">
+                What's new{!showAll && pageLabel ? <span className="text-slate-500"> · {pageLabel}</span> : null}
+              </DialogTitle>
               <DialogDescription>
-                You're on <span className="font-semibold text-slate-700">version {APP_VERSION}</span>. Here's what changed in the system.
+                {!showAll && pageLabel
+                  ? <>Updates made to <span className="font-semibold text-slate-700">{pageLabel}</span> only. System version {APP_VERSION}.</>
+                  : <>All updates to the system. You're on <span className="font-semibold text-slate-700">version {APP_VERSION}</span>.</>}
               </DialogDescription>
             </div>
           </div>
+          {canViewAll && page && (
+            <div className="mt-3 inline-flex w-fit rounded-lg border bg-slate-50 p-0.5 text-xs font-medium" role="tablist" aria-label="Which updates to show">
+              {[["page", pageLabel || "This page"], ["all", "All updates"]].map(([key, text]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === key}
+                  onClick={() => { setScope(key); setExpanded(new Set()); }}
+                  className={cn(
+                    "rounded-md px-3 py-1 transition-colors",
+                    scope === key ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-800"
+                  )}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
         </DialogHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50/60 p-5 sm:p-6">
+          {!latest && (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-white px-6 py-12 text-center">
+              <Sparkles className="mb-2 size-6 text-slate-300" />
+              <p className="text-sm font-semibold text-slate-700">No updates for {pageLabel || "this page"} yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">Changes to this page will show up here.</p>
+            </div>
+          )}
           {/* Latest update */}
           {latest && (
             <section className="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
@@ -145,7 +196,7 @@ export default function WhatsNewDialog({ open, onOpenChange }) {
                 <h3 className="mt-2 text-lg font-semibold text-slate-900">{latest.title}</h3>
               </div>
               <div className="px-5 py-4">
-                <ChangeGroups changes={latest.changes} />
+                <ChangeGroups release={latest} showPages={showAll} />
               </div>
             </section>
           )}
@@ -185,7 +236,7 @@ export default function WhatsNewDialog({ open, onOpenChange }) {
                       </button>
                       {isOpen && (
                         <div className="border-t bg-slate-50/50 px-4 py-3 sm:pl-[92px]">
-                          <ChangeGroups changes={release.changes} compact />
+                          <ChangeGroups release={release} showPages={showAll} compact />
                         </div>
                       )}
                     </li>

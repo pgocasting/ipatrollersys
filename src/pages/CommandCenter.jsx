@@ -4728,151 +4728,158 @@ Are you absolutely sure you want to proceed?`;
             }
             setShowCommandCenterHelp(open);
           }}>
-            <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
-              <DialogHeader className="border-b p-6">
+            <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+              {/* Header */}
+              <DialogHeader className="border-b p-5 pr-14 text-left sm:p-6">
                 <div className="flex items-center gap-4">
-                  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
-                    <Shield className="size-6" />
+                  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                    <HelpCircle className="size-6" />
                   </div>
-                  <div className="text-left">
-                    <DialogTitle className="text-xl">
-                      Command Center Guide
-                    </DialogTitle>
+                  <div>
+                    <DialogTitle className="text-xl">Command Center guide</DialogTitle>
                     <DialogDescription>
-                      Your complete guide to recording and managing incident reports
+                      How to record your barangays' weekly concerns, the action taken and photos.
                     </DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
 
-              <div className="space-y-6 p-6 text-sm text-slate-700">
-                {/* Overview */}
-                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
-                  <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-900">
-                    <Activity className="size-4" />
-                    What is Command Center?
-                  </h3>
-                  <p className="leading-relaxed text-blue-900/80">
-                    Command Center is your central hub for recording and managing weekly incident reports across all barangays in your municipality.
-                    You can track different types of concerns, generate reports, and export data for analysis.
-                  </p>
-                </div>
-
-                {/* Divider */}
-                <div className="flex items-center gap-3">
-                  <Separator className="flex-1" />
-                  <span className="text-xs font-semibold text-muted-foreground">Step-by-step guide</span>
-                  <Separator className="flex-1" />
-                </div>
-
-                {/* Step-by-step instructions */}
-                <div>
-                  <SectionTitle className="mb-4" icon={FileText} tone="blue" title="How to Record Daily Incidents" />
-                  <ol className="space-y-3">
+              <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50/70 p-5 text-sm text-slate-700 sm:p-6">
+                {/* The 3 things to remember */}
+                <section>
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">In short</h3>
+                  <div className="grid gap-3 sm:grid-cols-3">
                     {[
-                      { title: 'Select Barangay', body: <>Choose the barangay where the incident occurred from the dropdown menu.</> },
-                      { title: 'Select Type of Concern', body: <>Select a concern type from the dropdown menu based on the incident.</> },
-                      { title: 'Input Weekly Data or Counts', body: <>Enter the number of incidents for each week (Week 1-4). Input at least one week's data.</> },
-                      { title: 'Add Entry (If Needed)', body: <>Click <span className="font-semibold text-slate-900">"Add Entry"</span> to create another record for the same date. You can add multiple entries per day for different barangays or concern types.</> },
-                      { title: 'Action Taken', body: <>Based on the action taken by the barangay (e.g., "Issued verbal warning", "Confiscated items", "Conducted roving patrol", "Coordinated with PNP", "Apprehended violators", "Repaired street lights", "Cleared road obstruction", "Impounded stray animals").</> },
-                      { title: 'Upload Photos (Optional)', body: <><span className="font-semibold text-primary">After completing all fields above</span>, click the <span className="font-semibold text-slate-900">"Upload"</span> button to add before and after photos of the action taken. Photos are auto-compressed to under 2MB.</>, highlight: 'blue' },
-                      { title: 'Save Data (Required)', body: <><span className="font-semibold text-emerald-700">IMPORTANT:</span> After filling entries and uploading photos (if any), click the <span className="font-semibold text-slate-900">"Save Data"</span> button (blue button at top) to save all your changes to the database. Without clicking this button, your data will NOT be saved!</>, highlight: 'emerald' },
+                      { icon: NotebookPen, tone: 'bg-blue-50 text-blue-700 ring-blue-100', title: '1. Fill in', body: 'Barangay, concern, counts and the action taken.' },
+                      { icon: ImagePlus, tone: 'bg-violet-50 text-violet-700 ring-violet-100', title: '2. Add photos', body: 'Before and after photos of the action (optional).' },
+                      { icon: Save, tone: 'bg-emerald-50 text-emerald-700 ring-emerald-100', title: '3. Save data', body: 'Click "Save data" — nothing is saved until you do.' },
+                    ].map((item) => (
+                      <div key={item.title} className="rounded-xl border bg-white p-4 shadow-sm">
+                        <span className={cn('mb-2 flex size-9 items-center justify-center rounded-lg ring-1 ring-inset', item.tone)}>
+                          <item.icon className="size-4" />
+                        </span>
+                        <p className="font-semibold text-slate-900">{item.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Step by step */}
+                <section className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+                  <SectionTitle className="mb-4" icon={FileText} tone="blue" title="Step by step" description="Weekly Report tab" />
+                  <ol className="relative space-y-4 pl-11 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-slate-200">
+                    {[
+                      { title: 'Pick the month and year', body: <>Use the filters at the top. Your municipality is already selected — you only see your area.</> },
+                      { title: 'Select the barangay', body: <>Choose the barangay where the concern happened.</> },
+                      { title: 'Select the type of concern', body: <>Pick the concern from the list (for example Road Obstructions).</> },
+                      { title: 'Enter the counts', body: <>Type the number of cases. Fill in at least one.</> },
+                      { title: 'Write the action taken', body: <>What the barangay did — e.g. "Cleared road obstruction", "Issued verbal warning", "Coordinated with PNP".</> },
+                      { title: 'Add another entry if needed', body: <>Click <b className="text-slate-900">Add entry</b> for another barangay or concern on the same date.</> },
+                      { title: 'Upload before & after photos', body: <>Click <b className="text-slate-900">Upload</b> on the entry. See "Photos" below.</>, tone: 'blue' },
+                      { title: 'Click "Save data"', body: <>The <b className="text-slate-900">Save data</b> button is at the top of the report. <b className="text-rose-700">If you leave without saving, your changes are lost.</b></>, tone: 'emerald' },
                     ].map((step, index) => (
-                      <li
-                        key={step.title}
-                        className={`flex gap-4 rounded-xl border p-4 ${step.highlight === 'blue' ? 'border-blue-200 bg-blue-50/50' : step.highlight === 'emerald' ? 'border-emerald-200 bg-emerald-50/50' : 'bg-white'}`}
-                      >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">{index + 1}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-slate-900">{step.title}</p>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-                        </div>
+                      <li key={step.title} className="relative">
+                        <span
+                          className={cn(
+                            'absolute -left-11 top-0 flex size-8 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white',
+                            step.tone === 'emerald' ? 'bg-emerald-600 text-white' : step.tone === 'blue' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
+                          )}
+                        >
+                          {index + 1}
+                        </span>
+                        <p className="pt-1 font-semibold text-slate-900">{step.title}</p>
+                        <p className="mt-0.5 leading-relaxed text-muted-foreground">{step.body}</p>
                       </li>
                     ))}
                   </ol>
-                </div>
+                </section>
 
-                {/* Divider */}
-                <div className="flex items-center gap-3">
-                  <Separator className="flex-1" />
-                  <span className="text-xs font-semibold text-muted-foreground">Additional features</span>
-                  <Separator className="flex-1" />
-                </div>
+                {/* Photos */}
+                <section className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+                  <SectionTitle className="mb-4" icon={Image} tone="violet" title="Before & after photos" description="Proof of the action taken" />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                      <p className="flex items-center gap-2 font-semibold text-blue-800">
+                        <span className="flex size-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">B</span>
+                        Before
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">The condition before the action. Add these first.</p>
+                    </div>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <p className="flex items-center gap-2 font-semibold text-emerald-800">
+                        <span className="flex size-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">A</span>
+                        After
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">The result after the action. Opens once there are before photos.</p>
+                    </div>
+                  </div>
+                  <ul className="mt-4 space-y-2">
+                    {[
+                      <>Click the box or <b className="text-slate-900">drag images onto it</b>. You can pick several photos at once.</>,
+                      <>Need photos of another spot? Click <b className="text-slate-900">Add another photo set</b>.</>,
+                      <>Photos are made smaller automatically before uploading.</>,
+                      <>Once there are after photos, fill in <b className="text-slate-900">Action taken</b>, then click <b className="text-slate-900">Upload photos</b>.</>,
+                      <>To look at photos, open the entry's photos and click a photo to see it full screen (use ← → to move).</>,
+                    ].map((text, i) => (
+                      <li key={i} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        <span className="leading-relaxed">{text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
 
-                <div className="grid gap-4 md:grid-cols-2">
-                  {/* Managing Concern Types */}
-                  <div className="rounded-xl border p-5">
-                    <SectionTitle className="mb-4" icon={AlertTriangle} tone="amber" title="Managing Concern Types" />
-                    <ul className="space-y-3">
-                      <li className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                        <p><span className="font-semibold text-slate-900">View Concern Types:</span> Click the <span className="font-semibold">"Concern Types"</span> tab at the top of the page</p>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                        <p><span className="font-semibold text-slate-900">Add New Type:</span> Click the <span className="font-semibold">"+ Add Concern Type"</span> button and enter the concern name</p>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                        <p><span className="font-semibold text-slate-900">Edit/Delete:</span> Use the action buttons next to each concern type to modify or remove them</p>
-                      </li>
+                {/* More features */}
+                <section className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+                    <SectionTitle className="mb-3" icon={AlertTriangle} tone="amber" title="Concern Types tab" />
+                    <ul className="space-y-2">
+                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>See the list of concerns you can choose in the report.</span></li>
+                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>Use <b className="text-slate-900">Import Concern Types</b> to add new ones.</span></li>
                     </ul>
                   </div>
-
-                  {/* Exporting Reports */}
-                  <div className="rounded-xl border p-5">
-                    <SectionTitle className="mb-4" icon={Download} tone="violet" title="Exporting Reports" />
-                    <ul className="space-y-3">
-                      <li className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                        <p>Click the <span className="font-semibold text-slate-900">"Export to Excel"</span> button to download your weekly report as a spreadsheet</p>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                        <p>The exported file includes all barangays, daily counts, and totals for easy analysis</p>
-                      </li>
+                  <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+                    <SectionTitle className="mb-3" icon={Trophy} tone="blue" title="Top Performers rank" />
+                    <ul className="space-y-2">
+                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>Each municipality shows its rank (#1–#12) for the selected month.</span></li>
+                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>The rank updates after you save the weekly report.</span></li>
                     </ul>
                   </div>
-                </div>
+                  {isAdmin && (
+                    <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5 md:col-span-2">
+                      <SectionTitle
+                        className="mb-3"
+                        icon={Wrench}
+                        tone="slate"
+                        title="Tools menu"
+                        action={<Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">Administrators</Badge>}
+                      />
+                      <ul className="grid gap-2 sm:grid-cols-2">
+                        <li className="flex items-start gap-2.5"><Upload className="mt-0.5 size-4 shrink-0 text-slate-500" /><span><b className="text-slate-900">Import Excel</b> — one month, or tick "Import all months at once".</span></li>
+                        <li className="flex items-start gap-2.5"><Save className="mt-0.5 size-4 shrink-0 text-slate-500" /><span><b className="text-slate-900">Save all imported months</b> after an import.</span></li>
+                        <li className="flex items-start gap-2.5"><Copy className="mt-0.5 size-4 shrink-0 text-slate-500" /><span><b className="text-slate-900">Duplicate month</b> to copy monthly data.</span></li>
+                        <li className="flex items-start gap-2.5"><X className="mt-0.5 size-4 shrink-0 text-rose-500" /><span><b className="text-slate-900">Clear data</b> deletes data — use with care.</span></li>
+                      </ul>
+                    </div>
+                  )}
+                </section>
 
                 {/* Tips */}
-                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
-                  <SectionTitle className="mb-4" icon={Lightbulb} tone="amber" title="Quick Tips" />
-                  <ul className="space-y-2.5">
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>You can add multiple entries per day for different barangays or concern types</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>Your municipality is automatically selected - you only see data for your area</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>Photos and remarks are optional but helpful for detailed documentation</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
-                      <span className="font-semibold text-rose-700">IMPORTANT: Always click "Save Data" button after adding entries or uploading photos! Data is NOT automatically saved.</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>To see updates from other devices, simply refresh the page (F5 or Ctrl+R)</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>Use the tabs at the top of the page to manage Concern Types or switch views</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      <span>You can reopen this guide anytime by clicking "View Instructions" in the sidebar</span>
-                    </li>
+                <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
+                  <SectionTitle className="mb-3" icon={Lightbulb} tone="amber" title="Good to know" />
+                  <ul className="space-y-2">
+                    <li className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" /><span className="font-semibold text-rose-700">Always click "Save data" after adding entries or photos. Nothing is saved automatically.</span></li>
+                    <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>To see changes made on another device, refresh the page (F5).</span></li>
+                    <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>See what changed in Command Center under <b className="text-slate-900">What's new</b> in the sidebar.</span></li>
+                    <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>Open this guide anytime with <b className="text-slate-900">Help &amp; Guide</b> in the sidebar.</span></li>
                   </ul>
-                </div>
+                </section>
               </div>
 
-              <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
-                <Label htmlFor="dont-show-again" className="cursor-pointer font-normal text-muted-foreground">
+              {/* Footer */}
+              <DialogFooter className="flex-row items-center gap-3 border-t bg-white p-4 sm:justify-between">
+                <Label htmlFor="dont-show-again" className="mr-auto cursor-pointer text-xs font-normal text-muted-foreground">
                   <input
                     id="dont-show-again"
                     name="dont-show-again"
@@ -4881,7 +4888,7 @@ Are you absolutely sure you want to proceed?`;
                     onChange={(e) => setDontShowAgain(e.target.checked)}
                     className={CHECKBOX}
                   />
-                  Don't show this again on login
+                  Don't show this when I log in
                 </Label>
                 <Button
                   onClick={() => {
@@ -4890,7 +4897,7 @@ Are you absolutely sure you want to proceed?`;
                   }}
                 >
                   <Check />
-                  Got it, let's start!
+                  Got it
                 </Button>
               </DialogFooter>
             </DialogContent>

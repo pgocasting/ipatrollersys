@@ -9,9 +9,32 @@
 
 export const CHANGELOG = [
   {
+    version: "3.3.3",
+    date: "2026-12-02",
+    title: "New Help & Guide",
+    pages: ["commandcenter"],
+    changes: [
+      { type: "improved", text: "Help & Guide redesigned: a 3-step summary (Fill in, Add photos, Save data), a numbered step-by-step guide and a section on before & after photos." },
+      { type: "improved", text: "The guide matches the current Command Center: Save data, Upload, drag & drop photos, Concern Types, Top Performers rank and the Tools menu (administrators)." },
+      { type: "fixed", text: "Help & Guide now shows in the sidebar for every Command Center user, including when the sidebar is collapsed." },
+    ],
+  },
+  {
+    version: "3.3.2",
+    date: "2026-12-02",
+    title: "What's new per page",
+    pages: ["general"],
+    changes: [
+      { type: "improved", text: "\"What's new\" now shows only the updates for the page you are on — e.g. in Command Center you only see Command Center updates." },
+      { type: "improved", text: "The red dot on What's new only appears when the page you are on has a new update." },
+      { type: "new", text: "Administrators can switch to \"All updates\" to see every change, labelled with the page it belongs to." },
+    ],
+  },
+  {
     version: "3.3.1",
     date: "2026-12-02",
     title: "Redesigned before & after photos",
+    pages: ["commandcenter"],
     changes: [
       { type: "improved", text: "Command Center: the before & after photos window is wider, with one scroll area and the header and buttons always visible." },
       { type: "improved", text: "Photos show as even thumbnails with a small \"Add\" tile; each set shows how many before and after photos it has." },
@@ -27,6 +50,7 @@ export const CHANGELOG = [
     version: "3.3.0",
     date: "2026-12-02",
     title: "Monthly Excel export",
+    pages: ["incidents"],
     changes: [
       { type: "new", text: "Incidents: \"Export Excel (monthly sheets)\" in View options — same format as the PGB X PNP INCIDENT REPORT sheet (WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN with the green header)." },
       { type: "new", text: "Pick the year and one or more months, or \"All months\" for one file with a sheet per month (January 2026 … December 2026)." },
@@ -42,6 +66,7 @@ export const CHANGELOG = [
     version: "3.2.4",
     date: "2026-12-02",
     title: "See the last report you entered",
+    pages: ["incidents"],
     changes: [
       { type: "new", text: "Incidents: \"Last added\" button lists the last 5 reports entered (from any month) — click one to open it." },
       { type: "new", text: "The most recently entered report is highlighted in the list with a \"Last added\" badge and how long ago it was entered." },
@@ -54,6 +79,7 @@ export const CHANGELOG = [
     version: "3.2.3",
     date: "2026-12-02",
     title: "Cleaner Add report form and smarter paste",
+    pages: ["incidents"],
     changes: [
       { type: "improved", text: "Add new action report is organised into Incident details, Action taken and Other information cards, with What, Who, Why and How in a clear order." },
       { type: "improved", text: "Paste from Viber fills the form even when the report is incomplete or has no labels — date, barangay, names and action are picked out of the text." },
@@ -72,6 +98,7 @@ export const CHANGELOG = [
     version: "3.2.2",
     date: "2026-12-01",
     title: "Smarter Department field and Viber paste",
+    pages: ["incidents"],
     changes: [
       { type: "new", text: "Incidents: Department is now a searchable dropdown — click to pick, type to filter, or type your own department." },
       { type: "new", text: "Department is detected automatically from the \"What\" field and shown as a Suggested option (e.g. a wanted-person arrest for carnapping suggests Carnapping)." },
@@ -84,6 +111,7 @@ export const CHANGELOG = [
     version: "3.2.1",
     date: "2026-12-01",
     title: "Paste from Viber fixes",
+    pages: ["incidents"],
     changes: [
       { type: "fixed", text: "Paste from Viber now works on the live site: messages copied with special line breaks are read correctly, so every field fills in." },
       { type: "improved", text: "Warrant of arrest / wanted person operations are classified as \"Other\" instead of a wrong department." },
@@ -94,6 +122,7 @@ export const CHANGELOG = [
     version: "3.2.0",
     date: "2026-12-01",
     title: "Paste incident reports from Viber",
+    pages: ["incidents"],
     changes: [
       { type: "new", text: "Incidents: \"Paste from Viber\" in Add new action report — paste a WHAT / WHEN / WHERE / WHO / WHY / HOW / ACTION TAKEN message and every field fills in automatically." },
       { type: "new", text: "Also fills Assigned officer and Other information when the message includes them, plus municipality, district, action date, department and action type." },
@@ -106,6 +135,7 @@ export const CHANGELOG = [
     version: "3.1.2",
     date: "2026-12-01",
     title: "Cleaner Command Center toolbar",
+    pages: ["commandcenter"],
     changes: [
       { type: "improved", text: "Command Center filters (month, year, barangay, search) now sit in one compact row." },
       { type: "improved", text: "Import Excel, Duplicate, Save all months and Clear data are grouped in a new Tools menu." },
@@ -117,6 +147,7 @@ export const CHANGELOG = [
     version: "3.1.1",
     date: "2026-12-01",
     title: "New login page",
+    pages: ["general"],
     changes: [
       { type: "improved", text: "Redesigned login page: full-screen brand background with a centered sign-in card that fits every screen size." },
       { type: "improved", text: "Bigger logo, larger input fields and a larger Sign in button for easier use." },
@@ -126,35 +157,38 @@ export const CHANGELOG = [
     version: "3.1.0",
     date: "2026-12-01",
     title: "Top Performers rank in Command Center",
+    pages: ["commandcenter"],
     changes: [
       { type: "new", text: "Command Center shows each municipality's Top Performers rank (#1–#12) on its button, based on the selected month and year." },
       { type: "new", text: "The selected municipality shows a \"Rank #N of 12\" badge next to its name." },
-      { type: "new", text: "\"What's new\" panel in the sidebar showing the system version and the history of updates." },
-      { type: "improved", text: "Command Center and I-Patroller now share the same ranking calculation, so the rank always matches the Top Performers list." },
-      { type: "improved", text: "Ranks refresh automatically after saving a weekly report." },
+      { pages: ["general"], type: "new", text: "\"What's new\" panel in the sidebar showing the system version and the history of updates." },
+      { pages: ["commandcenter", "ipatroller"], type: "improved", text: "Command Center and I-Patroller now share the same ranking calculation, so the rank always matches the Top Performers list." },
+      { pages: ["commandcenter", "ipatroller"], type: "improved", text: "Ranks refresh automatically after saving a weekly report." },
     ],
   },
   {
     version: "3.0.0",
     date: "2026-12-01",
     title: "Full system redesign",
+    pages: ["general"],
     changes: [
       { type: "new", text: "New look for every page: Dashboard, I-Patroller, Command Center, Incidents, Reports, Users, Logs and Settings." },
       { type: "new", text: "Redesigned login page with a split-screen layout." },
-      { type: "new", text: "Settings now shows an account summary card (name, role, email, municipality)." },
+      { pages: ["settings"], type: "new", text: "Settings now shows an account summary card (name, role, email, municipality)." },
       { type: "improved", text: "Popups now use consistent dialogs that close with Esc; forms with typed data ignore accidental outside clicks." },
       { type: "improved", text: "Search boxes have a clear button, filters use one segmented control, and empty lists show a friendly message." },
       { type: "improved", text: "Better mobile layout: tables scroll sideways and pages no longer overflow the screen." },
-      { type: "fixed", text: "Dashboard \"Refresh all\" now reloads every section." },
-      { type: "fixed", text: "Command Center \"Clear barangays\" button works again." },
+      { pages: ["dashboard"], type: "fixed", text: "Dashboard \"Refresh all\" now reloads every section." },
+      { pages: ["commandcenter"], type: "fixed", text: "Command Center \"Clear barangays\" button works again." },
       { type: "fixed", text: "Buttons, badges and dropdown menus that were invisible or transparent now display correctly." },
-      { type: "fixed", text: "Incidents PDF preview no longer crashes when opened." },
+      { pages: ["incidents"], type: "fixed", text: "Incidents PDF preview no longer crashes when opened." },
     ],
   },
   {
     version: "2.5.4",
     date: "2026-11-17",
     title: "Concern per municipality report",
+    pages: ["reports"],
     changes: [
       { type: "new", text: "Reports: new \"Concern per municipality\" report with a downloadable infographic." },
     ],
@@ -163,21 +197,23 @@ export const CHANGELOG = [
     version: "2.5.3",
     date: "2026-10-21",
     title: "Dashboard and loading screen updates",
+    pages: ["general"],
     changes: [
-      { type: "improved", text: "Updated Dashboard page." },
+      { pages: ["dashboard"], type: "improved", text: "Updated Dashboard page." },
       { type: "improved", text: "All loading screens combined into one unified loading screen." },
-      { type: "fixed", text: "Removed the false \"Could not load from Firestore\" warning when switching municipality tabs." },
+      { pages: ["commandcenter"], type: "fixed", text: "Removed the false \"Could not load from Firestore\" warning when switching municipality tabs." },
     ],
   },
   {
     version: "2.5.2",
     date: "2026-10-12",
     title: "Action Taken accuracy",
+    pages: ["commandcenter"],
     changes: [
-      { type: "improved", text: "Action Taken and performance figures match across pages for all future months and years (2026–2030+)." },
+      { pages: ["commandcenter", "ipatroller", "reports"], type: "improved", text: "Action Taken and performance figures match across pages for all future months and years (2026–2030+)." },
       { type: "improved", text: "Only new or modified entries are saved to the database, instead of re-saving everything." },
-      { type: "fixed", text: "Top Performers, Criteria and Reports now read split weekly reports, fixing missing Action Taken counts." },
-      { type: "fixed", text: "Dates are strictly filtered by month and year when counting Action Taken." },
+      { pages: ["ipatroller", "reports"], type: "fixed", text: "Top Performers, Criteria and Reports now read split weekly reports, fixing missing Action Taken counts." },
+      { pages: ["commandcenter", "reports"], type: "fixed", text: "Dates are strictly filtered by month and year when counting Action Taken." },
       { type: "fixed", text: "Photo uploads no longer fail with an authorization error." },
     ],
   },
@@ -185,6 +221,7 @@ export const CHANGELOG = [
     version: "2.5.1",
     date: "2026-08-27",
     title: "Photo upload reliability",
+    pages: ["commandcenter"],
     changes: [
       { type: "fixed", text: "Uploaded before/after photos stay saved after refreshing." },
       { type: "fixed", text: "Large weekly reports split across several documents now load correctly." },
@@ -194,6 +231,7 @@ export const CHANGELOG = [
     version: "2.5.0",
     date: "2026-07-30",
     title: "Cross-device saving",
+    pages: ["commandcenter"],
     changes: [
       { type: "new", text: "Command Center \"Save Data\" button so changes are shared across devices." },
       { type: "improved", text: "The database is now the only source of truth — data looks the same on every device." },
@@ -211,4 +249,52 @@ export function formatReleaseDate(isoDate, options = { month: "short", day: "num
   const [y, m, d] = String(isoDate).split("-").map(Number);
   if (!y || !m || !d) return isoDate;
   return new Date(y, m - 1, d).toLocaleDateString("en-US", options);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  PER-PAGE "WHAT'S NEW"
+//  Each release has `pages` (the pages its changes belong to); a change can override it
+//  with its own `pages`. Page ids match the sidebar: dashboard, ipatroller, commandcenter,
+//  incidents, reports, users, logs, settings. "general" = whole system (login, look, etc.).
+//  Example:
+//    { version: "3.4.0", date: "…", title: "…", pages: ["commandcenter"], changes: [
+//        { type: "new", text: "…" },                                   // Command Center
+//        { pages: ["reports"], type: "fixed", text: "…" },              // Reports only
+//    ] }
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const PAGE_LABELS = {
+  dashboard: "Dashboard",
+  ipatroller: "I-Patroller",
+  commandcenter: "Command Center",
+  incidents: "Incidents",
+  reports: "Reports",
+  users: "Users",
+  logs: "Logs",
+  settings: "Settings",
+  general: "Whole system",
+};
+
+/** Pages a change belongs to (its own `pages`, else its release's). */
+export function changePages(change, release) {
+  return change.pages || release.pages || ["general"];
+}
+
+/**
+ * Releases with only the changes for one page (releases without any are left out).
+ * Pass no page (or "all") for the full changelog.
+ */
+export function releasesForPage(page) {
+  if (!page || page === "all") return CHANGELOG;
+  return CHANGELOG
+    .map((release) => ({
+      ...release,
+      changes: release.changes.filter((change) => changePages(change, release).includes(page)),
+    }))
+    .filter((release) => release.changes.length > 0);
+}
+
+/** Newest version that changed something on this page ("" when none). */
+export function latestVersionForPage(page) {
+  return releasesForPage(page)[0]?.version || "";
 }

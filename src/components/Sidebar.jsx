@@ -8,11 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Badge } from "./ui/badge";
 import { ChevronLeft, ChevronRight, Settings, X, User, LogOut, Menu, Shield, HelpCircle, Sparkles } from "lucide-react";
 import WhatsNewDialog from "./WhatsNewDialog";
-import { APP_VERSION, CURRENT_RELEASE, formatReleaseDate } from "../data/changelog";
+import { APP_VERSION, CURRENT_RELEASE, formatReleaseDate, latestVersionForPage } from "../data/changelog";
 
+// "What's new" is per page: remember the newest update seen on each page
 const WHATS_NEW_SEEN_KEY = "ipatroller:whatsNewSeenVersion";
-const readSeenVersion = () => {
-  try { return localStorage.getItem(WHATS_NEW_SEEN_KEY); } catch { return null; }
+const seenKey = (page) => `${WHATS_NEW_SEEN_KEY}:${page || "all"}`;
+const readSeenVersion = (page) => {
+  try { return localStorage.getItem(seenKey(page)); } catch { return null; }
 };
 import { useFirebase } from "../hooks/useFirebase";
 import { useAuth } from "../contexts/AuthContext";
@@ -48,13 +50,19 @@ const Sidebar = React.memo(({
   
   const initials = userInfo.name.split(' ').map(n => n[0]).join('').toUpperCase();
 
-  // What's new: show a dot until the user opens the latest release notes
+  // What's new: only the updates of the page you are on. A dot shows until the newest
+  // update for this page has been opened.
   const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
-  const [hasUnseenUpdate, setHasUnseenUpdate] = React.useState(() => readSeenVersion() !== APP_VERSION);
+  const pageLatestVersion = latestVersionForPage(currentPage);
+  const [seenVersion, setSeenVersion] = React.useState(() => readSeenVersion(currentPage));
+  React.useEffect(() => { setSeenVersion(readSeenVersion(currentPage)); }, [currentPage]);
+  const hasUnseenUpdate = Boolean(pageLatestVersion) && seenVersion !== pageLatestVersion;
   const openWhatsNew = () => {
     setWhatsNewOpen(true);
-    setHasUnseenUpdate(false);
-    try { localStorage.setItem(WHATS_NEW_SEEN_KEY, APP_VERSION); } catch { /* storage unavailable */ }
+    if (pageLatestVersion) {
+      setSeenVersion(pageLatestVersion);
+      try { localStorage.setItem(seenKey(currentPage), pageLatestVersion); } catch { /* storage unavailable */ }
+    }
   };
   const updatedLabel = formatReleaseDate(CURRENT_RELEASE.date);
 
@@ -178,17 +186,34 @@ const Sidebar = React.memo(({
         {/* Footer Section - Clean Light Profile */}
         <div className="p-3 border-t border-slate-100 bg-white/80 backdrop-blur-sm">
           <div className="space-y-1 mb-3">
-            {/* View Instructions - for command-center users */}
-            {userAccessLevel === 'command-center' && !isAdmin && onShowHelp && !isCollapsed && (
+            {/* Help & Guide — shown on pages that have a guide (Command Center) for every user */}
+            {onShowHelp && (isCollapsed && !isMobile ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={onShowHelp}
+                    aria-label="Help & Guide"
+                    className="mx-auto flex size-10 items-center justify-center rounded-xl text-emerald-600 transition-colors hover:bg-emerald-50"
+                  >
+                    <HelpCircle className="size-5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  <p>Help & Guide</p>
+                </TooltipContent>
+              </Tooltip>
+            ) : (
               <Button
                 variant="ghost"
-                className="w-full h-9 font-semibold bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-700 px-3 justify-start rounded-lg border border-emerald-200/50 transition-all duration-200 shadow-sm"
+                className="w-full h-9 font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 hover:text-emerald-800 px-3 justify-start rounded-lg border border-emerald-200/60 transition-all duration-200"
                 onClick={onShowHelp}
               >
                 <HelpCircle className="h-4 w-4 mr-2.5" />
                 <span className="text-xs">Help & Guide</span>
+                <span className="ml-auto text-[10px] font-medium text-emerald-600/80">Command Center</span>
               </Button>
-            )}
+            ))}
 
             {!isCollapsed && (
               <>
@@ -335,7 +360,7 @@ const Sidebar = React.memo(({
           )}
         </div>
       </aside>
-      <WhatsNewDialog open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
+      <WhatsNewDialog open={whatsNewOpen} onOpenChange={setWhatsNewOpen} page={currentPage} canViewAll={isAdmin} />
     </TooltipProvider>
   );
 });
