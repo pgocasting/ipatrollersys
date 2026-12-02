@@ -9,6 +9,24 @@
 
 export const CHANGELOG = [
   {
+    version: "3.2.3",
+    date: "2026-12-02",
+    title: "Cleaner Add report form and smarter paste",
+    changes: [
+      { type: "improved", text: "Add new action report is organised into Incident details, Action taken and Other information cards, with What, Who, Why and How in a clear order." },
+      { type: "improved", text: "Paste from Viber fills the form even when the report is incomplete or has no labels — date, barangay, names and action are picked out of the text." },
+      { type: "new", text: "Tagalog labels (ANO, KAILAN, SAAN, SINO, BAKIT, PAANO) and labels like VICTIM, SUSPECT, DATE AND TIME OF INCIDENT and PLACE OF INCIDENT are recognised." },
+      { type: "new", text: "Required fields still empty after a paste are highlighted and listed as \"Still needed\"; Save checks them first." },
+      { type: "fixed", text: "Pasting a new report replaces the whole form, so details from an earlier paste no longer mix into the new one." },
+      { type: "fixed", text: "\"When\" must contain a month and year, so every report is filed under the correct month." },
+      { type: "fixed", text: "Each field now gets exactly what is under its label: HOW keeps all its paragraphs, Action taken only holds ACTION TAKEN, and numbered lists in WHO (1., 2., A., B.) keep their numbers." },
+      { type: "fixed", text: "WHAT lines wrapped by Viber are joined back into one sentence." },
+      { type: "fixed", text: "Pasting a whole report straight into a field (e.g. What) now splits it into every field instead of putting everything in that one box." },
+      { type: "fixed", text: "Reports copied from Viber with hidden formatting characters (or without line breaks) are now split correctly instead of landing entirely in What." },
+      { type: "fixed", text: "OPLAN GALUGAD reports are classified by the violation (e.g. Illegal Gambling) instead of always \"Other\"; citation tickets set Action type to Citation Issued." },
+    ],
+  },
+  {
     version: "3.2.2",
     date: "2026-12-01",
     title: "Smarter Department field and Viber paste",

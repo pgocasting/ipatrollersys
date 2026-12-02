@@ -144,8 +144,44 @@ import {
   ClipboardPaste,
   WandSparkles
 } from "lucide-react";
-import { parseViberReport, detectIncidentType, suggestIncidentType } from '../utils/viberReportParser';
+import { parseViberReport, detectIncidentType, suggestIncidentType, looksLikeReport } from '../utils/viberReportParser';
 import { Combobox } from '../components/ui/combobox';
+
+// Empty "Add new action report" form
+const BLANK_INCIDENT = {
+  incidentType: "",
+  location: "",
+  district: "1ST DISTRICT",
+  municipality: "Abucay",
+  date: "",
+  time: "",
+  description: "",
+  status: "Active",
+  officer: "",
+  witnesses: "",
+  evidence: "",
+  why: "",
+  how: "",
+  link: "",
+  actionType: "",
+  actionDescription: "",
+  assignedOfficer: "",
+  actionDate: "",
+  completionDate: "",
+  followUpNotes: "",
+  priority: "Medium",
+};
+
+// Fields marked * in the Add form, in the order they appear
+const REQUIRED_ADD_FIELDS = [
+  ["incidentType", "Department"],
+  ["municipality", "Municipality"],
+  ["date", "When"],
+  ["location", "Where"],
+  ["description", "What"],
+  ["officer", "Who"],
+  ["actionType", "Action type"],
+];
 // Enhanced Tailwind utility classes for black and white theme
 const enhancedClasses = {
   // Black and white gradient backgrounds
@@ -478,7 +514,9 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   const [showAddModal, setShowAddModal] = useState(false);
   // Paste-from-Viber helper for the Add Incident form
   const [viberText, setViberText] = useState("");
-  const [viberFilled, setViberFilled] = useState(null); // { labels: string[], unlabeled: boolean }
+  const [viberFilled, setViberFilled] = useState(null); // { labels: string[], unlabeled: boolean, muniGuessed: boolean }
+  // true after a paste or a Save attempt → empty required fields are highlighted
+  const [addAttempted, setAddAttempted] = useState(false);
   // true while Department was filled automatically (auto-detect / Viber paste), false once the user picks or types one
   const deptAutoRef = useRef(true);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -528,30 +566,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   const [cleanupLoading, setCleanupLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [connectionError, setConnectionError] = useState(null);
-  const [newIncident, setNewIncident] = useState({
-    incidentType: "",
-    location: "",
-    district: "1ST DISTRICT",
-    municipality: "Abucay",
-    date: "",
-    time: "",
-    description: "",
-    status: "Active",
-    officer: "",
-    witnesses: "",
-    evidence: "",
-    why: "",
-    how: "",
-    link: "",
-    // New Action Taken fields
-    actionType: "",
-    actionDescription: "",
-    assignedOfficer: "",
-    actionDate: "",
-    completionDate: "",
-    followUpNotes: "",
-    priority: "Medium",
-  });
+  const [newIncident, setNewIncident] = useState(BLANK_INCIDENT);
   // Firestore functions
   const loadIncidents = async () => {
     try {
@@ -1096,6 +1111,19 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   }, [incidents.length]); // Only run when incidents array length changes
   const handleAddIncident = async () => {
+    // Required fields must be filled so every saved report is complete
+    const missing = REQUIRED_ADD_FIELDS.filter(([key]) => !String(newIncident[key] ?? "").trim()).map(([, label]) => label);
+    if (missing.length) {
+      setAddAttempted(true);
+      toast.error(`Please fill in: ${missing.join(", ")}`);
+      return;
+    }
+    // "When" decides the month/year the report is filed under
+    if (!extractMonthFromDate(newIncident.date) || !extractYearFromDate(newIncident.date)) {
+      setAddAttempted(true);
+      toast.error('"When" needs a month and year, e.g. December 1, 2026 2:30 PM');
+      return;
+    }
     try {
     // Auto-identify incident type if not specified
       let finalIncidentType = newIncident.incidentType || identifyIncidentType(newIncident.description);
@@ -1137,30 +1165,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       // Reload incidents from Firestore
       await loadIncidents();
       // Reset form
-    setNewIncident({
-      incidentType: "",
-      location: "",
-      district: "1ST DISTRICT",
-      municipality: "Abucay",
-      date: "",
-      time: "",
-      description: "",
-      status: "Active",
-      officer: "",
-      witnesses: "",
-      evidence: "",
-      why: "",
-      how: "",
-      link: "",
-      // Reset new Action Taken fields
-      actionType: "",
-      actionDescription: "",
-      assignedOfficer: "",
-      actionDate: "",
-      completionDate: "",
-      followUpNotes: "",
-      priority: "Medium",
-    });
+    setNewIncident(BLANK_INCIDENT);
+    deptAutoRef.current = true;
     setShowAddModal(false);
     } catch (error) {
       console.error('Error adding incident:', error);
@@ -1228,14 +1234,27 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
 
     if (Object.keys(fields).length === 0) {
-      setViberFilled({ labels: [], unlabeled });
+      setViberFilled({ labels: [], unlabeled, muniGuessed: false });
       toast.error("Couldn't find any report details in the pasted text.");
       return;
     }
 
-    if (fields.incidentType) deptAutoRef.current = true;
+    // The pasted report replaces the whole form, so details from an earlier paste or
+    // half-typed values never get mixed into this report. Fields the message doesn't
+    // have are left empty (and highlighted) instead of keeping old values.
+    deptAutoRef.current = true;
+    const muniFound = Boolean(fields.municipality && fields.district);
     setNewIncident((prev) => {
-      const next = { ...prev, ...fields };
+      const next = { ...BLANK_INCIDENT, ...fields };
+      if (!muniFound) {
+        // No town in the message: keep the district/municipality already chosen
+        next.district = prev.district;
+        next.municipality = prev.municipality;
+      }
+      // Municipality must belong to the district
+      if (!(municipalitiesByDistrict[next.district] || []).includes(next.municipality)) {
+        next.municipality = (municipalitiesByDistrict[next.district] || [])[0] || "";
+      }
       // Keep the existing "Other (description)" formatting rule
       if (next.incidentType === "Other" || (next.incidentType || "").startsWith("Other (")) {
         next.incidentType = next.description ? `Other (${next.description})` : "Other";
@@ -1244,8 +1263,32 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     });
 
     const labels = Object.keys(fields).map((k) => VIBER_FIELD_LABELS[k]).filter(Boolean);
-    setViberFilled({ labels, unlabeled });
-    toast.success(`Filled ${labels.length} field${labels.length === 1 ? "" : "s"} from the pasted report. Please review before saving.`);
+    const missing = REQUIRED_ADD_FIELDS
+      .filter(([key]) => key !== "municipality" && !String(fields[key] ?? "").trim())
+      .map(([, label]) => label);
+    setViberFilled({ labels, unlabeled, muniGuessed: !muniFound });
+    setAddAttempted(true);
+    if (missing.length) {
+      toast.warning(`Filled ${labels.length} field${labels.length === 1 ? "" : "s"}. Still needed: ${missing.join(", ")}.`);
+    } else {
+      toast.success(`Filled ${labels.length} field${labels.length === 1 ? "" : "s"} from the pasted report. Please review before saving.`);
+    }
+  };
+
+  // Required fields still empty (after a paste or a Save attempt) → highlighted in amber
+  const isMissing = (key) => addAttempted && !String(newIncident[key] ?? "").trim();
+  const missingRing = (key) => (isMissing(key) ? "border-amber-400 bg-amber-50/50 focus-visible:border-amber-500 focus-visible:ring-amber-200" : "");
+  const missingAddFields = REQUIRED_ADD_FIELDS.filter(([key]) => !String(newIncident[key] ?? "").trim()).map(([, label]) => label);
+
+  // A whole report pasted into a single field (e.g. "What") is split into every field
+  // instead of being dumped into that one box. Normal one-field pastes are left alone.
+  const handleReportPasteInField = (e) => {
+    const pasted = e.clipboardData?.getData("text");
+    if (pasted && looksLikeReport(pasted)) {
+      e.preventDefault();
+      setViberText(pasted);
+      applyViberReport(pasted);
+    }
   };
 
   const handlePasteFromClipboard = async () => {
@@ -1267,6 +1310,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     if (showAddModal) {
       setViberText("");
       setViberFilled(null);
+      setAddAttempted(false);
     }
   }, [showAddModal]);
 
@@ -4511,7 +4555,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         onOpenChange={(open) => { if (!open) setShowAddModal(false); }}
       >
         <DialogContent
-          className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl"
+          className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-3xl"
           onInteractOutside={(e) => e.preventDefault()}
         >
           {/* Header */}
@@ -4527,19 +4571,19 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
             </div>
           </DialogHeader>
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
-            <div className="space-y-5">
+          <div className="flex-1 overflow-y-auto bg-slate-50/60 p-4 sm:p-6">
+            <div className="space-y-4">
               {/* Paste from Viber */}
-              <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
+              <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700 ring-1 ring-inset ring-violet-200">
                       <ClipboardPaste className="size-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900">Paste from Viber</p>
                       <p className="text-xs text-muted-foreground">
-                        Copy the report message in Viber, then paste it here to fill the form automatically.
+                        Paste the report — even incomplete ones fill whatever is found.
                       </p>
                     </div>
                   </div>
@@ -4564,28 +4608,45 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   }}
                   placeholder={"…or click here and press Ctrl+V. Example:\nWHAT: …\nWHEN: …\nWHERE: …\nWHO: …\nACTION TAKEN: …"}
                   rows={3}
-                  className="mt-3 resize-y bg-white text-sm"
+                  className="mt-3 max-h-48 resize-y bg-white text-sm"
                   autoComplete="off"
                 />
 
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  {viberFilled && viberFilled.labels.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                        <CheckCircle className="size-3.5" />
-                        Filled:
-                      </span>
-                      {viberFilled.labels.map((label) => (
-                        <Badge key={label} variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{label}</Badge>
-                      ))}
-                      {viberFilled.unlabeled && (
-                        <span className="text-muted-foreground">(no labels found — text placed in “What”)</span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Recognises WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN and OTHER INFORMATION.</span>
-                  )}
-                  <div className="flex items-center gap-2">
+                {viberFilled && (viberFilled.labels.length > 0 || viberFilled.unlabeled) && (
+                  <div className="mt-3 space-y-1.5 text-xs">
+                    {viberFilled.labels.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                          <CheckCircle className="size-3.5" />
+                          Filled:
+                        </span>
+                        {viberFilled.labels.map((label) => (
+                          <Badge key={label} variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{label}</Badge>
+                        ))}
+                      </div>
+                    )}
+                    {missingAddFields.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                          <AlertTriangle className="size-3.5" />
+                          Still needed:
+                        </span>
+                        {missingAddFields.map((label) => (
+                          <Badge key={label} variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">{label}</Badge>
+                        ))}
+                      </div>
+                    )}
+                    {viberFilled.unlabeled && (
+                      <p className="text-muted-foreground">No WHAT / WHEN / WHERE labels found — details were picked out of the text. Please check each field.</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    Reads WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN, OTHER INFORMATION (also ANO, KAILAN, SAAN, SINO).
+                  </span>
+                  <div className="ml-auto flex items-center gap-2">
                     {viberText && (
                       <Button type="button" variant="ghost" size="sm" onClick={() => { setViberText(""); setViberFilled(null); }}>
                         Clear
@@ -4599,122 +4660,149 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="incidentType">Department *</Label>
-                  <Combobox
-                    id="incidentType"
-                    name="incidentType"
-                    value={newIncident.incidentType}
-                    onChange={handleIncidentTypeChange}
-                    options={incidentTypes}
-                    placeholder="Select or type a department"
-                    suggestion={suggestIncidentType(newIncident.description, incidentTypes)}
-                  />
-                  {newIncident.incidentType && newIncident.incidentType.startsWith("Other (") && (
-                    <p className="flex items-start gap-1 text-xs text-primary" title={newIncident.incidentType}>
-                      <CheckCircle className="mt-px size-3.5 shrink-0" />
-                      <span className="line-clamp-2">Saved as: {newIncident.incidentType}</span>
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="date">When *</Label>
-                  <Input
-                    id="date"
-                    name="date"
-                    type="text"
-                    placeholder="Enter date and time (e.g., January 15, 2024 2:30 PM)"
-                    value={newIncident.date}
-                    onChange={(e) => setNewIncident({...newIncident, date: e.target.value})}
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="district">District *</Label>
-                  <Select value={newIncident.district} onValueChange={handleDistrictChange}>
-                    <SelectTrigger id="district" name="district" className="w-full">
-                      <SelectValue placeholder="Select District" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {districts.map((district) => (
-                        <SelectItem key={district} value={district}>
-                          {district}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="municipality">Municipality *</Label>
-                  <Select value={newIncident.municipality} onValueChange={(value) => setNewIncident({...newIncident, municipality: value})}>
-                    <SelectTrigger id="municipality" name="municipality" className="w-full">
-                      <SelectValue placeholder="Select Municipality" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {municipalitiesByDistrict[newIncident.district]?.map((municipality) => (
-                        <SelectItem key={municipality} value={municipality}>
-                          {municipality}
-                        </SelectItem>
-                      )) || []}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="location">Where *</Label>
-                  <Input
-                    id="location"
-                    name="location"
-                    value={newIncident.location}
-                    onChange={(e) => setNewIncident({...newIncident, location: e.target.value})}
-                    placeholder="Enter specific location"
-                    autoComplete="street-address"
-                  />
-                </div>
-                <div className="space-y-2 md:order-last md:col-span-2">
-                  <Label htmlFor="officer">Who *</Label>
-                  <Textarea
-                    id="officer"
-                    name="officer"
-                    value={newIncident.officer}
-                    onChange={(e) => setNewIncident({...newIncident, officer: e.target.value})}
-                    placeholder="Persons, vehicles or officers involved"
-                    autoComplete="off"
-                    rows={2}
-                    className="max-h-60 resize-y"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="why">Why</Label>
-                  <Input
-                    id="why"
-                    name="why"
-                    value={newIncident.why}
-                    onChange={(e) => setNewIncident({...newIncident, why: e.target.value})}
-                    placeholder="Enter reason or cause"
-                    autoComplete="off"
-                  />
+              {/* Incident details (5W1H) */}
+              <div className="rounded-xl border bg-white p-4 sm:p-5">
+                <SectionTitle icon={FileText} tone="blue" title="Incident details" description="What happened, when, where and who was involved" className="mb-4" />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="incidentType">Department *</Label>
+                    <Combobox
+                      id="incidentType"
+                      name="incidentType"
+                      value={newIncident.incidentType}
+                      onChange={handleIncidentTypeChange}
+                      options={incidentTypes}
+                      placeholder="Select or type a department"
+                      suggestion={suggestIncidentType(newIncident.description, incidentTypes)}
+                      className={isMissing("incidentType") ? "[&_input]:border-amber-400 [&_input]:bg-amber-50/50" : ""}
+                    />
+                    {newIncident.incidentType && newIncident.incidentType.startsWith("Other (") && (
+                      <p className="flex items-start gap-1 text-xs text-primary" title={newIncident.incidentType}>
+                        <CheckCircle className="mt-px size-3.5 shrink-0" />
+                        <span className="line-clamp-2">Saved as: {newIncident.incidentType}</span>
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="date">When *</Label>
+                    <Input
+                      id="date"
+                      onPaste={handleReportPasteInField}
+                      name="date"
+                      type="text"
+                      placeholder="e.g. December 1, 2026 2:30 PM"
+                      value={newIncident.date}
+                      onChange={(e) => setNewIncident({...newIncident, date: e.target.value})}
+                      autoComplete="off"
+                      className={missingRing("date")}
+                    />
+                    <p className="text-xs text-muted-foreground">The month and year decide where this report is filed.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="district">District *</Label>
+                    <Select value={newIncident.district} onValueChange={handleDistrictChange}>
+                      <SelectTrigger id="district" name="district" className="w-full">
+                        <SelectValue placeholder="Select district" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {districts.map((district) => (
+                          <SelectItem key={district} value={district}>
+                            {district}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="municipality">Municipality *</Label>
+                    <Select value={newIncident.municipality} onValueChange={(value) => setNewIncident({...newIncident, municipality: value})}>
+                      <SelectTrigger id="municipality" name="municipality" className={cn("w-full", missingRing("municipality"), viberFilled?.muniGuessed && "border-amber-400")}>
+                        <SelectValue placeholder="Select municipality" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {municipalitiesByDistrict[newIncident.district]?.map((municipality) => (
+                          <SelectItem key={municipality} value={municipality}>
+                            {municipality}
+                          </SelectItem>
+                        )) || []}
+                      </SelectContent>
+                    </Select>
+                    {viberFilled?.muniGuessed && (
+                      <p className="text-xs text-amber-700">No town found in the pasted report — please check.</p>
+                    )}
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="location">Where *</Label>
+                    <Input
+                      id="location"
+                      onPaste={handleReportPasteInField}
+                      name="location"
+                      value={newIncident.location}
+                      onChange={(e) => setNewIncident({...newIncident, location: e.target.value})}
+                      placeholder="e.g. Brgy. Tuyo, Balanga City, Bataan"
+                      autoComplete="street-address"
+                      className={missingRing("location")}
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="what">What *</Label>
+                    <Textarea
+                      id="what"
+                      onPaste={handleReportPasteInField}
+                      name="what"
+                      value={newIncident.description}
+                      onChange={(e) => handleDescriptionChange(e.target.value)}
+                      placeholder="What happened?"
+                      autoComplete="off"
+                      rows={2}
+                      className={cn("max-h-48 resize-y", missingRing("description"))}
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="officer">Who *</Label>
+                    <Textarea
+                      id="officer"
+                      onPaste={handleReportPasteInField}
+                      name="officer"
+                      value={newIncident.officer}
+                      onChange={(e) => setNewIncident({...newIncident, officer: e.target.value})}
+                      placeholder="Persons, vehicles or officers involved"
+                      autoComplete="off"
+                      rows={2}
+                      className={cn("max-h-60 resize-y", missingRing("officer"))}
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="why">Why</Label>
+                    <Input
+                      id="why"
+                      onPaste={handleReportPasteInField}
+                      name="why"
+                      value={newIncident.why}
+                      onChange={(e) => setNewIncident({...newIncident, why: e.target.value})}
+                      placeholder="Reason, cause or violation"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="how">How</Label>
+                    <Textarea
+                      id="how"
+                      onPaste={handleReportPasteInField}
+                      name="how"
+                      value={newIncident.how}
+                      onChange={(e) => setNewIncident({...newIncident, how: e.target.value})}
+                      placeholder="How did the incident happen?"
+                      rows={3}
+                      className="max-h-72 resize-y"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* What - Full Width */}
-              <div className="space-y-2">
-                <Label htmlFor="what">What *</Label>
-                <Textarea
-                  id="what"
-                  name="what"
-                  value={newIncident.description}
-                  onChange={(e) => handleDescriptionChange(e.target.value)}
-                  placeholder="Enter incident description"
-                  autoComplete="off"
-                  rows={3}
-                  className="resize-none"
-                />
-              </div>
-
-              {/* Action Taken Section - Full Width */}
-              <div className="border-t pt-5">
-                <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" className="mb-4" />
+              {/* Action taken */}
+              <div className="rounded-xl border bg-white p-4 sm:p-5">
+                <SectionTitle icon={CheckCircle} tone="emerald" title="Action taken" description="What was done about the incident" className="mb-4" />
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="actionType">Action type *</Label>
@@ -4722,11 +4810,11 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       value={newIncident.actionType || "__none__"}
                       onValueChange={(value) => setNewIncident({...newIncident, actionType: value === "__none__" ? "" : value})}
                     >
-                      <SelectTrigger id="actionType" name="actionType" className="w-full">
-                        <SelectValue placeholder="Select Action" />
+                      <SelectTrigger id="actionType" name="actionType" className={cn("w-full", missingRing("actionType"))}>
+                        <SelectValue placeholder="Select action" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">Select Action</SelectItem>
+                        <SelectItem value="__none__">Select action</SelectItem>
                         {actionTypes.map((type) => (
                           <SelectItem key={type} value={type}>
                             {type}
@@ -4734,17 +4822,6 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="assignedOfficer">Assigned officer</Label>
-                    <Input
-                      id="assignedOfficer"
-                      name="assignedOfficer"
-                      placeholder="Enter assigned officer name"
-                      value={newIncident.assignedOfficer}
-                      onChange={(e) => setNewIncident({...newIncident, assignedOfficer: e.target.value})}
-                      autoComplete="name"
-                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="actionDate">Action date</Label>
@@ -4757,60 +4834,71 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       autoComplete="off"
                     />
                   </div>
-                </div>
-                <div className="mt-4 space-y-2">
-                  <Label htmlFor="how">How</Label>
-                  <Textarea
-                    id="how"
-                    name="how"
-                    value={newIncident.how}
-                    onChange={(e) => setNewIncident({...newIncident, how: e.target.value})}
-                    placeholder="How did the incident happen?"
-                    rows={3}
-                    className="max-h-72 resize-y"
-                  />
-                </div>
-                <div className="mt-4 space-y-2">
-                  <Label htmlFor="actionDescription">Action taken</Label>
-                  <Textarea
-                    id="actionDescription"
-                    name="actionDescription"
-                    placeholder="Describe the action taken in detail..."
-                    value={newIncident.actionDescription}
-                    onChange={(e) => setNewIncident({...newIncident, actionDescription: e.target.value})}
-                    rows={3}
-                    className="resize-none"
-                  />
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="assignedOfficer">Assigned officer</Label>
+                    <Input
+                      id="assignedOfficer"
+                      onPaste={handleReportPasteInField}
+                      name="assignedOfficer"
+                      placeholder="Officer handling the case"
+                      value={newIncident.assignedOfficer}
+                      onChange={(e) => setNewIncident({...newIncident, assignedOfficer: e.target.value})}
+                      autoComplete="name"
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="actionDescription">Action taken</Label>
+                    <Textarea
+                      id="actionDescription"
+                      onPaste={handleReportPasteInField}
+                      name="actionDescription"
+                      placeholder="e.g. Suspect is under the custody of Balanga CPS for proper disposition"
+                      value={newIncident.actionDescription}
+                      onChange={(e) => setNewIncident({...newIncident, actionDescription: e.target.value})}
+                      rows={3}
+                      className="max-h-60 resize-y"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Other Information - Full Width */}
-              <div className="space-y-2">
-                <Label htmlFor="otherInfo">Other information</Label>
+              {/* Other information */}
+              <div className="rounded-xl border bg-white p-4 sm:p-5">
+                <SectionTitle icon={AlertCircle} tone="slate" title="Other information" description="Remarks, notes and who reported it" className="mb-4" />
+                <Label htmlFor="otherInfo" className="sr-only">Other information</Label>
                 <Textarea
                   id="otherInfo"
+                  onPaste={handleReportPasteInField}
                   name="otherInfo"
                   value={newIncident.followUpNotes}
                   onChange={(e) => setNewIncident({...newIncident, followUpNotes: e.target.value})}
-                  placeholder="Additional details and notes..."
-                  rows={4}
-                  className="resize-none"
+                  placeholder="Additional details and notes…"
+                  rows={3}
+                  className="max-h-60 resize-y"
                 />
               </div>
             </div>
           </div>
           {/* Footer */}
-          <DialogFooter className="border-t bg-slate-50 p-4">
-            <Button
-              variant="outline"
-              onClick={() => setShowAddModal(false)}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleAddIncident}>
-              <Save />
-              Save report
-            </Button>
+          <DialogFooter className="flex-row items-center border-t bg-white p-4 sm:justify-between">
+            <span className={cn("mr-auto hidden items-center gap-1.5 text-xs sm:inline-flex", missingAddFields.length ? "text-amber-700" : "text-emerald-700")}>
+              {missingAddFields.length ? <AlertTriangle className="size-3.5" /> : <CheckCircle className="size-3.5" />}
+              {missingAddFields.length
+                ? `${missingAddFields.length} required field${missingAddFields.length === 1 ? "" : "s"} left`
+                : "All required fields filled"}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowAddModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleAddIncident}>
+                <Save />
+                Save report
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
