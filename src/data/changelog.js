@@ -9,6 +9,30 @@
 
 export const CHANGELOG = [
   {
+    version: "3.4.2",
+    date: "2026-12-02",
+    title: "Account settings for Command Center users",
+    pages: ["commandcenter", "settings"],
+    changes: [
+      { type: "new", text: "Command Center users can open \"Account settings\" in the sidebar to change their display name and password — a simple page with no photo upload." },
+      { type: "fixed", text: "Clicking Settings in the sidebar no longer just sends Command Center users back to the Command Center." },
+      { type: "improved", text: "The account page has a \"Back to Command Center\" button, and the Settings button is highlighted while you are on it." },
+    ],
+  },
+  {
+    version: "3.4.1",
+    date: "2026-12-02",
+    title: "Cleaner Concern Types tab",
+    pages: ["commandcenter"],
+    changes: [
+      { type: "improved", text: "Concern Types tab redesigned: a summary at the top, the list on the left and the \"Add concern types\" form on the right." },
+      { type: "new", text: "Search box to find a concern type quickly, and a simple sort (Name A–Z, Z–A, Newest, Oldest)." },
+      { type: "improved", text: "Your municipality's concern types show as one simple list; the form shows which municipality you are adding to and how many will be added." },
+      { type: "improved", text: "Select concern types with the checkboxes; Edit appears in a bar above the list once something is selected." },
+      { pages: ["commandcenter"], type: "improved", text: "Administrators: municipalities show as chips with their number of concern types — click one to show only that municipality." },
+    ],
+  },
+  {
     version: "3.4.0",
     date: "2026-12-02",
     title: "Easier weekly report",

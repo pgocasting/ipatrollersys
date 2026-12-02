@@ -483,8 +483,9 @@ function AppContent() {
       }
     }
 
-    // Access control for settings - only admin and ipatroller users can access settings
-    if (currentPage === 'settings' && !isAdmin && userAccessLevel !== 'ipatroller') {
+    // Access control for settings - admin, ipatroller and command-center users can open
+    // Settings (command-center users get their own account settings: profile and password)
+    if (currentPage === 'settings' && !isAdmin && userAccessLevel !== 'ipatroller' && userAccessLevel !== 'command-center') {
       if (userAccessLevel === 'command-center') {
         setCurrentPage('commandcenter');
         return <CommandCenter onLogout={handleLogout} onNavigate={handleNavigate} currentPage={currentPage} />;

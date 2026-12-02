@@ -236,11 +236,12 @@ const Sidebar = React.memo(({
 
                 <Button
                   variant="ghost"
-                  className="w-full h-9 font-semibold hover:bg-slate-100 text-slate-600 hover:text-slate-900 px-3 justify-start rounded-lg transition-all duration-200"
+                  className={`w-full h-9 font-semibold px-3 justify-start rounded-lg transition-all duration-200 ${currentPage === 'settings' ? 'bg-blue-50 text-blue-700 hover:bg-blue-50' : 'hover:bg-slate-100 text-slate-600 hover:text-slate-900'}`}
                   onClick={() => handleNavigation('settings')}
+                  aria-current={currentPage === 'settings' ? 'page' : undefined}
                 >
-                  <Settings className="h-4 w-4 mr-2.5 text-slate-400" />
-                  <span className="text-xs">System Settings</span>
+                  <Settings className={`h-4 w-4 mr-2.5 ${currentPage === 'settings' ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <span className="text-xs">{isAdmin ? 'System Settings' : 'Account settings'}</span>
                 </Button>
 
                 <Button

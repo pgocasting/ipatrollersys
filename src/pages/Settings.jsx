@@ -33,7 +33,11 @@ import {
   Building2,
   BadgeCheck,
   Settings as SettingsIcon,
+  ArrowLeft,
 } from "lucide-react";
+
+// Who can change their own password from Settings
+const CAN_CHANGE_PASSWORD = ["ipatroller", "command-center"];
 
 
 const ACCESS_LEVEL_LABELS = {
@@ -276,7 +280,8 @@ function ChangePasswordForm() {
 }
 
 // ─── Profile Customization ───────────────────────────────────────────────────
-function ProfileCustomization() {
+// allowPhoto: false = display name only (simple settings for Command Center users)
+function ProfileCustomization({ allowPhoto = true }) {
   const { updateOwnAvatar, updateOwnProfile } = useFirebase();
   const { userAvatar, userProfileName } = useAuth();
   const [updating, setUpdating] = useState(false);
@@ -331,6 +336,7 @@ function ProfileCustomization() {
 
   return (
     <div className="flex flex-col gap-5">
+      {allowPhoto && (<>
       <div>
         <div className="flex items-center gap-5">
           <div className="relative size-[90px] shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-md ring-1 ring-slate-200">
@@ -378,6 +384,7 @@ function ProfileCustomization() {
       </div>
 
       <Separator />
+      </>)}
 
       <form onSubmit={handleUpdateProfile} className="flex flex-col gap-4">
         <div className="space-y-1.5">
@@ -404,6 +411,8 @@ function ProfileCustomization() {
 
 export default function Settings({ onLogout, onNavigate, currentPage }) {
   const { isAdmin, userAccessLevel } = useAuth();
+  const isCommandCenterUser = !isAdmin && userAccessLevel === 'command-center';
+  const canChangePassword = isAdmin || CAN_CHANGE_PASSWORD.includes(userAccessLevel);
 
   return (
     <Layout onLogout={onLogout} onNavigate={onNavigate} currentPage={currentPage}>
@@ -411,8 +420,16 @@ export default function Settings({ onLogout, onNavigate, currentPage }) {
         {/* Header */}
         <PageHeader
           icon={SettingsIcon}
-          title="Settings"
-          description="Manage your preferences and account security."
+          title={isCommandCenterUser ? "My account" : "Settings"}
+          description={isCommandCenterUser
+            ? "Your display name and password."
+            : "Manage your preferences and account security."}
+          actions={isCommandCenterUser && onNavigate ? (
+            <Button variant="outline" onClick={() => onNavigate('commandcenter')}>
+              <ArrowLeft />
+              Back to Command Center
+            </Button>
+          ) : null}
         />
 
         {/* Body */}
@@ -428,14 +445,14 @@ export default function Settings({ onLogout, onNavigate, currentPage }) {
               <SectionCard
                 icon={UserIcon}
                 tone="emerald"
-                title="Profile"
-                description="Your photo and the name shown across the system."
+                title={isCommandCenterUser ? "Display name" : "Profile"}
+                description={isCommandCenterUser ? "The name shown across the system." : "Your photo and the name shown across the system."}
               >
-                <ProfileCustomization />
+                <ProfileCustomization allowPhoto={!isCommandCenterUser} />
               </SectionCard>
 
-              {/* ── Change Password (admin and ipatroller) ───────────────────── */}
-              {(isAdmin || userAccessLevel === 'ipatroller') && (
+              {/* ── Change Password (admin, ipatroller and command-center) ───────────────────── */}
+              {canChangePassword && (
                 <SectionCard
                   icon={Lock}
                   tone="blue"

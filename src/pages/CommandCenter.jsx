@@ -178,6 +178,7 @@ export default function CommandCenter({ onLogout, onNavigate, currentPage }) {
   const [expandedMunicipalities, setExpandedMunicipalities] = useState(new Set()); // Track which municipalities are expanded
   const [expandedConcernTypeMunicipalities, setExpandedConcernTypeMunicipalities] = useState(new Set()); // Track which municipalities are expanded for concern types
   const [concernTypeFilterMunicipality, setConcernTypeFilterMunicipality] = useState(''); // Filter concern types by municipality
+  const [concernTypeSearch, setConcernTypeSearch] = useState(''); // Search box in the Concern Types tab
   const [concernTypeSortBy, setConcernTypeSortBy] = useState('name'); // 'name', 'municipality', 'district', 'importedAt'
   const [concernTypeSortOrder, setConcernTypeSortOrder] = useState('asc'); // 'asc', 'desc'
   const [selectedConcernTypes, setSelectedConcernTypes] = useState([]); // Track selected concern types
@@ -4837,7 +4838,7 @@ Are you absolutely sure you want to proceed?`;
                     <SectionTitle className="mb-3" icon={AlertTriangle} tone="amber" title="Concern Types tab" />
                     <ul className="space-y-2">
                       <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>See the list of concerns you can choose in the report.</span></li>
-                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>Use <b className="text-slate-900">Import Concern Types</b> to add new ones.</span></li>
+                      <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>Type new ones in <b className="text-slate-900">Add concern types</b> (one per line) and click the button. Use the search box to find one quickly.</span></li>
                     </ul>
                   </div>
                   <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
@@ -6365,426 +6366,345 @@ Are you absolutely sure you want to proceed?`;
             </Dialog>
 
             {/* Type of Concern Management Section */}
-            {activeTab === "concern-types" && (
-              <div className="space-y-6">
-                {/* Concern Type Totals Card */}
-                <Card>
-                  <CardHeader>
-                    <SectionTitle icon={AlertTriangle} tone="amber" title="Concern Type Totals" description="Number of concern types configured per municipality" />
-                  </CardHeader>
-                  <CardContent>
-                    {isLoadingConcernTypes ? (
-                      <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
-                        <Loader2 className="mb-3 size-8 animate-spin text-primary" />
-                        <p>Loading concern types from database...</p>
+            {activeTab === "concern-types" && (() => {
+              const isMunicipalUser = !isAdmin && !!userMunicipality;
+              const sorted = getSortedConcernTypes();
+              const q = concernTypeSearch.trim().toLowerCase();
+              const visible = q
+                ? sorted.filter((t) => `${t.name} ${t.municipality} ${t.district}`.toLowerCase().includes(q))
+                : sorted;
+              const grouped = visible.reduce((acc, t) => {
+                (acc[t.municipality] = acc[t.municipality] || []).push(t);
+                return acc;
+              }, {});
+              const visibleIds = visible.map((t) => t.id);
+              const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedConcernTypes.includes(id));
+              const countsByMunicipality = importedConcernTypes.reduce((acc, t) => {
+                acc[t.municipality] = (acc[t.municipality] || 0) + 1;
+                return acc;
+              }, {});
+              const municipalitiesWithTypes = Object.keys(countsByMunicipality).length;
+              const SORTS = [
+                { value: 'name:asc', label: 'Name A–Z' },
+                { value: 'name:desc', label: 'Name Z–A' },
+                { value: 'importedAt:desc', label: 'Newest first' },
+                { value: 'importedAt:asc', label: 'Oldest first' },
+                ...(isAdmin ? [
+                  { value: 'municipality:asc', label: 'Municipality' },
+                  { value: 'district:asc', label: 'District' },
+                ] : []),
+              ];
+              const sortValue = `${concernTypeSortBy}:${concernTypeSortOrder}`;
+              const formatDate = (iso) => {
+                const d = new Date(iso);
+                return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+              };
+              const toggleAllVisible = () => {
+                if (allVisibleSelected) {
+                  setSelectedConcernTypes(selectedConcernTypes.filter((id) => !visibleIds.includes(id)));
+                } else {
+                  setSelectedConcernTypes([...new Set([...selectedConcernTypes, ...visibleIds])]);
+                }
+              };
+              const renderTypeRow = (type) => {
+                const isSelected = selectedConcernTypes.includes(type.id);
+                return (
+                  <li key={type.id}>
+                    <label
+                      htmlFor={`concern-type-${type.id}`}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors',
+                        isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                      )}
+                    >
+                      {!isReadOnly && (
+                        <input
+                          id={`concern-type-${type.id}`}
+                          name={`concern-type-${type.id}`}
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(e) => handleConcernTypeSelection(type.id, e.target.checked)}
+                          className={CHECKBOX}
+                        />
+                      )}
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
+                        <AlertTriangle className="size-3.5" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900" title={type.name}>{type.name}</span>
+                      {!isMunicipalUser && !concernTypeFilterMunicipality && (
+                        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{type.municipality}</span>
+                      )}
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDate(type.importedAt)}</span>
+                    </label>
+                  </li>
+                );
+              };
+
+              return (
+                <div className="space-y-4">
+                  {/* Summary */}
+                  <Card className="gap-0 py-0">
+                    <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+                      <div className="flex items-start gap-3">
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
+                          <AlertTriangle className="size-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-base font-semibold text-slate-900">Concern types</h2>
+                          <p className="text-sm text-muted-foreground">
+                            {isMunicipalUser
+                              ? <>The concerns you can choose in the Weekly Report for <span className="font-medium text-slate-700">{userMunicipality}</span>.</>
+                              : 'The concerns each municipality can choose in the Weekly Report.'}
+                          </p>
+                        </div>
                       </div>
-                    ) : importedConcernTypes.length === 0 ? (
-                      <EmptyState
-                        icon={AlertTriangle}
-                        title="No concern types imported yet"
-                        description="Import concern types to see municipality totals"
-                      />
-                    ) : (
-                      <div className="space-y-6">
-                        {/* Show only user's municipality for non-admin users */}
-                        {!isAdmin && userMunicipality ? (
-                          // Non-admin users see only their municipality
-                          (() => {
-                            const userMunicipalityConcernTypes = importedConcernTypes.filter(ct =>
-                              ct.municipality.toLowerCase() === userMunicipality.toLowerCase()
-                            );
-                            const userDistrict = userMunicipalityConcernTypes.length > 0 ? userMunicipalityConcernTypes[0].district : null;
-
-                            return userDistrict ? (
-                              <div>
-                                <h4 className="mb-3 text-sm font-semibold text-slate-800">
-                                  <Dot tone="amber">{userDistrict}</Dot>
-                                </h4>
-                                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                  <div className="rounded-xl border bg-white p-4">
-                                    <div className="flex items-center justify-between">
-                                      <div>
-                                        <h5 className="text-sm font-semibold text-slate-900">{userMunicipality}</h5>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">Total Concern Types</p>
-                                      </div>
-                                      <div className="text-right">
-                                        <div className="text-2xl font-bold tabular-nums text-slate-900">{userMunicipalityConcernTypes.length}</div>
-                                        <div className="text-xs text-muted-foreground">types</div>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ) : (
-                              <EmptyState icon={AlertTriangle} title={`No concern types found for ${userMunicipality}`} />
-                            );
-                          })()
-                        ) : (
-                          // Admin users see all municipalities
-                          Object.keys(municipalitiesByDistrict).map((district) => {
-                            const districtConcernTypes = importedConcernTypes.filter(ct => ct.district === district);
-                            const municipalityCounts = districtConcernTypes.reduce((acc, concernType) => {
-                              acc[concernType.municipality] = (acc[concernType.municipality] || 0) + 1;
-                              return acc;
-                            }, {});
-
-                            return (
-                              <div key={district}>
-                                <h4 className="mb-3 text-sm font-semibold text-slate-800">
-                                  <Dot tone="amber">{district}</Dot>
-                                </h4>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                  {municipalitiesByDistrict[district].map((municipality) => (
-                                    <div key={municipality} className="rounded-xl border bg-white p-4 transition-colors hover:border-slate-300">
-                                      <div className="flex items-center justify-between">
-                                        <div>
-                                          <h5 className="text-sm font-semibold text-slate-900">{municipality}</h5>
-                                          <p className="mt-0.5 text-xs text-muted-foreground">Total Concern Types</p>
-                                        </div>
-                                        <div className="text-right">
-                                          <div className="text-2xl font-bold tabular-nums text-slate-900">{municipalityCounts[municipality] || 0}</div>
-                                          <div className="text-xs text-muted-foreground">types</div>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-xl border bg-slate-50 px-4 py-2 text-center">
+                          <div className="text-2xl font-bold tabular-nums text-slate-900">{isMunicipalUser ? sorted.length : importedConcernTypes.length}</div>
+                          <div className="text-xs text-muted-foreground">concern types</div>
+                        </div>
+                        {isAdmin && (
+                          <div className="rounded-xl border bg-slate-50 px-4 py-2 text-center">
+                            <div className="text-2xl font-bold tabular-nums text-slate-900">{municipalitiesWithTypes}<span className="text-sm font-medium text-muted-foreground">/12</span></div>
+                            <div className="text-xs text-muted-foreground">municipalities set up</div>
+                          </div>
                         )}
+                      </div>
+                    </CardContent>
+
+                    {/* Admin: municipalities as filter chips with their counts */}
+                    {isAdmin && importedConcernTypes.length > 0 && (
+                      <div className="space-y-2 border-t px-5 py-4">
+                        {Object.keys(municipalitiesByDistrict).map((district) => (
+                          <div key={district} className="flex flex-wrap items-center gap-1.5">
+                            <span className="w-24 shrink-0 text-xs font-semibold text-slate-500">{district}</span>
+                            {municipalitiesByDistrict[district].map((m) => {
+                              const n = countsByMunicipality[m] || 0;
+                              const active = concernTypeFilterMunicipality === m;
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => setConcernTypeFilterMunicipality(active ? '' : m)}
+                                  className={cn(
+                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                                    active
+                                      ? 'border-amber-300 bg-amber-50 text-amber-800'
+                                      : n
+                                        ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                        : 'border-dashed border-slate-200 bg-white text-slate-400 hover:bg-slate-50'
+                                  )}
+                                  title={active ? 'Show all municipalities' : `Show only ${m}`}
+                                >
+                                  {m}
+                                  <span className={cn('rounded-full px-1.5 text-[10px] font-semibold tabular-nums', n ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-400')}>{n}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </div>
                     )}
-                  </CardContent>
-                </Card>
-
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  {/* Import Section */}
-                  <Card>
-                    <CardHeader>
-                      <SectionTitle icon={Upload} tone="blue" title="Import Concern Types" description="Add concern types for a municipality" />
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="concern-district-select">Select District</Label>
-                        <select
-                          id="concern-district-select"
-                          value={selectedDistrict}
-                          onChange={(e) => setSelectedDistrict(e.target.value)}
-                          disabled={!!userMunicipality}
-                          className={NATIVE_SELECT}
-                        >
-                          <option value="">Choose district</option>
-                          {Object.keys(municipalitiesByDistrict).map((district) => (
-                            <option key={district} value={district}>
-                              {district}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="concern-municipality-select">Select Municipality</Label>
-                        <select
-                          id="concern-municipality-select"
-                          value={selectedMunicipality}
-                          onChange={(e) => setSelectedMunicipality(e.target.value)}
-                          disabled={!selectedDistrict || !!userMunicipality}
-                          className={NATIVE_SELECT}
-                        >
-                          <option value="">Choose municipality</option>
-                          {selectedDistrict && municipalitiesByDistrict[selectedDistrict]?.map((municipality) => (
-                            <option key={municipality} value={municipality}>
-                              {municipality}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="concern-type-data">Concern Type Names</Label>
-                        <Textarea
-                          id="concern-type-data"
-                          name="concern-type-data"
-                          placeholder={`Enter concern types separated by commas or new lines\nExample:\nSecurity Issue\nTraffic Violation\nPublic Disturbance\nEmergency Response\nCommunity Service`}
-                          value={concernTypeData}
-                          onChange={(e) => setConcernTypeData(e.target.value)}
-                          className="h-48 text-sm"
-                        />
-                      </div>
-
-                      <Button
-                        onClick={handleConcernTypeImport}
-                        disabled={isImporting || !selectedDistrict || !selectedMunicipality || !concernTypeData.trim()}
-                        className="w-full"
-                      >
-                        {isImporting ? (
-                          <>
-                            <Loader2 className="animate-spin" />
-                            Importing...
-                          </>
-                        ) : (
-                          <>
-                            <Upload />
-                            Import Concern Types
-                          </>
-                        )}
-                      </Button>
-                    </CardContent>
                   </Card>
 
-                  {/* Concern Types List Section */}
-                  <Card>
-                    <CardHeader className="gap-4">
-                      <SectionTitle
-                        icon={AlertTriangle}
-                        tone="amber"
-                        title="Imported Concern Types"
-                        description={
-                          !isAdmin && userMunicipality
-                            ? `${getSortedConcernTypes().length} types in ${userMunicipality}`
-                            : concernTypeFilterMunicipality
-                              ? `${getSortedConcernTypes().length} of ${importedConcernTypes.length} types (${concernTypeFilterMunicipality})`
-                              : `${importedConcernTypes.length} types across ${Object.keys(getGroupedConcernTypes()).length} municipalities`
-                        }
-                      />
-                      {importedConcernTypes.length > 0 && (
-                        <div className="flex flex-col gap-3">
-                          {/* Filter and Sort Controls */}
-                          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                            {/* Show filter dropdown only for admin users */}
-                            {isAdmin && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">Filter:</span>
-                                <Select
-                                  value={concernTypeFilterMunicipality || '__all__'}
-                                  onValueChange={(v) => setConcernTypeFilterMunicipality(v === '__all__' ? '' : v)}
-                                >
-                                  <SelectTrigger size="sm" className="h-8 w-48">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="__all__">All Municipalities</SelectItem>
-                                    {[...new Set(importedConcernTypes.map(type => type.municipality))].sort().map(municipality => (
-                                      <SelectItem key={municipality} value={municipality}>{municipality}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            )}
-                            {/* Show municipality info for non-admin users */}
-                            {!isAdmin && userMunicipality && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">Municipality:</span>
-                                <ToneBadge tone="amber">{userMunicipality}</ToneBadge>
-                              </div>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-muted-foreground">Sort by:</span>
-                              <Select value={concernTypeSortBy} onValueChange={(v) => handleConcernTypeSort(v)}>
-                                <SelectTrigger size="sm" className="h-8 w-36">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="name">Name</SelectItem>
-                                  <SelectItem value="municipality">Municipality</SelectItem>
-                                  <SelectItem value="district">District</SelectItem>
-                                  <SelectItem value="importedAt">Import Date</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                variant="outline"
-                                size="icon-sm"
-                                onClick={() => setConcernTypeSortOrder(concernTypeSortOrder === 'asc' ? 'desc' : 'asc')}
-                                title={`Sort ${concernTypeSortOrder === 'asc' ? 'Descending' : 'Ascending'}`}
-                              >
-                                {concernTypeSortOrder === 'asc' ? (
-                                  <ChevronDown />
-                                ) : (
-                                  <ChevronRight />
-                                )}
+                  <div className={cn('grid grid-cols-1 gap-4', !isReadOnly && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
+                    {/* List */}
+                    <Card className="gap-0 overflow-hidden py-0">
+                      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                        <SearchInput
+                          value={concernTypeSearch}
+                          onChange={setConcernTypeSearch}
+                          placeholder="Search concern types…"
+                          className="sm:max-w-xs"
+                        />
+                        <div className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
+                          {concernTypeFilterMunicipality && isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setConcernTypeFilterMunicipality('')}
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                            >
+                              {concernTypeFilterMunicipality}
+                              <X className="size-3" />
+                            </button>
+                          )}
+                          <Select
+                            value={SORTS.some((s) => s.value === sortValue) ? sortValue : 'name:asc'}
+                            onValueChange={(v) => {
+                              const [by, order] = v.split(':');
+                              setConcernTypeSortBy(by);
+                              setConcernTypeSortOrder(order);
+                            }}
+                          >
+                            <SelectTrigger size="sm" className="h-8 w-40" aria-label="Sort concern types">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          {isAdmin && (
+                            <Button variant="outline" size="sm" onClick={handleExportConcernTypesCSV}>
+                              <Download />
+                              Export CSV
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Selection bar */}
+                      {!isReadOnly && visible.length > 0 && (
+                        <div className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2', selectedConcernTypes.length ? 'bg-blue-50/70' : 'bg-slate-50/60')}>
+                          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                            <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} className={CHECKBOX} />
+                            {selectedConcernTypes.length ? `${selectedConcernTypes.length} selected` : 'Select all'}
+                          </label>
+                          {selectedConcernTypes.length > 0 && (
+                            <div className="ml-auto flex items-center gap-1.5">
+                              <Button variant="outline" size="sm" className="h-7 bg-white" onClick={handleEditSelectedConcernTypes}>
+                                <Edit />
+                                Edit
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-7" onClick={handleClearSelectedConcernTypes}>
+                                Cancel
                               </Button>
                             </div>
-                          </div>
-
-                          {/* Action Buttons */}
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={selectedConcernTypes.length === getSortedConcernTypes().length ? handleDeselectAllConcernTypes : handleSelectAllConcernTypes}
-                            >
-                              <Check />
-                              {selectedConcernTypes.length === getSortedConcernTypes().length ? 'Deselect All' : 'Select All'}
-                            </Button>
-                            {/* Show Export CSV button only for admin users */}
-                            {isAdmin && (
-                              <Button variant="outline" size="sm" onClick={handleExportConcernTypesCSV}>
-                                <Download />
-                                Export CSV
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={handleEditSelectedConcernTypes}
-                              disabled={selectedConcernTypes.length === 0}
-                            >
-                              <Edit />
-                              Edit Selected ({selectedConcernTypes.length})
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={handleClearSelectedConcernTypes}
-                              disabled={selectedConcernTypes.length === 0}
-                              className="text-amber-700 hover:bg-amber-50 hover:text-amber-800"
-                            >
-                              <X />
-                              Clear Selected ({selectedConcernTypes.length})
-                            </Button>
-                            {/* Show Clear All Data button only for admin users */}
-                            {isAdmin && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleClearConcernTypes}
-                                className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                              >
-                                <AlertTriangle />
-                                Clear All Data
-                              </Button>
-                            )}
-                          </div>
+                          )}
                         </div>
                       )}
-                    </CardHeader>
-                    <CardContent>
+
                       {isLoadingConcernTypes ? (
-                        <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
-                          <Loader2 className="mb-3 size-8 animate-spin text-primary" />
-                          <p>Loading concern types from database...</p>
+                        <div className="flex flex-col items-center justify-center py-12 text-sm text-muted-foreground">
+                          <Loader2 className="mb-3 size-7 animate-spin text-primary" />
+                          Loading concern types…
                         </div>
-                      ) : importedConcernTypes.length === 0 ? (
+                      ) : sorted.length === 0 ? (
                         <EmptyState
                           icon={AlertTriangle}
-                          title="No concern types imported yet"
-                          description="Use the import form to add concern types"
+                          title={isMunicipalUser ? `No concern types for ${userMunicipality} yet` : 'No concern types yet'}
+                          description={isReadOnly ? 'Concern types will show here once added.' : 'Add them with the form on the right.'}
                         />
+                      ) : visible.length === 0 ? (
+                        <EmptyState icon={AlertTriangle} title="No matches" description={`Nothing matches "${concernTypeSearch}".`} />
+                      ) : isMunicipalUser || concernTypeFilterMunicipality ? (
+                        <ul className="max-h-[560px] divide-y overflow-y-auto">
+                          {visible.map(renderTypeRow)}
+                        </ul>
                       ) : (
-                        <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
-                          {/* Expand/Collapse All Controls */}
-                          <div className="flex items-center justify-between border-b pb-2">
-                            <div className="flex items-center gap-1.5">
-                              <Button variant="secondary" size="xs" onClick={expandAllConcernTypeMunicipalities}>
-                                Expand All
-                              </Button>
-                              <Button variant="ghost" size="xs" onClick={collapseAllConcernTypeMunicipalities}>
-                                Collapse All
-                              </Button>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {Object.keys(getGroupedConcernTypes()).length} municipalities
-                            </div>
-                          </div>
-
-                          {/* Grouped Concern Types by Municipality */}
-                          {Object.entries(getGroupedConcernTypes()).map(([municipality, concernTypes]) => {
-                            const isExpanded = expandedConcernTypeMunicipalities.has(municipality);
-                            const isForCurrentMunicipality = activeMunicipalityTab &&
-                              (municipality === activeMunicipalityTab || municipality === "All Municipalities");
-
-                            return (
-                              <div key={municipality} className="overflow-hidden rounded-xl border">
-                                {/* Municipality Header */}
-                                <div
-                                  className={`cursor-pointer px-4 py-3 transition-colors ${isForCurrentMunicipality
-                                    ? 'bg-amber-50/60 hover:bg-amber-50'
-                                    : 'bg-slate-50/60 hover:bg-slate-100'
-                                    }`}
-                                  onClick={() => toggleConcernTypeMunicipality(municipality)}
-                                >
-                                  <div className="flex items-center justify-between gap-3">
-                                    <div className="flex min-w-0 items-center gap-3">
-                                      <AlertTriangle className={`size-4 shrink-0 ${isForCurrentMunicipality
-                                        ? 'text-amber-600'
-                                        : 'text-slate-400'
-                                        }`} />
-                                      <div className="min-w-0">
-                                        <div className="text-sm font-semibold text-slate-900">{municipality}</div>
-                                        <div className="text-xs text-muted-foreground">
-                                          {concernTypes.length} concern type{concernTypes.length !== 1 ? 's' : ''}
-                                          {isForCurrentMunicipality && (
-                                            <span className="ml-2 font-medium text-amber-700">• Available for {activeMunicipalityTab}</span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-2">
-                                      <Badge variant="secondary" className="font-medium">
-                                        {concernTypes[0]?.district || 'Unknown District'}
-                                      </Badge>
-                                      {isExpanded ? (
-                                        <ChevronDown className="size-4 text-slate-400" />
-                                      ) : (
-                                        <ChevronRight className="size-4 text-slate-400" />
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Concern Types List */}
-                                {isExpanded && (
-                                  <div className="divide-y bg-white">
-                                    {concernTypes.map((type) => {
-                                      const isForCurrentMunicipality = activeMunicipalityTab &&
-                                        (type.municipality === activeMunicipalityTab || type.municipality === "All Municipalities");
-                                      const isSelected = selectedConcernTypes.includes(type.id);
-
-                                      return (
-                                        <div
-                                          key={type.id}
-                                          className={`flex items-center justify-between gap-3 border-l-2 px-4 py-2.5 transition-colors ${isSelected
-                                            ? 'border-l-primary bg-blue-50/60'
-                                            : isForCurrentMunicipality
-                                              ? 'border-l-amber-400 bg-amber-50/40'
-                                              : 'border-l-transparent hover:bg-slate-50'
-                                            }`}
-                                        >
-                                          <div className="flex min-w-0 items-center gap-3">
-                                            <input
-                                              id={`concern-type-${type.id}`}
-                                              name={`concern-type-${type.id}`}
-                                              type="checkbox"
-                                              checked={isSelected}
-                                              onChange={(e) => handleConcernTypeSelection(type.id, e.target.checked)}
-                                              className={CHECKBOX}
-                                            />
-                                            <div className="min-w-0">
-                                              <label htmlFor={`concern-type-${type.id}`} className="block cursor-pointer truncate text-sm font-medium text-slate-900">{type.name}</label>
-                                              <div className="text-xs text-muted-foreground">
-                                                {type.district}
-                                              </div>
-                                            </div>
-                                          </div>
-                                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                            {new Date(type.importedAt).toLocaleDateString()}
-                                          </span>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                )}
+                        <div className="max-h-[560px] overflow-y-auto">
+                          {Object.entries(grouped).map(([municipality, types]) => (
+                            <section key={municipality}>
+                              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-y bg-slate-50 px-4 py-1.5">
+                                <span className="text-xs font-semibold text-slate-700">{municipality}</span>
+                                <span className="text-[11px] text-muted-foreground">{types[0]?.district} · {types.length} type{types.length === 1 ? '' : 's'}</span>
                               </div>
-                            );
-                          })}
+                              <ul className="divide-y">{types.map(renderTypeRow)}</ul>
+                            </section>
+                          ))}
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
+
+                      {visible.length > 0 && (
+                        <div className="border-t bg-slate-50/60 px-4 py-2 text-xs text-muted-foreground">
+                          Showing {visible.length} of {sorted.length} concern type{sorted.length === 1 ? '' : 's'}
+                        </div>
+                      )}
+                    </Card>
+
+                    {/* Add form */}
+                    {!isReadOnly && (
+                      <Card className="h-fit gap-0 py-0 lg:sticky lg:top-4">
+                        <div className="border-b p-4">
+                          <SectionTitle icon={Plus} tone="blue" title="Add concern types" description="One per line, or separated by commas" />
+                        </div>
+                        <div className="space-y-4 p-4">
+                          {userMunicipality ? (
+                            <div className="flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                              <MapPin className="size-3.5 text-slate-400" />
+                              Adding to <span className="font-semibold text-slate-900">{selectedMunicipality || userMunicipality}</span>
+                              {selectedDistrict && <span className="text-muted-foreground">· {selectedDistrict}</span>}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1.5">
+                                <Label htmlFor="concern-district-select" className="text-xs">District</Label>
+                                <select
+                                  id="concern-district-select"
+                                  value={selectedDistrict}
+                                  onChange={(e) => setSelectedDistrict(e.target.value)}
+                                  className={NATIVE_SELECT}
+                                >
+                                  <option value="">Choose…</option>
+                                  {Object.keys(municipalitiesByDistrict).map((district) => (
+                                    <option key={district} value={district}>{district}</option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label htmlFor="concern-municipality-select" className="text-xs">Municipality</Label>
+                                <select
+                                  id="concern-municipality-select"
+                                  value={selectedMunicipality}
+                                  onChange={(e) => setSelectedMunicipality(e.target.value)}
+                                  disabled={!selectedDistrict}
+                                  className={NATIVE_SELECT}
+                                >
+                                  <option value="">Choose…</option>
+                                  {selectedDistrict && municipalitiesByDistrict[selectedDistrict]?.map((municipality) => (
+                                    <option key={municipality} value={municipality}>{municipality}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <Label htmlFor="concern-type-data" className="text-xs">Concern types</Label>
+                            <Textarea
+                              id="concern-type-data"
+                              name="concern-type-data"
+                              placeholder={'e.g.\nRoad Obstructions\nIllegal Parking\nStray Animals'}
+                              value={concernTypeData}
+                              onChange={(e) => setConcernTypeData(e.target.value)}
+                              rows={6}
+                              className="resize-y text-sm"
+                            />
+                            {concernTypeData.trim() && (
+                              <p className="text-xs text-muted-foreground">
+                                {concernTypeData.split(/[,\n]/).map((t) => t.trim()).filter(Boolean).length} to add
+                              </p>
+                            )}
+                          </div>
+
+                          <Button
+                            onClick={handleConcernTypeImport}
+                            disabled={isImporting || !selectedDistrict || !selectedMunicipality || !concernTypeData.trim()}
+                            className="w-full"
+                          >
+                            {isImporting ? <Loader2 className="animate-spin" /> : <Plus />}
+                            {isImporting ? 'Adding…' : 'Add concern types'}
+                          </Button>
+
+                          {isAdmin && importedConcernTypes.length > 0 && (
+                            <div className="border-t pt-3">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleClearConcernTypes}
+                                className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              >
+                                <AlertTriangle />
+                                Clear all concern types…
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </Card>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </PageBody>
 
