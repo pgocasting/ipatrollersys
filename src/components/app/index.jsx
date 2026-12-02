@@ -12,8 +12,8 @@ import { tone } from "./tones";
 /* ── Page header: title, description, actions, optional bottom slot (tabs) ── */
 export function PageHeader({ icon: Icon, eyebrow, title, description, actions, children, className }) {
   return (
-    <header className={cn("sticky top-0 z-30 border-b bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/70", className)}>
-      <div className="px-4 sm:px-6 lg:px-8 pt-5 pb-4 pl-16 md:pl-6 lg:pl-8">
+    <header data-slot="page-header" className={cn("sticky top-0 z-30 border-b bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/70", className)}>
+      <div className="px-4 sm:px-6 lg:px-8 pt-3 pb-3 sm:pt-5 sm:pb-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-3.5">
             {Icon && (
@@ -23,13 +23,13 @@ export function PageHeader({ icon: Icon, eyebrow, title, description, actions, c
             )}
             <div className="min-w-0">
               {eyebrow && <div className="mb-1 flex flex-wrap items-center gap-2">{eyebrow}</div>}
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:font-bold">{title}</h1>
               {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
             </div>
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-        {children && <div className="mt-4">{children}</div>}
+        {children && <div className="mt-3 sm:mt-4">{children}</div>}
       </div>
     </header>
   );
@@ -56,7 +56,7 @@ export function StatCard({ label, value, suffix, hint, icon: Icon, tone: toneNam
         className
       )}
     >
-      <CardContent className="p-5">
+      <CardContent className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -120,7 +120,7 @@ export function SearchInput({ value, onChange, placeholder = "Search…", classN
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 sm:right-2 sm:size-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
           <X className="size-3.5" />
         </button>
@@ -142,7 +142,7 @@ export function FilterChips({ options, value, onChange, className }) {
             type="button"
             onClick={() => onChange(o.value)}
             className={cn(
-              "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
+              "whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:py-1.5",
               active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
             )}
           >

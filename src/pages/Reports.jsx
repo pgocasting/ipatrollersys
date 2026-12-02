@@ -55,6 +55,7 @@ import {
   Mountain,
   Calendar,
   ChevronDown,
+  ChevronRight,
   Eye,
   Image as ImageIcon,
   PawPrint,
@@ -4506,6 +4507,44 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
   const REPORT_SECTION_TONES = { ipatroller: "blue", commandcenter: "emerald", incidents: "rose" };
   const REPORT_FORMAT_TONES = { PDF: "rose", Modal: "blue", Excel: "emerald", CSV: "slate", PNG: "violet", JPG: "violet" };
 
+  // Phone-only report menu (below md): same actions as the desktop cards, shown as tappable rows
+  const PHONE_REPORT_ROWS = {
+    "ipatroller:Generate Report": { label: "Monthly Patrol Report", hint: "Patrol summary per municipality as PDF", icon: FileText },
+    "ipatroller:Daily Summary": { label: "Daily Summary", hint: "Patrol count and status for one day", icon: Calendar },
+    "ipatroller:Preview Report": { label: "Preview Patrol Report", hint: "See the numbers before you export", icon: Eye },
+    "commandcenter:Generate Report": { label: "Command Center Report", hint: "Weekly reports overview as PDF", icon: FileText },
+    "commandcenter:Quarterly Report": { label: "Quarterly Report", hint: "Concerns per barangay, Q1 to Q4", icon: BarChart3 },
+    "commandcenter:Top Barangay": { label: "Top Barangays", hint: "Barangays ranked by actions taken", icon: MapPin },
+    "commandcenter:Concern by Municipality": { label: "Concerns by Municipality", hint: "Infographic you can save as image", icon: BarChart3 },
+    "incidents:Generate Report": { label: "Incidents Report", hint: "Incident analysis as PDF", icon: AlertTriangle },
+  };
+  const PHONE_FORMAT_LABELS = { Modal: "View" };
+
+  // Same busy check and click behaviour as the desktop action buttons below
+  const isReportActionBusy = (section, actionItem) =>
+    isGenerating ||
+    ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) ||
+    (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) ||
+    (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal);
+
+  const runReportAction = async (section, actionItem) => {
+    if ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report" || actionItem.name === "Top Barangay" || actionItem.name === "Concern by Municipality") && section.id === "commandcenter") {
+      await actionItem.action();
+    } else {
+      setIsGenerating(true);
+      try {
+        await actionItem.action();
+      } finally {
+        setTimeout(() => setIsGenerating(false), 1000);
+      }
+    }
+  };
+
+  const reportPeriodLabel = fromMonth === toMonth && fromYear === toYear
+    ? `${months[fromMonth]} ${fromYear}`
+    : `${months[fromMonth]} ${fromYear} - ${months[toMonth]} ${toYear}`;
+  const reportYearOptions = Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i);
+
   // Show loading state while data is being fetched
   if (dataLoading) {
     return (
@@ -4533,16 +4572,17 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader
           icon={FileText}
+          className="max-md:[&_div:has(>.reports-period-chip)]:hidden max-md:[&_div:has(>.reports-eyebrow-badge)]:hidden"
           eyebrow={
             <>
-              <ToneBadge tone="blue" icon={Shield}>1Bataan Command</ToneBadge>
+              <ToneBadge tone="blue" icon={Shield} className="reports-eyebrow-badge">1Bataan Command</ToneBadge>
               <span className="hidden text-xs text-muted-foreground sm:inline">Report generation</span>
             </>
           }
           title="Reports Center"
-          description="Generate comprehensive reports across all system modules"
+          description={<span className="max-md:hidden">Generate comprehensive reports across all system modules</span>}
           actions={
-            <div className="flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground">
+            <div className="reports-period-chip flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground">
               <Calendar className="size-3.5 text-primary" />
               <span>
                 Period:{' '}
@@ -4557,7 +4597,69 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
         />
 
         {/* Scrollable Content */}
-        <PageBody className="space-y-6">
+        <PageBody className="space-y-4 md:space-y-6">
+          {/* Phone-only: compact sticky period bar (tap to change month/year) */}
+          <details id="reports-mobile-period-bar" className="group sticky top-0 z-20 -mx-4 -mt-6! border-b bg-white/95 px-4 backdrop-blur-md md:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 py-2 [&::-webkit-details-marker]:hidden">
+              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", tone("blue").icon)}>
+                <Calendar className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Report period</span>
+                <span className="block truncate text-sm font-semibold text-slate-900">{reportPeriodLabel}</span>
+              </span>
+              <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border bg-white px-3 text-[13px] font-semibold text-primary">
+                <span className="group-open:hidden">Change</span>
+                <span className="hidden group-open:inline">Done</span>
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+              </span>
+            </summary>
+            <div className="grid grid-cols-[2.75rem_1fr_6rem] items-center gap-x-2 gap-y-2 pb-3 pt-1">
+              <span className="text-[13px] font-semibold text-muted-foreground">From</span>
+              <Select value={fromMonth.toString()} onValueChange={(value) => setFromMonth(parseInt(value))}>
+                <SelectTrigger id="m-from-month-filter" aria-label="From month" className="h-10 w-full bg-white">
+                  <span>{months[fromMonth]}</span>
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {months.map((month, index) => (
+                    <SelectItem key={index} value={index.toString()}>{month}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={fromYear.toString()} onValueChange={(value) => setFromYear(parseInt(value))}>
+                <SelectTrigger id="m-from-year-filter" aria-label="From year" className="h-10 w-full bg-white">
+                  <span>{fromYear}</span>
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {reportYearOptions.map((year) => (
+                    <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="text-[13px] font-semibold text-muted-foreground">To</span>
+              <Select value={toMonth.toString()} onValueChange={(value) => setToMonth(parseInt(value))}>
+                <SelectTrigger id="m-to-month-filter" aria-label="To month" className="h-10 w-full bg-white">
+                  <span>{months[toMonth]}</span>
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {months.map((month, index) => (
+                    <SelectItem key={index} value={index.toString()}>{month}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={toYear.toString()} onValueChange={(value) => setToYear(parseInt(value))}>
+                <SelectTrigger id="m-to-year-filter" aria-label="To year" className="h-10 w-full bg-white">
+                  <span>{toYear}</span>
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {reportYearOptions.map((year) => (
+                    <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </details>
+
           {/* Quick Stats - Hidden as requested */}
 
           {/* Quick Stats - Hidden as requested */}
@@ -4647,16 +4749,16 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
         */}
 
           {/* Month and Year Filters */}
-          <Card className="gap-0 py-0">
-            <CardHeader className="border-b px-5 py-4 sm:px-6">
+          <Card className="gap-0 py-0 max-md:hidden">
+            <CardHeader className="border-b px-4 py-4 sm:px-6">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Filter className="size-4 text-primary" />
                 Report filters
               </CardTitle>
               <CardDescription>Select month and year for report generation</CardDescription>
             </CardHeader>
-            <CardContent className="p-5 sm:p-6">
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <CardContent className="p-4 sm:p-6">
+              <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2">
                 {/* From Date Section */}
                 <div className="space-y-3">
                   <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">From</Label>
@@ -4771,8 +4873,71 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
             </CardContent>
           </Card>
 
+          {/* Phone-only: report menu (same actions as the desktop cards) */}
+          <div id="reports-mobile-menu" className="space-y-5 md:hidden">
+            {reportSections.map((section) => (
+              <section key={`m-${section.id}`} aria-labelledby={`m-report-section-${section.id}`}>
+                <h2 id={`m-report-section-${section.id}`} className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {section.title}
+                </h2>
+                <div className="divide-y overflow-hidden rounded-2xl border bg-white shadow-xs">
+                  {section.reports.map((report, index) =>
+                    (report.actions || [{ name: "Generate Report", action: report.action, format: (report.formats || [])[0], _single: true }]).map((actionItem, actionIndex) => {
+                      const row = PHONE_REPORT_ROWS[`${section.id}:${actionItem.name}`] || {};
+                      const RowIcon = row.icon || FileText;
+                      const busy = isReportActionBusy(section, actionItem);
+                      const formatLabel = actionItem.format ? (PHONE_FORMAT_LABELS[actionItem.format] || actionItem.format) : null;
+                      return (
+                        <button
+                          key={`m-${section.id}-${index}-${actionIndex}`}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (actionItem._single) {
+                              setIsGenerating(true);
+                              try {
+                                report.action();
+                              } finally {
+                                setTimeout(() => setIsGenerating(false), 1000);
+                              }
+                            } else {
+                              runReportAction(section, actionItem);
+                            }
+                          }}
+                          className="flex min-h-16 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors active:bg-slate-100 disabled:opacity-60"
+                        >
+                          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(REPORT_SECTION_TONES[section.id]).icon)}>
+                            <RowIcon className="size-5" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              <span className="truncate text-[15px] font-semibold text-slate-900">{row.label || actionItem.name}</span>
+                              {formatLabel && (
+                                <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-semibold leading-none", tone(REPORT_FORMAT_TONES[actionItem.format] || "slate").soft)}>
+                                  {formatLabel}
+                                </span>
+                              )}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                              {busy ? (isLoadingConcernModal || isLoadingCommandCenter ? "Loading..." : "Generating...") : (row.hint || report.description)}
+                            </span>
+                          </span>
+                          {busy ? (
+                            <Loader2 className="size-5 shrink-0 animate-spin text-primary" />
+                          ) : (
+                            <ChevronRight className="size-5 shrink-0 text-slate-400" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            ))}
+          </div>
+
           {/* Available Reports */}
-          <div className="space-y-3">
+          <div className="space-y-3 max-md:hidden">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Available reports</h2>
               <p className="text-sm text-muted-foreground">Generate individual reports or all reports at once</p>
@@ -4781,16 +4946,16 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
               {reportSections.map((section) =>
                 section.reports.map((report, index) => (
                   <Card key={`${section.id}-${index}`} className="gap-0 py-0 transition-shadow hover:shadow-elevated">
-                    <CardContent className="flex h-full flex-col gap-4 p-5">
-                      <div className="flex items-start gap-3">
+                    <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap">
                         <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(REPORT_SECTION_TONES[section.id]).icon)}>
                           {React.cloneElement(section.icon, { className: "size-5" })}
                         </div>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 basis-32 sm:basis-0">
                           <p className="text-xs font-medium text-muted-foreground">{section.title}</p>
                           <h3 className="text-sm font-semibold text-slate-900">{report.name}</h3>
                         </div>
-                        <div className="flex flex-wrap justify-end gap-1">
+                        <div className="ml-auto flex flex-wrap justify-end gap-1">
                           {report.formats.map((format) => (
                             <ToneBadge key={format} tone={REPORT_FORMAT_TONES[format] || "slate"}>
                               {format}
@@ -4820,6 +4985,7 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
                                 }}
                                 disabled={isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)}
                                 size="sm"
+                                className="h-9 sm:h-8"
                                 variant={actionIndex === 0 ? "default" : "outline"}
                               >
                                 {(isGenerating || ((actionItem.name === "Generate Report" || actionItem.name === "Quarterly Report") && section.id === "commandcenter" && (isGeneratingCommandCenterReport || isLoadingCommandCenter)) || (actionItem.name === "Top Barangay" && section.id === "commandcenter" && isLoadingTopBarangay) || (actionItem.name === "Concern by Municipality" && section.id === "commandcenter" && isLoadingConcernModal)) ? (
@@ -4944,7 +5110,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </>
                 }
               />
-              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
                 {(() => {
                   const filteredIncidents = incidents.filter(incident => {
                     // Filter by status if not "all"
@@ -4976,7 +5142,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                     <div className="space-y-6">
                       {/* Summary Statistics Header */}
                       <Card className="gap-0 py-0">
-                        <CardContent className="flex items-center justify-between gap-4 p-5">
+                        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
                           <div className="min-w-0">
                             <h3 className="text-lg font-semibold text-slate-900">Incidents Summary Report</h3>
                             <p className="text-sm text-muted-foreground">
@@ -5089,7 +5255,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   );
                 })()}
               </div>
-              <DialogFooter className="border-t bg-slate-50 px-5 py-3 sm:px-6">
+              <DialogFooter className="border-t bg-slate-50 px-4 py-3 sm:px-6">
                 <Button
                   onClick={() => setShowSummaryModal(false)}
                   variant="outline"
@@ -5135,7 +5301,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </>
                 }
               />
-              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
                 {(() => {
                   const summary = summaryViewType === "quarterly"
                     ? calculateQuarterlySummary()
@@ -5161,7 +5327,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
 
                           {summaryViewType === "quarterly" ? (
                             // Quarterly View
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                             {summary.quarterlyStats && summary.quarterlyStats.map((quarter, index) => {
                               const getQuarterStyles = (color) => {
                                 switch (color) {
@@ -5292,7 +5458,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               <div className="divide-y rounded-xl border">
                                 {summary.topConcernTypes.map((item, index) => (
                                   <div key={item.type} className="flex items-center justify-between gap-3 px-4 py-3">
-                                    <span className="text-sm font-medium text-slate-800">{item.type}</span>
+                                    <span className="min-w-0 break-words text-sm font-medium text-slate-800">{item.type}</span>
                                     <ToneBadge tone="amber">{item.count}</ToneBadge>
                                   </div>
                                 ))}
@@ -5310,7 +5476,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               <div className="divide-y rounded-xl border">
                                 {summary.topBarangays.map((item, index) => (
                                   <div key={item.barangay} className="flex items-center justify-between gap-3 px-4 py-3">
-                                    <span className="text-sm font-medium text-slate-800">{item.barangay}</span>
+                                    <span className="min-w-0 break-words text-sm font-medium text-slate-800">{item.barangay}</span>
                                     <ToneBadge tone="violet">{item.count}</ToneBadge>
                                   </div>
                                 ))}
@@ -5329,7 +5495,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                             <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("emerald").icon)}>
                               <BarChart3 className="size-5" />
                             </div>
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                               <h4 className="mb-3 text-base font-semibold text-slate-900">
                                 {summaryViewType === "quarterly"
                                   ? `Quarterly Summary for ${summary.year || selectedYear}`
@@ -5357,7 +5523,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   );
                 })()}
               </div>
-              <DialogFooter className="border-t bg-slate-50 px-5 py-3 sm:px-6">
+              <DialogFooter className="border-t bg-slate-50 px-4 py-3 sm:px-6">
                 <Button
                   onClick={() => setShowCommandCenterSummary(false)}
                   variant="outline"
@@ -5382,6 +5548,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                 tone="amber"
                 title="Daily Summary"
                 description={new Date(selectedYear, selectedMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                actionsClassName="max-sm:hidden"
                 actions={
                   <>
                     <Button
@@ -5404,9 +5571,9 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               />
 
               {/* Date Selector */}
-              <div className="border-b bg-slate-50 px-5 py-4 sm:px-6">
+              <div className="border-b bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 max-sm:hidden">
                     <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", tone("blue").icon)}>
                       <Calendar className="size-4" />
                     </div>
@@ -5424,7 +5591,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       value={String(ipatrollerSelectedDayIndex)}
                       onValueChange={(value) => setIpatrollerSelectedDayIndex(parseInt(value))}
                     >
-                      <SelectTrigger id="date-select" className="w-full min-w-[220px] bg-white">
+                      <SelectTrigger id="date-select" className="w-full bg-white max-sm:h-11 sm:min-w-[220px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -5440,9 +5607,31 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               </div>
 
               {/* Modal Content */}
-              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
                 {/* Legend */}
-                <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                {/* Phone-only: key numbers first */}
+                {(() => {
+                  const allRows = Object.values(getDailySummaryData(ipatrollerSelectedDayIndex)).flat();
+                  const countBy = (s) => allRows.filter((d) => d.status === s).length;
+                  return (
+                    <div id="daily-summary-mobile-tiles" className="mb-3 grid grid-cols-3 gap-2 sm:hidden">
+                      {[
+                        { label: "Active", value: countBy("Active"), cls: "bg-green-600" },
+                        { label: "Warning", value: countBy("Warning"), cls: "bg-yellow-500" },
+                        { label: "Inactive", value: allRows.length - countBy("Active") - countBy("Warning"), cls: "bg-red-600" },
+                      ].map((t) => (
+                        <div key={t.label} className="rounded-xl border bg-white px-3 py-2.5">
+                          <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                            <span className={cn("size-2 rounded-full", t.cls)} />
+                            {t.label}
+                          </div>
+                          <div className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{t.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+                <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground max-sm:text-[12px]">
                   <Dot tone="emerald">Active ≥ 14</Dot>
                   <Dot tone="amber">Warning = 13</Dot>
                   <Dot tone="rose">Inactive ≤ 12</Dot>
@@ -5453,21 +5642,56 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       <div className="border-b px-4 py-3">
                         <h2 className="text-sm font-semibold text-slate-900">{district}</h2>
                       </div>
+                      {/* Phone-only: municipality cards */}
+                      <ul className="divide-y sm:hidden">
+                        {municipalities.map((data) => (
+                          <li key={`m-${data.municipality}`} className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{data.municipality}</span>
+                              <span className="text-base font-bold tabular-nums text-slate-900">{data.dailyCount}</span>
+                              <span
+                                className={cn(
+                                  "rounded-md px-2 py-0.5 text-[12px] font-semibold text-white",
+                                  data.status === 'Active' ? 'bg-green-600'
+                                    : data.status === 'Warning' ? 'bg-yellow-500'
+                                      : 'bg-red-600'
+                                )}
+                              >
+                                {data.status}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center gap-2">
+                              <Progress
+                                value={Math.min(100, Number(data.percentage) || 0)}
+                                className="flex-1"
+                                indicatorClassName={data.status === 'Active' ? 'bg-green-600' :
+                                  data.status === 'Warning' ? 'bg-yellow-500' :
+                                    'bg-red-600'}
+                              />
+                              <span className="w-11 text-right text-[13px] font-semibold tabular-nums text-slate-700">{data.percentage}%</span>
+                            </div>
+                            <div className="mt-1 text-[12px] text-muted-foreground">
+                              {Math.min(data.dailyCount, data.totalTarget)} / {data.totalTarget} daily target
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="max-sm:hidden">
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="px-4">Municipality</TableHead>
-                            <TableHead className="px-4 text-center">Daily Count</TableHead>
-                            <TableHead className="px-4 text-center">Status</TableHead>
-                            <TableHead className="px-4 text-center">Progress (Daily Target)</TableHead>
+                            <TableHead className="px-2.5 sm:px-4">Municipality</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Daily Count</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Status</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Progress (Daily Target)</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {municipalities.map((data) => (
                             <TableRow key={data.municipality}>
-                              <TableCell className="px-4 font-medium text-slate-900">{data.municipality}</TableCell>
-                              <TableCell className="px-4 text-center font-semibold tabular-nums text-slate-900">{data.dailyCount}</TableCell>
-                              <TableCell className="px-4 text-center">
+                              <TableCell className="px-2.5 sm:px-4 font-medium text-slate-900">{data.municipality}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center font-semibold tabular-nums text-slate-900">{data.dailyCount}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center">
                                 <Badge
                                   className={cn(
                                     'px-2 py-0.5 text-xs font-semibold text-white',
@@ -5479,7 +5703,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                   {data.status}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="min-w-[180px] px-4">
+                              <TableCell className="min-w-[180px] px-2.5 sm:px-4">
                                 <div className="flex flex-col gap-1">
                                   <div className="flex items-center gap-2">
                                     <Progress
@@ -5500,10 +5724,20 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                           ))}
                         </TableBody>
                       </Table>
+                      </div>
                     </Card>
                   ))}
                 </div>
               </div>
+              <PhoneSheetActions>
+                <Button onClick={generateDailySummaryPdf} className="h-11 min-w-[8rem] flex-1">
+                  <FileText />
+                  Download PDF
+                </Button>
+                <Button onClick={() => setShowIPatrollerDailySummary(false)} variant="outline" className="h-11 min-w-[8rem] flex-1">
+                  Close
+                </Button>
+              </PhoneSheetActions>
             </DialogContent>
           </Dialog>
         )}
@@ -5529,6 +5763,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                 tone="blue"
                 title="Preview Report"
                 description={ipatrollerPreviewData.reportPeriod}
+                actionsClassName="max-sm:hidden"
                 actions={
                   <>
                     <Button
@@ -5563,11 +5798,27 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               />
 
               {/* Modal Content */}
-              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
-                <div className="space-y-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
+                <div className="space-y-5 sm:space-y-6">
+                  {/* Phone-only: key numbers first */}
+                  <div id="ipatroller-preview-mobile-tiles" className="grid grid-cols-2 gap-2 sm:hidden">
+                    {[
+                      { label: "Total Patrols", value: ipatrollerPreviewData.overallSummary.totalPatrols.toLocaleString(), cls: "text-slate-900" },
+                      { label: "Avg Active", value: `${ipatrollerPreviewData.overallSummary.avgActivePercentage}%`, cls: "text-indigo-700" },
+                      { label: "Active Days", value: ipatrollerPreviewData.overallSummary.totalActive, cls: "text-green-700" },
+                      { label: "Inactive Days", value: ipatrollerPreviewData.overallSummary.totalInactive, cls: "text-red-700" },
+                      { label: "Municipalities", value: ipatrollerPreviewData.overallSummary.municipalityCount, cls: "text-slate-900" },
+                    ].map((t) => (
+                      <div key={t.label} className="rounded-xl border bg-white px-3 py-2.5 last:col-span-2">
+                        <div className="text-[12px] font-medium text-muted-foreground">{t.label}</div>
+                        <div className={cn("mt-0.5 text-xl font-bold tabular-nums", t.cls)}>{t.value}</div>
+                      </div>
+                    ))}
+                  </div>
+
                   {/* Report Header */}
                   <Card className="gap-0 py-0">
-                    <CardContent className="grid grid-cols-1 gap-x-6 gap-y-1 p-4 text-sm text-muted-foreground sm:grid-cols-2">
+                    <CardContent className="grid grid-cols-1 gap-x-6 gap-y-1 p-4 text-sm text-muted-foreground max-sm:text-[13px] sm:grid-cols-2">
                       <p><span className="font-medium text-slate-900">Generated:</span> {ipatrollerPreviewData.generatedDate}</p>
                       <p><span className="font-medium text-slate-900">Month:</span> {ipatrollerPreviewData.month} {ipatrollerPreviewData.year}</p>
                       <p><span className="font-medium text-slate-900">Report Period:</span> {ipatrollerPreviewData.reportPeriod}</p>
@@ -5578,27 +5829,44 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   {/* District Summary */}
                   <div className="space-y-3">
                     <h2 className="text-sm font-semibold text-slate-900">District Summary</h2>
-                    <Card className="gap-0 overflow-hidden py-0">
+                    {/* Phone-only: district cards */}
+                    <ul className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
+                      {ipatrollerPreviewData.districtSummary.map((district) => (
+                        <li key={`m-${district.district}`} className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{district.district}</span>
+                            <span className="text-sm font-bold tabular-nums text-slate-900">{district.avgActivePercentage}%</span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted-foreground">
+                            <span><strong className="font-semibold tabular-nums text-slate-800">{district.totalPatrols.toLocaleString()}</strong> patrols</span>
+                            <span><strong className="font-semibold tabular-nums text-green-700">{district.totalActive}</strong> active</span>
+                            <span><strong className="font-semibold tabular-nums text-red-700">{district.totalInactive}</strong> inactive</span>
+                            <span>{district.municipalityCount} towns</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <Card className="gap-0 overflow-hidden py-0 max-sm:hidden">
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="px-4 text-center">District</TableHead>
-                            <TableHead className="px-4 text-center">Municipalities</TableHead>
-                            <TableHead className="px-4 text-center">Total Patrols</TableHead>
-                            <TableHead className="px-4 text-center">Active Days</TableHead>
-                            <TableHead className="px-4 text-center">Inactive Days</TableHead>
-                            <TableHead className="px-4 text-center">Avg Active %</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">District</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Municipalities</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Total Patrols</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Active Days</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Inactive Days</TableHead>
+                            <TableHead className="px-2.5 sm:px-4 text-center">Avg Active %</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {ipatrollerPreviewData.districtSummary.map((district, index) => (
                             <TableRow key={district.district}>
-                              <TableCell className="px-4 text-center font-medium text-slate-900">{district.district}</TableCell>
-                              <TableCell className="px-4 text-center tabular-nums">{district.municipalityCount}</TableCell>
-                              <TableCell className="px-4 text-center tabular-nums">{district.totalPatrols.toLocaleString()}</TableCell>
-                              <TableCell className="px-4 text-center tabular-nums">{district.totalActive}</TableCell>
-                              <TableCell className="px-4 text-center tabular-nums">{district.totalInactive}</TableCell>
-                              <TableCell className="px-4 text-center font-semibold tabular-nums">{district.avgActivePercentage}%</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center font-medium text-slate-900">{district.district}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{district.municipalityCount}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{district.totalPatrols.toLocaleString()}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{district.totalActive}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{district.totalInactive}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 text-center font-semibold tabular-nums">{district.avgActivePercentage}%</TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
@@ -5608,7 +5876,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
 
 
                   {/* Overall Summary Statistics */}
-                  <div className="space-y-3">
+                  <div className="space-y-3 max-sm:hidden">
                     <h2 className="text-sm font-semibold text-slate-900">Overall Summary Statistics</h2>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       <StatCard label="Total Patrols" value={ipatrollerPreviewData.overallSummary.totalPatrols.toLocaleString()} icon={Car} tone="blue" />
@@ -5630,40 +5898,69 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               <Calendar className="size-4 text-primary" />
                               <h3 className="text-sm font-semibold text-slate-900">{monthEntry.label}</h3>
                             </div>
+                            {monthEntry.municipalities.length > 0 && (
+                              <ul className="divide-y sm:hidden">
+                                {monthEntry.municipalities.map((mun) => (
+                                  <li key={`m-${mun.municipality}`} className="px-4 py-2.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{mun.municipality}</span>
+                                      <span className="text-sm font-bold tabular-nums text-slate-900">{mun.activePercentage}%</span>
+                                    </div>
+                                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
+                                      <span>{mun.district}</span>
+                                      <span><strong className="font-semibold tabular-nums text-slate-800">{mun.totalPatrols.toLocaleString()}</strong> patrols</span>
+                                      <span><strong className="font-semibold tabular-nums text-green-700">{mun.activeDays}</strong>/<strong className="font-semibold tabular-nums text-red-700">{mun.inactiveDays}</strong> days</span>
+                                    </div>
+                                  </li>
+                                ))}
+                                <li className="bg-blue-50/60 px-4 py-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="flex-1 text-sm font-bold text-slate-900">TOTAL</span>
+                                    <span className="text-sm font-bold tabular-nums text-slate-900">{monthEntry.totals.activePercentage}%</span>
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
+                                    <span><strong className="font-semibold tabular-nums text-slate-800">{monthEntry.totals.totalPatrols.toLocaleString()}</strong> patrols</span>
+                                    <span><strong className="font-semibold tabular-nums text-green-700">{monthEntry.totals.activeDays}</strong>/<strong className="font-semibold tabular-nums text-red-700">{monthEntry.totals.inactiveDays}</strong> days</span>
+                                  </div>
+                                </li>
+                              </ul>
+                            )}
                             {monthEntry.municipalities.length > 0 ? (
+                              <div className="max-sm:hidden">
                               <Table>
                                 <TableHeader>
                                   <TableRow>
-                                    <TableHead className="px-4 text-center">Municipality</TableHead>
-                                    <TableHead className="px-4 text-center">District</TableHead>
-                                    <TableHead className="px-4 text-center">Total Patrols</TableHead>
-                                    <TableHead className="px-4 text-center">Active Days</TableHead>
-                                    <TableHead className="px-4 text-center">Inactive Days</TableHead>
-                                    <TableHead className="px-4 text-center">Active %</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">Municipality</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">District</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">Total Patrols</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">Active Days</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">Inactive Days</TableHead>
+                                    <TableHead className="px-2.5 sm:px-4 text-center">Active %</TableHead>
                                   </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                   {monthEntry.municipalities.map((mun, idx) => (
                                     <TableRow key={mun.municipality}>
-                                      <TableCell className="px-4 text-center font-medium text-slate-900">{mun.municipality}</TableCell>
-                                      <TableCell className="px-4 text-center">{mun.district}</TableCell>
-                                      <TableCell className="px-4 text-center tabular-nums">{mun.totalPatrols.toLocaleString()}</TableCell>
-                                      <TableCell className="px-4 text-center tabular-nums">{mun.activeDays}</TableCell>
-                                      <TableCell className="px-4 text-center tabular-nums">{mun.inactiveDays}</TableCell>
-                                      <TableCell className="px-4 text-center font-semibold tabular-nums">{mun.activePercentage}%</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center font-medium text-slate-900">{mun.municipality}</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center">{mun.district}</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{mun.totalPatrols.toLocaleString()}</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{mun.activeDays}</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{mun.inactiveDays}</TableCell>
+                                      <TableCell className="px-2.5 sm:px-4 text-center font-semibold tabular-nums">{mun.activePercentage}%</TableCell>
                                     </TableRow>
                                   ))}
                                   {/* Totals row */}
                                   <TableRow className="bg-blue-50/60 font-semibold hover:bg-blue-50/60">
-                                    <TableCell className="px-4 text-center">TOTAL</TableCell>
-                                    <TableCell className="px-4 text-center">—</TableCell>
-                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.totalPatrols.toLocaleString()}</TableCell>
-                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.activeDays}</TableCell>
-                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.inactiveDays}</TableCell>
-                                    <TableCell className="px-4 text-center tabular-nums">{monthEntry.totals.activePercentage}%</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center">TOTAL</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center">—</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{monthEntry.totals.totalPatrols.toLocaleString()}</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{monthEntry.totals.activeDays}</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{monthEntry.totals.inactiveDays}</TableCell>
+                                    <TableCell className="px-2.5 sm:px-4 text-center tabular-nums">{monthEntry.totals.activePercentage}%</TableCell>
                                   </TableRow>
                                 </TableBody>
                               </Table>
+                              </div>
                             ) : (
                               <div className="p-4 text-center text-sm text-muted-foreground">No data available for this month.</div>
                             )}
@@ -5674,6 +5971,30 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   )}
                 </div>
               </div>
+              <PhoneSheetActions>
+                <Button
+                  onClick={() => {
+                    setShowIPatrollerPreview(false);
+                    setIpatrollerPreviewData(null);
+                    generateIPatrollerMonthlySummaryReport();
+                  }}
+                  disabled={isGeneratingIPatrollerReport}
+                  className="h-11 min-w-[8rem] flex-1"
+                >
+                  {isGeneratingIPatrollerReport ? <Loader2 className="animate-spin" /> : <FileText />}
+                  Generate PDF
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowIPatrollerPreview(false);
+                    setIpatrollerPreviewData(null);
+                  }}
+                  variant="outline"
+                  className="h-11 min-w-[8rem] flex-1"
+                >
+                  Close
+                </Button>
+              </PhoneSheetActions>
             </DialogContent>
           </Dialog>
         )}
@@ -5706,7 +6027,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       value={concernTypeFilter}
                       onValueChange={(value) => setConcernTypeFilter(value)}
                     >
-                      <SelectTrigger size="sm" className="w-[170px] bg-white" aria-label="Concern type filter">
+                      <SelectTrigger size="sm" className="w-[170px] bg-white max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-[2]" aria-label="Concern type filter">
                         <Filter className="text-slate-500" />
                         <SelectValue />
                       </SelectTrigger>
@@ -5725,7 +6046,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                         setTimeout(() => loadQuarterlyReportData(), 100);
                       }}
                     >
-                      <SelectTrigger size="sm" className="w-[110px] bg-white" aria-label="Year">
+                      <SelectTrigger size="sm" className="w-[110px] bg-white max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" aria-label="Year">
                         <Calendar className="text-slate-500" />
                         <span>{fromYear}</span>
                       </SelectTrigger>
@@ -5740,6 +6061,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       onClick={exportQuarterlyToExcel}
                       variant="outline"
                       size="sm"
+                      className="max-sm:hidden"
                     >
                       <Download />
                       Export Excel
@@ -5749,6 +6071,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       onClick={generateQuarterlyCommandCenterReport}
                       size="sm"
                       disabled={isGeneratingCommandCenterReport}
+                      className="max-sm:hidden"
                     >
                       {isGeneratingCommandCenterReport ? (
                         <>
@@ -5769,6 +6092,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       }}
                       variant="outline"
                       size="sm"
+                      className="max-sm:hidden"
                     >
                       <X />
                       Close
@@ -5779,7 +6103,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
 
 
               {/* Modal Content */}
-              <div className="flex-1 overflow-y-auto bg-canvas p-5 sm:p-6">
+              <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
                 <div className="space-y-4">
                   {(() => {
                     // Filter municipalities by selected district
@@ -5808,12 +6132,12 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                           <Table>
                             <TableHeader>
                               <TableRow>
-                                <TableHead className="px-3">Concern Type</TableHead>
-                                <TableHead className="px-3 text-center leading-tight">Q1<br /><span className="text-xs font-normal text-muted-foreground">(Jan-Mar)</span></TableHead>
-                                <TableHead className="px-3 text-center leading-tight">Q2<br /><span className="text-xs font-normal text-muted-foreground">(Apr-Jun)</span></TableHead>
-                                <TableHead className="px-3 text-center leading-tight">Q3<br /><span className="text-xs font-normal text-muted-foreground">(Jul-Sep)</span></TableHead>
-                                <TableHead className="px-3 text-center leading-tight">Q4<br /><span className="text-xs font-normal text-muted-foreground">(Oct-Dec)</span></TableHead>
-                                <TableHead className="px-3 text-center">Total</TableHead>
+                                <TableHead className="px-2 sm:px-3">Concern Type</TableHead>
+                                <TableHead className="px-2 sm:px-3 text-center leading-tight">Q1<br /><span className="text-xs font-normal text-muted-foreground">(Jan-Mar)</span></TableHead>
+                                <TableHead className="px-2 sm:px-3 text-center leading-tight">Q2<br /><span className="text-xs font-normal text-muted-foreground">(Apr-Jun)</span></TableHead>
+                                <TableHead className="px-2 sm:px-3 text-center leading-tight">Q3<br /><span className="text-xs font-normal text-muted-foreground">(Jul-Sep)</span></TableHead>
+                                <TableHead className="px-2 sm:px-3 text-center leading-tight">Q4<br /><span className="text-xs font-normal text-muted-foreground">(Oct-Dec)</span></TableHead>
+                                <TableHead className="px-2 sm:px-3 text-center">Total</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -5828,21 +6152,21 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                   const q4t = getTrend(q.Q4 || 0, q.Q3 || 0);
                                   return (
                                     <TableRow key={`${rowKey}-${concernType}`}>
-                                      <TableCell className="px-3 font-medium text-slate-900">{concernType}</TableCell>
-                                      <TableCell className="px-3 text-center font-semibold tabular-nums text-slate-700">{q.Q1 || 0}</TableCell>
-                                      <TableCell className="px-3 text-center">
+                                      <TableCell className="px-2 sm:px-3 font-medium text-slate-900">{concernType}</TableCell>
+                                      <TableCell className="px-2 sm:px-3 text-center font-semibold tabular-nums text-slate-700">{q.Q1 || 0}</TableCell>
+                                      <TableCell className="px-2 sm:px-3 text-center">
                                         <div className="font-semibold tabular-nums text-slate-900">{q.Q2 || 0}</div>
                                         <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q2t.bg} ${q2t.color}`}>{q2t.label}</span>
                                       </TableCell>
-                                      <TableCell className="px-3 text-center">
+                                      <TableCell className="px-2 sm:px-3 text-center">
                                         <div className="font-semibold tabular-nums text-slate-900">{q.Q3 || 0}</div>
                                         <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q3t.bg} ${q3t.color}`}>{q3t.label}</span>
                                       </TableCell>
-                                      <TableCell className="px-3 text-center">
+                                      <TableCell className="px-2 sm:px-3 text-center">
                                         <div className="font-semibold tabular-nums text-slate-900">{q.Q4 || 0}</div>
                                         <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${q4t.bg} ${q4t.color}`}>{q4t.label}</span>
                                       </TableCell>
-                                      <TableCell className="px-3 text-center font-bold tabular-nums text-emerald-700">{q.total || 0}</TableCell>
+                                      <TableCell className="px-2 sm:px-3 text-center font-bold tabular-nums text-emerald-700">{q.total || 0}</TableCell>
                                     </TableRow>
                                   );
                                 }).filter(Boolean)}
@@ -5888,6 +6212,26 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   })()}
                 </div>
               </div>
+              <PhoneSheetActions>
+                <Button onClick={generateQuarterlyCommandCenterReport} disabled={isGeneratingCommandCenterReport} className="h-11 min-w-[8rem] flex-1">
+                  {isGeneratingCommandCenterReport ? <Loader2 className="animate-spin" /> : <FileText />}
+                  {isGeneratingCommandCenterReport ? "Generating..." : "PDF"}
+                </Button>
+                <Button onClick={exportQuarterlyToExcel} variant="outline" className="h-11 min-w-[8rem] flex-1">
+                  <Download />
+                  Excel
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowQuarterlyPreview(false);
+                    setQuarterlyPreviewData(null);
+                  }}
+                  variant="ghost"
+                  className="h-11 w-full basis-full"
+                >
+                  Close
+                </Button>
+              </PhoneSheetActions>
             </DialogContent>
           </Dialog>
         )}
@@ -6040,7 +6384,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               >
 
                 {/* Header */}
-                <div className="flex shrink-0 flex-col gap-3 border-b px-5 py-4 sm:px-6">
+                <div className="flex shrink-0 flex-col gap-3 border-b px-4 pt-6 pb-3 sm:px-6 sm:py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("emerald").icon)}>
@@ -6067,6 +6411,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Close"
+                      className="max-sm:size-10"
                     >
                       <X />
                     </Button>
@@ -6083,7 +6428,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                         }
                       }}
                     >
-                      <SelectTrigger size="sm" className="w-[140px] bg-white" aria-label="Quarter">
+                      <SelectTrigger size="sm" className="w-[140px] bg-white max-sm:h-10 max-sm:w-[calc(50%-0.25rem)]" aria-label="Quarter">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -6106,7 +6451,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       }}
                       disabled={topBarangayQuarter !== 'all'}
                     >
-                      <SelectTrigger size="sm" className="w-[140px] bg-white" aria-label="Month">
+                      <SelectTrigger size="sm" className="w-[140px] bg-white max-sm:h-10 max-sm:w-[calc(50%-0.25rem)]" aria-label="Month">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -6121,7 +6466,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       value={String(topBarangayYear)}
                       onValueChange={(value) => setTopBarangayYear(parseInt(value))}
                     >
-                      <SelectTrigger size="sm" className="w-[100px] bg-white" aria-label="Year">
+                      <SelectTrigger size="sm" className="w-[100px] bg-white max-sm:h-10 max-sm:w-[calc(50%-0.25rem)]" aria-label="Year">
                         <span>{topBarangayYear}</span>
                       </SelectTrigger>
                       <SelectContent>
@@ -6135,12 +6480,13 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       onClick={() => loadTopBarangayReport(topBarangayMonth, topBarangayYear, topBarangayQuarter)}
                       disabled={isLoadingTopBarangay}
                       size="sm"
+                      className="max-sm:h-10 max-sm:w-[calc(50%-0.25rem)]"
                     >
                       {isLoadingTopBarangay ? (
                         <><Loader2 className="animate-spin" />Loading…</>
                       ) : 'Apply'}
                     </Button>
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-2 max-sm:hidden">
                       <Button
                         onClick={exportTopBarangayToJPEG}
                         disabled={isLoadingTopBarangay || activeRanked.length === 0}
@@ -6166,7 +6512,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                 </div>
 
                 {/* Summary Chips */}
-                <div className="flex shrink-0 flex-wrap gap-2 border-b bg-slate-50 px-5 py-3 sm:px-6">
+                <div className="flex shrink-0 flex-wrap gap-1.5 border-b bg-slate-50 px-4 py-2.5 sm:gap-2 sm:px-6 sm:py-3">
                   <ToneBadge tone="emerald" icon={MapPin}>
                     {activityRanked.length} Barangays with Activity
                   </ToneBadge>
@@ -6184,20 +6530,20 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                 </div>
 
                 {/* Municipality Tabs */}
-                <div className="shrink-0 border-b px-5 py-2 sm:px-6">
+                <div className="shrink-0 border-b px-4 py-2 sm:px-6">
                   <Tabs
                     value={topBarangayTab === 'all' ? 'all' : (municipalityOrder.find(mun => topBarangayTab.trim().toLowerCase() === mun.trim().toLowerCase()) || topBarangayTab)}
                     onValueChange={setTopBarangayTab}
                   >
                     <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
                       {/* All tab */}
-                      <TabsTrigger value="all" className="flex-none px-3 py-1.5">
+                      <TabsTrigger value="all" className="min-h-9 flex-none px-3 py-1.5 sm:min-h-0">
                         All Municipalities
                       </TabsTrigger>
                       {municipalityOrder.map(mun => (
-                        <TabsTrigger key={mun} value={mun} className="flex-none gap-1.5 px-3 py-1.5">
+                        <TabsTrigger key={mun} value={mun} className="min-h-9 flex-none gap-1.5 px-3 py-1.5 sm:min-h-0">
                           {mun}
-                          <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600">
+                          <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 sm:text-[10px]">
                             {registeredRanked.filter(b => (b.municipality || '').trim().toLowerCase() === mun.trim().toLowerCase()).length}
                           </span>
                         </TabsTrigger>
@@ -6222,17 +6568,67 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       className="py-16"
                     />
                   ) : (
+                    <>
+                    {/* Phone-only: ranked barangay cards */}
+                    <ol id="top-barangay-mobile-list" className="divide-y sm:hidden">
+                      {activeRanked.map((brgy, idx) => {
+                        const actionCount = brgy.actionTakenCount || 0;
+                        const pct = maxForTab > 0 ? Math.round((actionCount / maxForTab) * 100) : 0;
+                        return (
+                          <li
+                            key={`m-${brgy.name}-${brgy.municipality}`}
+                            className={cn(
+                              "flex items-center gap-3 px-4 py-3",
+                              idx === 0 ? 'bg-amber-50' : idx === 1 ? 'bg-gray-50' : idx === 2 ? 'bg-orange-50' : undefined
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold tabular-nums",
+                                idx === 0 ? "bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200" :
+                                  idx === 1 ? "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200" :
+                                    idx === 2 ? "bg-orange-100 text-orange-700 ring-1 ring-inset ring-orange-200" :
+                                      "text-muted-foreground"
+                              )}
+                            >
+                              {idx < 3 ? <Medal className="size-4" /> : `#${idx + 1}`}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline gap-2">
+                                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{brgy.name}</span>
+                                <span className="shrink-0 text-base font-bold tabular-nums text-slate-900">{actionCount.toLocaleString()}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                                <span className="min-w-0 flex-1 truncate">
+                                  {topBarangayTab === 'all' ? `${brgy.municipality} · ` : ''}{brgy.total.toLocaleString()} entries
+                                </span>
+                                <span className="shrink-0">actions</span>
+                              </div>
+                              <Progress
+                                value={pct}
+                                className="mt-1.5 h-1.5"
+                                indicatorClassName={idx === 0 ? 'bg-amber-400' :
+                                  idx === 1 ? 'bg-slate-400' :
+                                    idx === 2 ? 'bg-orange-400' :
+                                      'bg-emerald-500'}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    <div className="max-sm:hidden">
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-14 px-4">Rank</TableHead>
-                          <TableHead className="px-4">Barangay</TableHead>
+                          <TableHead className="w-14 px-2.5 sm:px-4">Rank</TableHead>
+                          <TableHead className="px-2.5 sm:px-4">Barangay</TableHead>
                           {topBarangayTab === 'all' && (
-                            <TableHead className="px-4">Municipality</TableHead>
+                            <TableHead className="px-2.5 sm:px-4">Municipality</TableHead>
                           )}
-                          <TableHead className="px-4 text-center">Entries</TableHead>
-                          <TableHead className="px-4 text-center">Action Taken</TableHead>
-                          <TableHead className="w-48 px-4">Activity Bar</TableHead>
+                          <TableHead className="px-2.5 sm:px-4 text-center">Entries</TableHead>
+                          <TableHead className="px-2.5 sm:px-4 text-center">Action Taken</TableHead>
+                          <TableHead className="w-48 min-w-[9rem] px-2.5 sm:px-4">Activity Bar</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -6246,7 +6642,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                 idx === 2 ? 'bg-orange-50' : 'bg-white';
                           return (
                             <TableRow key={`${brgy.name}-${brgy.municipality}`} className={idx < 3 ? rowBg : undefined}>
-                              <TableCell className="px-4">
+                              <TableCell className="px-2.5 sm:px-4">
                                 {medal ? (
                                   <span
                                     title={`Rank #${idx + 1}`}
@@ -6263,21 +6659,21 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                   <span className="text-sm font-semibold tabular-nums text-muted-foreground">#{idx + 1}</span>
                                 )}
                               </TableCell>
-                              <TableCell className="px-4 font-semibold text-slate-900">{brgy.name}</TableCell>
+                              <TableCell className="px-2.5 sm:px-4 font-semibold text-slate-900">{brgy.name}</TableCell>
                               {topBarangayTab === 'all' && (
-                                <TableCell className="px-4 text-xs font-medium text-muted-foreground">{brgy.municipality}</TableCell>
+                                <TableCell className="px-2.5 sm:px-4 text-xs font-medium text-muted-foreground">{brgy.municipality}</TableCell>
                               )}
-                              <TableCell className="px-4 text-center">
+                              <TableCell className="px-2.5 sm:px-4 text-center">
                                 <ToneBadge tone={idx === 0 ? 'amber' : idx === 1 ? 'slate' : idx === 2 ? 'amber' : 'emerald'} className="min-w-[2.5rem] justify-center tabular-nums">
                                   {brgy.total.toLocaleString()}
                                 </ToneBadge>
                               </TableCell>
-                              <TableCell className="px-4 text-center">
+                              <TableCell className="px-2.5 sm:px-4 text-center">
                                 <ToneBadge tone={(brgy.actionTakenCount || 0) > 0 ? 'blue' : 'slate'} className="min-w-[2.5rem] justify-center tabular-nums">
                                   {(brgy.actionTakenCount || 0).toLocaleString()}
                                 </ToneBadge>
                               </TableCell>
-                              <TableCell className="px-4">
+                              <TableCell className="px-2.5 sm:px-4">
                                 <div className="flex items-center gap-2">
                                   <Progress
                                     value={pct}
@@ -6295,8 +6691,30 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                         })}
                       </TableBody>
                     </Table>
+                    </div>
+                    </>
                   )}
                 </div>
+
+                <PhoneSheetActions>
+                  <Button
+                    onClick={exportTopBarangayToPDF}
+                    disabled={isLoadingTopBarangay || activeRanked.length === 0}
+                    className="h-11 min-w-[8rem] flex-1"
+                  >
+                    <FileText />
+                    PDF
+                  </Button>
+                  <Button
+                    onClick={exportTopBarangayToJPEG}
+                    disabled={isLoadingTopBarangay || activeRanked.length === 0}
+                    variant="outline"
+                    className="h-11 min-w-[8rem] flex-1"
+                  >
+                    <ImageIcon />
+                    JPEG
+                  </Button>
+                </PhoneSheetActions>
 
                 {/* Hidden container for JPEG export to exactly match PDF */}
                 <div 
@@ -6391,7 +6809,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               >
 
                 {/* Modal Top Bar (Controls) */}
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 pt-6 pb-3 sm:px-5 sm:py-3.5">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone("blue").icon)}>
                       <BarChart3 className="size-5" />
@@ -6405,14 +6823,14 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </div>
 
                   {/* Municipality Selector & Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
                       <Label htmlFor="concern-municipality-select" className="hidden text-xs font-medium text-muted-foreground sm:inline">Munisipyo:</Label>
                       <Select
                         value={selectedConcernMunicipality}
                         onValueChange={setSelectedConcernMunicipality}
                       >
-                        <SelectTrigger id="concern-municipality-select" size="sm" className="w-[190px] bg-white text-xs">
+                        <SelectTrigger id="concern-municipality-select" size="sm" className="w-full bg-white text-xs max-sm:h-10 max-sm:text-sm sm:w-[190px]">
                           <SelectValue placeholder="Pumili ng Munisipyo" />
                         </SelectTrigger>
                         <SelectContent className="max-h-72">
@@ -6441,6 +6859,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       size="sm"
                       onClick={exportConcernPosterToImage}
                       disabled={isExportingConcernImage}
+                      className="max-sm:hidden"
                     >
                       {isExportingConcernImage ? (
                         <Loader2 className="animate-spin" />
@@ -6455,6 +6874,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       size="sm"
                       variant="outline"
                       onClick={() => generateConcernPerMunicipalityReport(selectedConcernMunicipality)}
+                      className="max-sm:hidden"
                     >
                       <FileText />
                       <span className="hidden sm:inline">Export PDF</span>
@@ -6466,6 +6886,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Close"
+                      className="max-sm:size-10"
                     >
                       <X />
                     </Button>
@@ -6568,6 +6989,17 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                   </div>
                 </div>
 
+                <PhoneSheetActions>
+                  <Button onClick={exportConcernPosterToImage} disabled={isExportingConcernImage} className="h-11 min-w-[8rem] flex-1">
+                    {isExportingConcernImage ? <Loader2 className="animate-spin" /> : <Download />}
+                    Save Image
+                  </Button>
+                  <Button onClick={() => generateConcernPerMunicipalityReport(selectedConcernMunicipality)} variant="outline" className="h-11 min-w-[8rem] flex-1">
+                    <FileText />
+                    Export PDF
+                  </Button>
+                </PhoneSheetActions>
+
               </DialogContent>
             </Dialog>
           );
@@ -6578,9 +7010,9 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
 }
 
 /* ── Shared header for the report preview dialogs (UI only) ── */
-function ReportDialogHeader({ icon: Icon, tone: toneName = "blue", title, description, actions }) {
+function ReportDialogHeader({ icon: Icon, tone: toneName = "blue", title, description, actions, actionsClassName }) {
   return (
-    <div className="flex shrink-0 flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="flex shrink-0 flex-col gap-3 border-b px-4 pt-6 pb-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
       <div className="flex min-w-0 items-center gap-3">
         {Icon && (
           <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset", tone(toneName).icon)}>
@@ -6592,7 +7024,16 @@ function ReportDialogHeader({ icon: Icon, tone: toneName = "blue", title, descri
           <DialogDescription>{description}</DialogDescription>
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className={cn("flex flex-wrap items-center gap-2", actionsClassName)}>{actions}</div>}
+    </div>
+  );
+}
+
+/* ── Phone-only sticky action bar at the bottom of a report sheet (UI only) ── */
+function PhoneSheetActions({ children }) {
+  return (
+    <div className="flex shrink-0 flex-wrap gap-2 border-t bg-white px-4 py-3 sm:hidden">
+      {children}
     </div>
   );
 }

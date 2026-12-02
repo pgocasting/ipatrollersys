@@ -91,7 +91,7 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-slate-950 text-white">
+    <div className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-slate-950 text-white">
       {/* ── Full-screen brand background ───────────────────── */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950" />
       <div className="pointer-events-none absolute -left-40 -top-40 size-[36rem] rounded-full bg-blue-600/25 blur-3xl" />
@@ -108,13 +108,13 @@ export default function Login({ onLogin }) {
       />
 
       {/* ── Top bar ─────────────────────────────────────────── */}
-      <header className="relative z-10 flex items-center justify-between px-5 py-5 sm:px-10">
+      <header className="relative z-10 hidden items-center justify-between px-4 py-4 sm:flex sm:px-10 sm:py-5">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl bg-white/10 p-1.5 ring-1 ring-white/15 backdrop-blur">
             <BrandLogo className="size-full object-contain" />
           </div>
           <div className="leading-tight">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-200/80">1Bataan</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200/80 sm:text-[10px]">1Bataan</p>
             <p className="text-sm font-bold">I-Patroller</p>
           </div>
         </div>
@@ -125,8 +125,8 @@ export default function Login({ onLogin }) {
       </header>
 
       {/* ── Centered card ───────────────────────────────────── */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-6 sm:px-6">
-        <div className="grid w-full max-w-[1000px] overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl shadow-black/40 ring-1 ring-white/10 lg:grid-cols-[1fr_1.05fr]">
+      <main className="relative z-10 flex flex-1 items-start justify-center px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:items-center sm:px-6 sm:py-6">
+        <div className="grid w-full max-w-[1000px] overflow-hidden rounded-2xl bg-white sm:rounded-3xl text-slate-900 shadow-2xl shadow-black/40 ring-1 ring-white/10 lg:grid-cols-[1fr_1.05fr]">
           {/* Brand side (desktop) */}
           <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-10 text-white lg:flex">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
@@ -156,20 +156,21 @@ export default function Login({ onLogin }) {
           </section>
 
           {/* Form side */}
-          <section className="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-14">
+          <section className="flex flex-col justify-center px-5 pt-6 pb-5 sm:px-12 sm:py-14">
             {/* Mobile/tablet logo */}
-            <div className="mb-6 flex justify-center lg:hidden">
-              <div className="flex size-20 items-center justify-center rounded-2xl bg-blue-50 p-2 ring-1 ring-blue-100">
+            <div className="mb-3 flex flex-col items-center gap-2 sm:mb-6 lg:hidden">
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-blue-50 p-2 ring-1 ring-blue-100 sm:size-20">
                 <BrandLogo className="size-full object-contain" />
               </div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 sm:hidden">1Bataan · I-Patroller</p>
             </div>
 
-            <div className="mb-8 text-center lg:text-left">
+            <div className="mb-5 text-center sm:mb-8 lg:text-left">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Welcome back</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">Sign in to continue to the provincial dashboard.</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
               {/* Username field */}
               <div className="group space-y-2">
                 <Label htmlFor="username" className="text-sm font-medium text-slate-700">
@@ -216,7 +217,7 @@ export default function Login({ onLogin }) {
                     size="icon-sm"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute right-1.5 top-1/2 size-9 -translate-y-1/2 text-slate-400 hover:text-slate-700 sm:right-2 sm:size-8"
                   >
                     {showPassword ? <EyeOff /> : <Eye />}
                   </Button>
@@ -224,7 +225,7 @@ export default function Login({ onLogin }) {
               </div>
 
               {/* Keep me logged in */}
-              <label htmlFor="keepLoggedIn" className="group flex w-fit cursor-pointer items-center gap-2.5">
+              <label htmlFor="keepLoggedIn" className="group flex min-h-10 w-fit cursor-pointer items-center gap-2.5">
                 <span className="relative flex items-center">
                   <input
                     type="checkbox"
@@ -271,8 +272,8 @@ export default function Login({ onLogin }) {
               </Button>
             </form>
 
-            <div className="mt-8 flex items-center justify-center gap-2 border-t pt-6 text-xs text-muted-foreground lg:justify-start">
-              <ShieldCheck className="size-4 text-emerald-600" />
+            <div className="mt-5 flex items-center justify-center gap-2 border-t pt-4 text-center text-[13px] sm:text-xs text-muted-foreground sm:mt-8 sm:pt-6 lg:justify-start lg:text-left">
+              <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
               <span>Authorized personnel only. Activity is logged.</span>
             </div>
           </section>
@@ -280,7 +281,7 @@ export default function Login({ onLogin }) {
       </main>
 
       {/* ── Footer ──────────────────────────────────────────── */}
-      <footer className="relative z-10 flex flex-col items-center justify-between gap-2 px-5 py-5 text-xs text-slate-400 sm:flex-row sm:px-10">
+      <footer className="relative z-10 flex flex-col items-center justify-between gap-1 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-400 sm:flex-row sm:gap-2 sm:px-10 sm:py-5">
         <p>© 2025 IPatroller System · Bataan Provincial Government</p>
         <span className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5" />

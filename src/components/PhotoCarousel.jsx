@@ -105,7 +105,7 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
               <button
                 type="button"
                 onClick={goToPrevious}
-                className="absolute left-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ring-1 ring-black/5 transition hover:bg-white"
+                className="absolute left-2 top-1/2 flex size-9 -translate-y-1/2 sm:size-8 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ring-1 ring-black/5 transition hover:bg-white"
                 aria-label="Previous photo"
               >
                 <ChevronLeft className="size-4" />
@@ -113,7 +113,7 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
               <button
                 type="button"
                 onClick={goToNext}
-                className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ring-1 ring-black/5 transition hover:bg-white"
+                className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 sm:size-8 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ring-1 ring-black/5 transition hover:bg-white"
                 aria-label="Next photo"
               >
                 <ChevronRight className="size-4" />
@@ -127,14 +127,14 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
 
         {/* Thumbnails */}
         {count > 1 && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain p-0.5 pb-1">
             {photoArray.map((photo, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => setCurrentIndex(i)}
                 className={cn(
-                  'size-12 shrink-0 overflow-hidden rounded-md border bg-slate-100 transition',
+                  'size-14 shrink-0 overflow-hidden rounded-md border bg-slate-100 transition sm:size-12',
                   i === index ? cn('ring-2 ring-offset-1', t.ring) : 'opacity-70 hover:opacity-100'
                 )}
                 aria-label={`Show photo ${i + 1}`}
@@ -158,7 +158,8 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
       <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
         <DialogContent
           showCloseButton={false}
-          className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col items-center justify-center gap-0 rounded-none border-0 bg-black/95 p-4 shadow-none sm:max-w-none lg:max-w-none"
+          data-fullscreen=""
+          className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col items-center justify-center gap-0 rounded-none border-0 bg-black/95 px-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-16 shadow-none sm:max-w-none sm:p-4 lg:max-w-none"
         >
           <DialogTitle className="sr-only">{name} photo {index + 1} of {count}</DialogTitle>
           <DialogDescription className="sr-only">Use the arrow keys to see the other photos. Press Escape to close.</DialogDescription>
@@ -166,21 +167,21 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
           <button
             type="button"
             onClick={() => setIsFullscreen(false)}
-            className="absolute right-4 top-4 flex size-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            className="absolute right-3 top-3 z-10 flex size-10 items-center sm:right-4 sm:top-4 justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
             aria-label="Close full screen"
             title="Close (Esc)"
           >
             <X className="size-5" />
           </button>
 
-          <img src={currentPhoto} alt={`${name} ${index + 1}`} className="max-h-[82dvh] max-w-full rounded-md object-contain" />
+          <img src={currentPhoto} alt={`${name} ${index + 1}`} className="max-h-[calc(100%-6rem)] max-w-full rounded-md object-contain sm:max-h-[82dvh]" />
 
           {count > 1 && (
             <>
               <button
                 type="button"
                 onClick={goToPrevious}
-                className="absolute left-4 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+                className="absolute left-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 ring-1 ring-white/15 sm:left-4 sm:bg-white/10 sm:ring-0 text-white transition hover:bg-white/20"
                 aria-label="Previous photo"
               >
                 <ChevronLeft className="size-6" />
@@ -188,7 +189,7 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
               <button
                 type="button"
                 onClick={goToNext}
-                className="absolute right-4 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+                className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 ring-1 ring-white/15 sm:right-4 sm:bg-white/10 sm:ring-0 text-white transition hover:bg-white/20"
                 aria-label="Next photo"
               >
                 <ChevronRight className="size-6" />
@@ -196,7 +197,7 @@ export const PhotoCarousel = ({ photos, timestamps, title, tone = 'neutral', lab
             </>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-white/90">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 text-center text-sm text-white/90 sm:mt-4">
             <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold text-white', t.badge)}>{name}</span>
             <span className="tabular-nums">{index + 1} of {count}</span>
             {currentTime && <span className="text-white/60">· {currentTime}</span>}

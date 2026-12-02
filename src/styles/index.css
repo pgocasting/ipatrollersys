@@ -256,3 +256,272 @@ select[data-slot="input"]:-webkit-autofill:focus {
   -webkit-text-fill-color: #000 !important;
   caret-color: #000 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+ *  MOBILE (phones) — applies to every page
+ * ═══════════════════════════════════════════════════════════ */
+@media (max-width: 639px) {
+  /* Inputs at 16px so iPhones don't zoom in when a field is tapped */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Popups open as a bottom sheet (like a phone app): full width, attached to the
+     bottom of the screen, rounded top, never taller than the visible screen */
+  [data-slot="dialog-content"]:not([data-fullscreen]) {
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 2.5rem) !important;
+    border-radius: 1.75rem 1.75rem 0 0 !important;
+    box-shadow: 0 -12px 40px -12px rgb(15 23 42 / 0.25) !important;
+    border-bottom-width: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: ipatroller-sheet-up 0.22s ease-out !important;
+  }
+  /* Grab handle on top of every sheet */
+  [data-slot="dialog-content"]:not([data-fullscreen])::before {
+    content: "";
+    position: absolute;
+    top: 0.4rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin-left: -1.25rem;
+    border-radius: 9999px;
+    background: #cbd5e1;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Toasts stay clear of the bottom bar */
+  [data-sonner-toaster] {
+    left: 0.5rem !important;
+    right: 0.5rem !important;
+    width: auto !important;
+  }
+
+  /* Footer buttons in popups: full width, stacked, easy to tap */
+  [data-slot="dialog-footer"] {
+    flex-wrap: wrap;
+  }
+  [data-slot="dialog-footer"] > button {
+    flex: 1 1 auto;
+  }
+
+  /* Tables scroll sideways inside their box (never the whole page) */
+  [data-slot="table-container"] {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Dropdown menus never wider than the screen */
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"] {
+    max-width: calc(100vw - 1rem);
+  }
+}
+
+/* Uses the separate "translate" property: "transform" is locked to none on sheets */
+@keyframes ipatroller-sheet-up {
+  from { translate: 0 100%; }
+  to { translate: 0 0; }
+}
+
+/* The page itself never scrolls sideways */
+html, body, #root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* ═══════════════════════════════════════════════════════════
+ *  MODERN STYLE (whole system) — bold gradient page header, pill
+ *  buttons, filled fields, borderless floating cards, segmented
+ *  tabs, blurred popups. Phone-only tweaks are in the media
+ *  query at the end of this block.
+ * ═══════════════════════════════════════════════════════════ */
+  /* Soft blue-grey app background so white cards float */
+  :root:not(.dark) {
+    --canvas: #eef2f9;
+  }
+  body {
+    letter-spacing: -0.005em;
+  }
+
+  /* ── Page header: blue gradient hero with rounded bottom ── */
+  [data-slot="page-header"] {
+    background: linear-gradient(140deg, #1e40af 0%, #2563eb 48%, #4f46e5 100%) !important;
+    border-bottom: 0 !important;
+    border-radius: 0 0 1.75rem 1.75rem;
+    box-shadow: 0 14px 32px -18px rgb(37 99 235 / 0.75);
+    color: #fff;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  [data-slot="page-header"] h1 {
+    color: #fff !important;
+    letter-spacing: -0.02em;
+  }
+  /* Secondary text in the header (not inside buttons / pickers) */
+  [data-slot="page-header"] :is(p, .text-muted-foreground, .text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-slate-900, .text-primary):not([data-slot="button"], [data-slot="button"] *, [data-slot="select-trigger"], [data-slot="select-trigger"] *, select, select *, [data-slot="tabs-trigger"], [data-slot="tabs-trigger"] *, [data-slot="badge"], [data-slot="badge"] *) {
+    color: rgb(255 255 255 / 0.8) !important;
+  }
+  /* Badges in the header: frosted glass */
+  [data-slot="page-header"] [data-slot="badge"] {
+    background: rgb(255 255 255 / 0.16) !important;
+    color: #fff !important;
+    border-color: rgb(255 255 255 / 0.22) !important;
+  }
+  [data-slot="page-header"] [data-slot="badge"] * {
+    color: inherit !important;
+  }
+  /* White chips/boxes in the header (dates, municipality…) become glass so white text stays readable */
+  [data-slot="page-header"] :is(.bg-white, .bg-slate-50):not([data-slot="button"]):not(select):not([data-slot="select-trigger"]):not([data-slot="tabs-trigger"]) {
+    background: rgb(255 255 255 / 0.16) !important;
+    border-color: rgb(255 255 255 / 0.22) !important;
+  }
+
+  /* Buttons in the header: glass; the main (solid) one becomes white */
+  [data-slot="page-header"] [data-slot="button"]:not(.bg-primary) {
+    background: rgb(255 255 255 / 0.16) !important;
+    color: #fff !important;
+    border-color: rgb(255 255 255 / 0.24) !important;
+    box-shadow: none !important;
+  }
+  [data-slot="page-header"] [data-slot="button"].bg-primary {
+    background: #fff !important;
+    color: #1d4ed8 !important;
+    box-shadow: 0 8px 18px -8px rgb(15 23 42 / 0.45) !important;
+  }
+  /* Tabs in the header: glass track, white active pill */
+  [data-slot="page-header"] [data-slot="tabs-list"] {
+    background: rgb(255 255 255 / 0.16) !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"] {
+    color: rgb(255 255 255 / 0.85) !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"][data-state="active"] {
+    background: #fff !important;
+    color: #1d4ed8 !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"][data-state="active"] *:not([class*="bg-"]) {
+    color: inherit !important;
+  }
+  /* Count chips inside header tabs */
+  [data-slot="page-header"] [data-slot="tabs-trigger"]:not([data-state="active"]) [class*="bg-slate-200"] {
+    background: rgb(255 255 255 / 0.2) !important;
+    color: #fff !important;
+  }
+
+  /* ── Cards: borderless, very round, soft floating shadow ── */
+  [data-slot="card"] {
+    border-radius: 1.5rem !important;
+    border-color: transparent !important;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 28px -14px rgb(15 23 42 / 0.18) !important;
+  }
+
+  /* ── Buttons: pills with a gentle press ── */
+  [data-slot="button"] {
+    border-radius: 9999px !important;
+    font-weight: 600;
+    transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-slot="button"]:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  [data-slot="button"].bg-primary {
+    background-image: linear-gradient(135deg, #2563eb, #4f46e5);
+    box-shadow: 0 8px 20px -8px rgb(37 99 235 / 0.6);
+  }
+
+  /* ── Fields: filled grey, no hard border (warning borders are kept) ── */
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select):not([class*="border-amber"]):not([class*="border-red"]):not([class*="border-rose"]) {
+    background-color: #f1f5f9 !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select) {
+    border-radius: 1rem !important;
+  }
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select):focus-visible {
+    background-color: #fff !important;
+    border-color: #93c5fd !important;
+    box-shadow: 0 0 0 4px rgb(37 99 235 / 0.14) !important;
+  }
+
+  /* ── Badges & progress: pills ── */
+  [data-slot="badge"],
+  [data-slot="progress"],
+  [data-slot="progress-indicator"] {
+    border-radius: 9999px;
+  }
+
+  /* ── Tabs (outside the header): segmented control ── */
+  [data-slot="tabs-list"] {
+    border-radius: 9999px;
+    background-color: rgb(15 23 42 / 0.06);
+    padding: 0.25rem;
+  }
+  [data-slot="tabs-trigger"] {
+    border-radius: 9999px;
+  }
+  [data-slot="tabs-trigger"][data-state="active"] {
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 6px 14px -6px rgb(15 23 42 / 0.22);
+  }
+
+  /* ── Menus & pickers: floating rounded panels ── */
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"] {
+    border-radius: 1.25rem !important;
+    border-color: transparent !important;
+    box-shadow: 0 20px 48px -14px rgb(15 23 42 / 0.35) !important;
+    padding: 0.375rem;
+  }
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"] {
+    min-height: 2.75rem;
+    border-radius: 0.875rem;
+  }
+
+  /* ── Popups: blurred backdrop, very round sheet ── */
+  [data-slot="dialog-overlay"],
+  [data-slot="sheet-overlay"] {
+    background-color: rgb(15 23 42 / 0.45) !important;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Side menu (opened from "Menu"): rounded edge */
+  [data-slot="sheet-content"] {
+    border-top-right-radius: 1.75rem;
+    border-bottom-right-radius: 1.75rem;
+    overflow: hidden;
+  }
+
+/* Phone-only parts of the modern style */
+@media (max-width: 767px) {
+  [data-slot="page-header"] h1 {
+    font-size: 1.625rem;
+  }
+  [data-slot="dialog-content"]:not([data-fullscreen]) {
+    border-radius: 2rem 2rem 0 0 !important;
+  }
+}
+
+/* Larger screens: header sits as a rounded banner; popups are rounder */
+@media (min-width: 768px) {
+  [data-slot="page-header"] {
+    border-radius: 0 0 2rem 2rem;
+  }
+  [data-slot="dialog-content"]:not([data-fullscreen]) {
+    border-radius: 1.75rem !important;
+    border-color: transparent !important;
+    box-shadow: 0 30px 80px -20px rgb(15 23 42 / 0.45) !important;
+  }
+}

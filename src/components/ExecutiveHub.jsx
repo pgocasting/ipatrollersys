@@ -36,6 +36,7 @@ import {
   FileText,
   Layers,
   Map as MapIcon,
+  ChevronRight,
 } from 'lucide-react';
 
 const DISTRICT_OPTIONS = [
@@ -67,6 +68,71 @@ function OpenPageButton({ onNavigate, page, label }) {
     <Button onClick={() => onNavigate(page)} className="h-10 shrink-0 gap-1.5">
       {label}
       <ExternalLink className="size-3.5" />
+    </Button>
+  );
+}
+
+/* ─────────────── Phone-only helpers (below md) ─────────────── */
+
+// Compact 2-column KPI tiles
+function PhoneKpiTiles({ id, items }) {
+  return (
+    <div id={id} className="grid grid-cols-2 gap-2.5 md:hidden">
+      {items.map(({ label, value, suffix, hint, icon: Icon, tone: toneName = 'blue', onClick }) => {
+        const t = tone(toneName);
+        const Comp = onClick ? 'button' : 'div';
+        return (
+          <Comp
+            key={label}
+            type={onClick ? 'button' : undefined}
+            onClick={onClick}
+            className={cn(
+              'flex min-h-[5.25rem] min-w-0 flex-col justify-between gap-1.5 rounded-2xl border bg-white p-3 text-left shadow-card',
+              onClick && 'transition-transform active:scale-[0.98]'
+            )}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+              {Icon && (
+                <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset', t.icon)}>
+                  <Icon className="size-3.5" />
+                </span>
+              )}
+            </span>
+            <span className="block truncate text-xl font-bold leading-tight tracking-tight text-slate-900 tabular-nums">
+              {value}
+              {suffix && <span className="ml-0.5 text-sm font-medium text-slate-400">{suffix}</span>}
+            </span>
+            {hint && <span className={cn('block truncate text-xs font-medium', t.text)}>{hint}</span>}
+          </Comp>
+        );
+      })}
+    </div>
+  );
+}
+
+// Sticky search + filter chips
+function PhoneFilterBar({ id, search, onSearch, placeholder, options, value, onChange }) {
+  return (
+    <div id={id} className="sticky top-0 z-20 -mx-4 -mt-3 space-y-2 border-b bg-canvas/95 px-4 pb-2.5 pt-3 backdrop-blur md:hidden">
+      <SearchInput value={search} onChange={onSearch} placeholder={placeholder} />
+      <FilterChips
+        options={options}
+        value={value}
+        onChange={onChange}
+        className="flex w-full [&>button]:min-h-9 [&>button]:flex-1 [&>button]:text-[13px]"
+      />
+    </div>
+  );
+}
+
+// Full-width "open full page" button
+function PhoneOpenPageButton({ onNavigate, page, label }) {
+  if (!onNavigate) return null;
+  return (
+    <Button variant="outline" onClick={() => onNavigate(page)} className="h-11 w-full gap-1.5 bg-white text-[15px] md:hidden">
+      {label}
+      <ExternalLink className="size-4" />
     </Button>
   );
 }
@@ -186,41 +252,52 @@ export default function ExecutiveHub({
   ];
 
   return (
-    <div className="w-full pb-12">
+    <div className="w-full pb-4 md:pb-12">
       {/* ═══════════════ TAB 1: OVERVIEW ═══════════════ */}
       {activeTab === 'overview' && (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6">
           {/* Hero */}
           <Card className="relative gap-0 overflow-hidden border-0 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 py-0 text-white shadow-elevated">
             <div className="pointer-events-none absolute -right-16 -top-16 size-72 rounded-full bg-blue-500/15 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-20 left-1/3 size-64 rounded-full bg-indigo-500/10 blur-3xl" />
-            <CardContent className="relative flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+            <CardContent className="relative flex flex-col gap-4 p-4 sm:p-8 md:gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-2">
-                <Badge variant="outline" className="border-white/15 bg-white/10 text-blue-100">
+                <Badge variant="outline" className="hidden border-white/15 bg-white/10 text-blue-100 md:inline-flex">
                   <MapIcon className="size-3" /> 1Bataan Peninsula · {currentMonthYearLabel}
                 </Badge>
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Provincial operations at a glance</h2>
-                <p className="text-sm leading-relaxed text-slate-300">
+                <h2 className="text-lg font-bold tracking-tight sm:text-3xl">Provincial operations at a glance</h2>
+                <p className="hidden text-sm leading-relaxed text-slate-300 md:block">
                   Daily municipal patrols, barangay weekly reports and public-safety incidents in one view.
                 </p>
               </div>
-              <div className="grid w-full grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/5 py-4 backdrop-blur lg:w-auto">
+              <div className="grid w-full grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/5 py-3 backdrop-blur md:py-4 lg:w-auto">
                 {[
                   { v: activeCount, l: 'Active munis', c: 'text-emerald-400' },
                   { v: yesterdayPatrolTotal, l: 'Patrols yesterday', c: 'text-blue-300' },
                   { v: incidentsCount, l: 'Incidents', c: 'text-rose-300' },
                 ].map((s) => (
                   <div key={s.l} className="px-2 text-center sm:px-5">
-                    <p className={cn('text-2xl font-bold tabular-nums', s.c)}>{s.v}</p>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-400">{s.l}</p>
+                    <p className={cn('text-xl font-bold tabular-nums md:text-2xl', s.c)}>{s.v}</p>
+                    <p className="mt-0.5 text-xs font-medium leading-tight text-slate-400 md:text-[11px]">{s.l}</p>
                   </div>
                 ))}
               </div>
             </CardContent>
           </Card>
 
+          {/* KPIs: phone tiles */}
+          <PhoneKpiTiles
+            id="dash-phone-overview-kpis"
+            items={[
+              { label: 'Patrol compliance', value: activeCount, suffix: `/${totalMunicipalities || 12}`, hint: `${activePercentage ? activePercentage.toFixed(0) : 0}% active`, icon: Car, tone: 'emerald', onClick: () => setActiveTab('ipatroller') },
+              { label: 'Patrols yesterday', value: yesterdayPatrolTotal.toLocaleString(), hint: 'Target: 168', icon: Shield, tone: 'blue', onClick: () => setActiveTab('ipatroller') },
+              { label: 'CC reports', value: commandCenterData.totalReports ? commandCenterData.totalReports.toLocaleString() : '0', hint: `${commandCenterData.barangays.length} barangays`, icon: Building2, tone: 'violet', onClick: () => setActiveTab('commandcenter') },
+              { label: 'Incidents', value: incidentsCount, hint: `${severityCount('High')} high priority`, icon: AlertTriangle, tone: 'rose', onClick: () => setActiveTab('incidents') },
+            ]}
+          />
+
           {/* KPIs */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid xl:grid-cols-4">
             <StatCard
               label="Patrol compliance"
               value={activeCount}
@@ -260,8 +337,47 @@ export default function ExecutiveHub({
             />
           </div>
 
+          {/* Modules: phone list */}
+          <Card id="dash-phone-modules" className="gap-0 overflow-hidden py-0 md:hidden">
+            <ul className="divide-y">
+              {modules.map((m) => {
+                const t = tone(m.tone);
+                const Icon = m.icon;
+                return (
+                  <li key={m.key} className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(m.key)}
+                      className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors active:bg-slate-50"
+                    >
+                      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset', t.icon)}>
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-slate-900">{m.title}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">{m.cta}</span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-slate-400" />
+                    </button>
+                    {onNavigate && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onNavigate(m.key)}
+                        aria-label={`Open ${m.title} page`}
+                        className="mr-2 size-10 shrink-0 text-slate-400 hover:text-slate-900"
+                      >
+                        <ExternalLink className="size-4" />
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+
           {/* Modules */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="hidden grid-cols-1 gap-4 md:grid md:grid-cols-3">
             {modules.map((m) => {
               const t = tone(m.tone);
               const Icon = m.icon;
@@ -300,9 +416,9 @@ export default function ExecutiveHub({
           </div>
 
           {/* District performance + Top concerns */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
+          <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+            <Card className="gap-4 py-4 md:gap-6 md:py-6">
+              <CardHeader className="px-4 md:px-6">
                 <SectionTitle
                   icon={MapPin}
                   tone="emerald"
@@ -311,18 +427,18 @@ export default function ExecutiveHub({
                   action={<LinkButton onClick={() => setActiveTab('ipatroller')}>Details</LinkButton>}
                 />
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-3 px-4 md:px-6">
                 {districtStats.length === 0 && <EmptyState icon={MapPin} title="No district data yet" />}
                 {districtStats.map((dist, idx) => (
-                  <div key={idx} className="rounded-xl border bg-slate-50/60 p-4">
+                  <div key={idx} className="rounded-xl border bg-slate-50/60 p-3.5 md:p-4">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-slate-800">{dist.name}</span>
-                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                      <span className="text-[13px] font-medium text-muted-foreground tabular-nums md:text-xs">
                         {dist.active}/{dist.total} active · {dist.percentage}%
                       </span>
                     </div>
                     <Progress value={(dist.active / (dist.total || 4)) * 100} indicatorClassName="bg-emerald-500" />
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground md:text-[11px]">
                       <Dot tone="emerald">{dist.active} active (≥14)</Dot>
                       <Dot tone="amber">{dist.warning || 0} warning (13)</Dot>
                       <Dot tone="rose">{dist.inactive || 0} inactive (≤12)</Dot>
@@ -332,8 +448,8 @@ export default function ExecutiveHub({
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
+            <Card className="gap-4 py-4 md:gap-6 md:py-6">
+              <CardHeader className="px-4 md:px-6">
                 <SectionTitle
                   icon={Activity}
                   tone="violet"
@@ -342,7 +458,7 @@ export default function ExecutiveHub({
                   action={<LinkButton onClick={() => setActiveTab('commandcenter')}>All concerns</LinkButton>}
                 />
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 px-4 md:px-6">
                 {topConcerns.length === 0 && <EmptyState icon={Activity} title="No concerns reported yet" />}
                 {topConcerns.map((concern, idx) => (
                   <div key={idx} className="space-y-1.5">
@@ -364,8 +480,17 @@ export default function ExecutiveHub({
 
       {/* ═══════════════ TAB 2: I-PATROLLER ═══════════════ */}
       {activeTab === 'ipatroller' && (
-        <div className="space-y-6">
-          <Toolbar>
+        <div className="space-y-4 md:space-y-6">
+          <PhoneFilterBar
+            id="dash-phone-patrol-filters"
+            search={ipatrollerSearch}
+            onSearch={setIpatrollerSearch}
+            placeholder="Search municipality…"
+            options={DISTRICT_OPTIONS}
+            value={ipatrollerDistrictFilter}
+            onChange={setIpatrollerDistrictFilter}
+          />
+          <Toolbar className="hidden md:flex">
             <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
               <SearchInput
                 value={ipatrollerSearch}
@@ -378,7 +503,17 @@ export default function ExecutiveHub({
             <OpenPageButton onNavigate={onNavigate} page="ipatroller" label="Full I-Patroller page" />
           </Toolbar>
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <PhoneKpiTiles
+            id="dash-phone-patrol-kpis"
+            items={[
+              { label: 'Active (≥14)', value: activeCount, hint: 'Target achieved', icon: CheckCircle2, tone: 'emerald' },
+              { label: 'Warning (13)', value: warningCount, hint: 'Near target', icon: AlertTriangle, tone: 'amber' },
+              { label: 'Inactive (≤12)', value: inactiveCount, hint: 'Follow-up', icon: XCircle, tone: 'rose' },
+              { label: 'Patrols yesterday', value: yesterdayPatrolTotal, hint: 'Province-wide', icon: Car, tone: 'blue' },
+            ]}
+          />
+
+          <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-4">
             <StatCard label="Active (≥14)" value={activeCount} hint="Standard target achieved" icon={CheckCircle2} tone="emerald" />
             <StatCard label="Warning (13)" value={warningCount} hint="Near target threshold" icon={AlertTriangle} tone="amber" />
             <StatCard label="Inactive (≤12)" value={inactiveCount} hint="Follow-up required" icon={XCircle} tone="rose" />
@@ -386,7 +521,7 @@ export default function ExecutiveHub({
           </div>
 
           <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="border-b py-5">
+            <CardHeader className="border-b px-4 py-4 md:px-6 md:py-5">
               <CardTitle>Municipalities performance registry</CardTitle>
               <CardDescription>
                 Patrols on {refDate.toDateString()} vs provincial benchmark (14 patrols/day)
@@ -396,6 +531,38 @@ export default function ExecutiveHub({
               </CardAction>
             </CardHeader>
             <CardContent className="p-0">
+              <ul id="dash-phone-patrol-list" className="divide-y md:hidden">
+                {filteredPatrolData.length === 0 && (
+                  <li>
+                    <EmptyState icon={Car} title="No municipalities match" description="Try another search or district filter." />
+                  </li>
+                )}
+                {filteredPatrolData.map((item, idx) => {
+                  const yesterdayPatrols = getDayCount(item);
+                  const status = getPatrolStatus(yesterdayPatrols, DAILY_ACTIVE_COUNT, DAILY_WARNING_COUNT);
+                  const totalMonthly = item.data ? item.data.reduce((acc, v) => acc + (Number(v) || 0), 0) : 0;
+                  const progressPercent = Math.min(Math.round((yesterdayPatrols / 14) * 100), 100);
+
+                  return (
+                    <li key={idx} className="space-y-2 px-4 py-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-[15px] font-semibold text-slate-900">{item.municipality}</p>
+                          <p className="truncate text-[13px] text-muted-foreground">
+                            {item.district} · {totalMonthly.toLocaleString()} this month
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className={cn('text-xl font-bold tabular-nums', tone(status.tone).text)}>{yesterdayPatrols}</span>
+                          <ToneBadge tone={status.tone} icon={status.icon}>{status.label}</ToneBadge>
+                        </div>
+                      </div>
+                      <Progress value={progressPercent} indicatorClassName={tone(status.tone).bar} className="h-1.5" />
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -455,6 +622,7 @@ export default function ExecutiveHub({
                   })}
                 </TableBody>
               </Table>
+              </div>
             </CardContent>
           </Card>
 
@@ -465,24 +633,24 @@ export default function ExecutiveHub({
 
               return (
                 <Card key={idx} className="gap-4">
-                  <CardHeader className="border-b pb-4">
-                    <CardTitle className="text-sm">{distName}</CardTitle>
+                  <CardHeader className="border-b px-4 pb-4 md:px-6">
+                    <CardTitle className="text-[15px] md:text-sm">{distName}</CardTitle>
                     <CardAction>
                       <ToneBadge tone="blue">{activeMunis.length}/{munis.length} active</ToneBadge>
                     </CardAction>
                   </CardHeader>
-                  <CardContent className="space-y-1.5">
+                  <CardContent className="space-y-1.5 px-4 md:px-6">
                     {munis.map((muniName, mIdx) => {
                       const item = ipatrollerPatrolData.find(d => d.municipality === muniName && d.district === distName);
                       const count = getDayCount(item);
                       const status = getPatrolStatus(count, DAILY_ACTIVE_COUNT, DAILY_WARNING_COUNT);
 
                       return (
-                        <div key={mIdx} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                        <div key={mIdx} className="flex min-h-11 items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[15px] md:min-h-0 md:text-sm">
                           <span className="font-medium text-slate-700">{muniName}</span>
                           <span className="flex items-center gap-2">
                             <span className="font-semibold tabular-nums text-slate-900">{count}</span>
-                            <span className="text-xs text-muted-foreground">patrols</span>
+                            <span className="text-[13px] text-muted-foreground md:text-xs">patrols</span>
                             <span className={cn('size-2 rounded-full', tone(status.tone).bar)} title={status.label} />
                           </span>
                         </div>
@@ -503,13 +671,24 @@ export default function ExecutiveHub({
               <p className="text-blue-800"><span className="font-semibold text-rose-700">Inactive (0–12 or no entry):</span> under target; requires follow-up.</p>
             </div>
           </div>
+
+          <PhoneOpenPageButton onNavigate={onNavigate} page="ipatroller" label="Open full I-Patroller page" />
         </div>
       )}
 
       {/* ═══════════════ TAB 3: COMMAND CENTER ═══════════════ */}
       {activeTab === 'commandcenter' && (
-        <div className="space-y-6">
-          <Toolbar>
+        <div className="space-y-4 md:space-y-6">
+          <PhoneFilterBar
+            id="dash-phone-command-filters"
+            search={commandCenterSearch}
+            onSearch={setCommandCenterSearch}
+            placeholder="Search barangay or municipality…"
+            options={DISTRICT_OPTIONS}
+            value={commandCenterDistrictFilter}
+            onChange={setCommandCenterDistrictFilter}
+          />
+          <Toolbar className="hidden md:flex">
             <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
               <SearchInput
                 value={commandCenterSearch}
@@ -522,31 +701,41 @@ export default function ExecutiveHub({
             <OpenPageButton onNavigate={onNavigate} page="commandcenter" label="Full Command Center page" />
           </Toolbar>
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <PhoneKpiTiles
+            id="dash-phone-command-kpis"
+            items={[
+              { label: 'Total reports', value: commandCenterData.totalReports ? commandCenterData.totalReports.toLocaleString() : '0', hint: 'Weekly entries', icon: FileText, tone: 'violet' },
+              { label: 'Barangays', value: commandCenterData.barangays.length, hint: 'Registered', icon: MapPin, tone: 'blue' },
+              { label: 'Concern types', value: commandCenterData.concernTypes.length, hint: 'Categories', icon: Layers, tone: 'emerald' },
+              { label: 'Coverage', value: <span className="text-base">{userMunicipality || 'All municipalities'}</span>, hint: 'Jurisdiction', icon: MapIcon, tone: 'slate' },
+            ]}
+          />
+
+          <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-4">
             <StatCard label="Total reports" value={commandCenterData.totalReports ? commandCenterData.totalReports.toLocaleString() : '0'} hint="Weekly report entries" icon={FileText} tone="violet" />
             <StatCard label="Registered barangays" value={commandCenterData.barangays.length} hint="Coverage across Bataan" icon={MapPin} tone="blue" />
             <StatCard label="Concern types" value={commandCenterData.concernTypes.length} hint="Classified categories" icon={Layers} tone="emerald" />
-            <StatCard label="Coverage" value={<span className="text-lg sm:text-xl">{userMunicipality || 'All municipalities'}</span>} hint="Jurisdiction" icon={MapIcon} tone="slate" />
+            <StatCard label="Coverage" value={<span className="block text-base leading-tight sm:text-xl">{userMunicipality || 'All municipalities'}</span>} hint="Jurisdiction" icon={MapIcon} tone="slate" />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
             <Card className="gap-0 overflow-hidden py-0">
-              <CardHeader className="border-b py-5">
+              <CardHeader className="border-b px-4 py-4 md:px-6 md:py-5">
                 <CardTitle>Barangays registry</CardTitle>
                 <CardDescription>Report counts and latest activity</CardDescription>
                 <CardAction><Badge variant="secondary">{commandCenterData.barangays.length} barangays</Badge></CardAction>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="max-h-[500px] divide-y overflow-y-auto">
+                <div className="max-h-[60vh] divide-y overflow-y-auto md:max-h-[500px]">
                   {filteredBarangays.length === 0 && <EmptyState icon={MapPin} title="No barangays match" />}
                   {filteredBarangays.map((barangay, bIdx) => (
-                    <div key={bIdx} className="flex items-center justify-between gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50">
+                    <div key={bIdx} className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors sm:px-6 hover:bg-slate-50">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-2 truncate text-sm font-semibold text-slate-900">
+                        <p className="flex items-center gap-2 truncate text-[15px] font-semibold text-slate-900 md:text-sm">
                           <MapPin className="size-3.5 shrink-0 text-primary" />
                           {barangay.name || barangay.barangay}
                         </p>
-                        <p className="ml-5.5 mt-0.5 text-xs text-muted-foreground">
+                        <p className="ml-5.5 mt-0.5 text-[13px] text-muted-foreground md:text-xs">
                           {barangay.municipality} · {barangay.district}
                         </p>
                       </div>
@@ -554,7 +743,7 @@ export default function ExecutiveHub({
                         <Badge variant={barangay.reports > 0 ? 'default' : 'secondary'}>
                           {barangay.reports} {barangay.reports === 1 ? 'report' : 'reports'}
                         </Badge>
-                        <span className="text-[10px] text-muted-foreground">Last: {barangay.lastReport}</span>
+                        <span className="text-xs text-muted-foreground md:text-[10px]">Last: {barangay.lastReport}</span>
                       </div>
                     </div>
                   ))}
@@ -563,13 +752,13 @@ export default function ExecutiveHub({
             </Card>
 
             <Card className="gap-0 overflow-hidden py-0">
-              <CardHeader className="border-b py-5">
+              <CardHeader className="border-b px-4 py-4 md:px-6 md:py-5">
                 <CardTitle>Concern types ranking</CardTitle>
                 <CardDescription>How often each concern is reported</CardDescription>
                 <CardAction><Badge variant="secondary">{commandCenterData.concernTypes.length} types</Badge></CardAction>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="max-h-[500px] space-y-4 overflow-y-auto p-6">
+                <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4 md:max-h-[500px] md:p-6">
                   {commandCenterData.concernTypes.length === 0 && <EmptyState icon={Layers} title="No concern types yet" />}
                   {commandCenterData.concernTypes.map((concern, cIdx) => (
                     <div key={cIdx} className="space-y-1.5">
@@ -587,13 +776,24 @@ export default function ExecutiveHub({
               </CardContent>
             </Card>
           </div>
+
+          <PhoneOpenPageButton onNavigate={onNavigate} page="commandcenter" label="Open full Command Center page" />
         </div>
       )}
 
       {/* ═══════════════ TAB 4: INCIDENTS ═══════════════ */}
       {activeTab === 'incidents' && (
-        <div className="space-y-6">
-          <Toolbar>
+        <div className="space-y-4 md:space-y-6">
+          <PhoneFilterBar
+            id="dash-phone-incident-filters"
+            search={incidentsSearch}
+            onSearch={setIncidentsSearch}
+            placeholder="Search type, location…"
+            options={SEVERITY_OPTIONS}
+            value={incidentsSeverityFilter}
+            onChange={setIncidentsSeverityFilter}
+          />
+          <Toolbar className="hidden md:flex">
             <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
               <SearchInput
                 value={incidentsSearch}
@@ -606,24 +806,34 @@ export default function ExecutiveHub({
             <OpenPageButton onNavigate={onNavigate} page="incidents" label="Full Incidents page" />
           </Toolbar>
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <PhoneKpiTiles
+            id="dash-phone-incident-kpis"
+            items={[
+              { label: 'Total incidents', value: incidentsCount, hint: currentMonthYearLabel, icon: AlertTriangle, tone: 'rose' },
+              { label: 'High priority', value: severityCount('High'), hint: 'Critical', icon: XCircle, tone: 'rose' },
+              { label: 'Medium priority', value: severityCount('Medium'), hint: 'Standard', icon: AlertTriangle, tone: 'amber' },
+              { label: 'Low priority', value: severityCount('Low'), hint: 'Routine', icon: Info, tone: 'blue' },
+            ]}
+          />
+
+          <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-4">
             <StatCard label="Total incidents" value={incidentsCount} hint={currentMonthYearLabel} icon={AlertTriangle} tone="rose" />
             <StatCard label="High priority" value={severityCount('High')} hint="Critical response" icon={XCircle} tone="rose" />
             <StatCard label="Medium priority" value={severityCount('Medium')} hint="Standard response" icon={AlertTriangle} tone="amber" />
             <StatCard label="Low priority" value={severityCount('Low')} hint="Advisory / routine" icon={Info} tone="blue" />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
             <Card className="gap-0 overflow-hidden py-0">
-              <CardHeader className="border-b py-5">
+              <CardHeader className="border-b px-4 py-4 md:px-6 md:py-5">
                 <CardTitle>Incident types</CardTitle>
                 <CardDescription>Distribution by classification</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="max-h-[520px] divide-y overflow-y-auto">
+                <div className="max-h-[60vh] divide-y overflow-y-auto md:max-h-[520px]">
                   {(!incidentBreakdown.types || incidentBreakdown.types.length === 0) && <EmptyState icon={Layers} title="No incident types yet" />}
                   {incidentBreakdown.types?.map((type, tIdx) => (
-                    <div key={tIdx} className="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+                    <div key={tIdx} className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-[15px] sm:px-6 md:min-h-0 md:text-sm">
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span className="size-2 shrink-0 rounded-full bg-rose-500" />
                         <span className="truncate font-medium text-slate-700">{type.name}</span>
@@ -636,7 +846,7 @@ export default function ExecutiveHub({
             </Card>
 
             <Card className="gap-0 overflow-hidden py-0 lg:col-span-2">
-              <CardHeader className="border-b py-5">
+              <CardHeader className="border-b px-4 py-4 md:px-6 md:py-5">
                 <CardTitle>Recent incident reports</CardTitle>
                 <CardDescription>Latest 30 matching reports</CardDescription>
                 <CardAction>
@@ -644,7 +854,7 @@ export default function ExecutiveHub({
                 </CardAction>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="max-h-[520px] divide-y overflow-y-auto">
+                <div className="max-h-[60vh] divide-y overflow-y-auto md:max-h-[520px]">
                   {filteredIncidents.length === 0 && (
                     <EmptyState
                       icon={AlertTriangle}
@@ -657,14 +867,14 @@ export default function ExecutiveHub({
                     const incDate = rawDate ? new Date(rawDate.toDate ? rawDate.toDate() : rawDate) : null;
 
                     return (
-                      <div key={incIdx} className="space-y-1.5 px-6 py-4 transition-colors hover:bg-slate-50">
+                      <div key={incIdx} className="space-y-1.5 px-4 py-3.5 transition-colors hover:bg-slate-50 md:px-6 md:py-4">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{incident.incidentType || 'General Incident'}</span>
+                          <span className="text-[15px] font-semibold text-slate-900 md:text-sm">{incident.incidentType || 'General Incident'}</span>
                           <ToneBadge tone={getSeverityTone(incident.priority || 'Medium')}>{incident.priority || 'Medium'}</ToneBadge>
                           {incident.status && <Badge variant="secondary" className="font-medium">{incident.status}</Badge>}
                         </div>
                         <p className="line-clamp-2 text-sm text-muted-foreground">{incident.description || 'No description recorded'}</p>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[13px] text-slate-500 md:text-xs md:text-slate-400">
                           <span className="flex items-center gap-1">
                             <MapPin className="size-3" />
                             {incident.location ? `${incident.location}, ` : ''}{incident.municipality || 'Bataan'}
@@ -683,6 +893,8 @@ export default function ExecutiveHub({
               </CardContent>
             </Card>
           </div>
+
+          <PhoneOpenPageButton onNavigate={onNavigate} page="incidents" label="Open full Incidents page" />
         </div>
       )}
     </div>

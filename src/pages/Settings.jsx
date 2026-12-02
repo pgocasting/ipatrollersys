@@ -64,9 +64,9 @@ function AccountSummary() {
 
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <div className="h-16 bg-gradient-to-r from-blue-600 to-indigo-600" />
-      <CardContent className="-mt-8 space-y-5 p-5">
-        <div className="space-y-3">
+      <div className="h-14 bg-gradient-to-r from-blue-600 to-indigo-600 md:h-16" />
+      <CardContent className="-mt-8 space-y-4 p-4 sm:space-y-5 sm:p-5">
+        <div className="flex items-end gap-3 space-y-0 md:block md:space-y-3">
           <div className="size-16 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-sm">
             {userAvatar ? (
               <img src={userAvatar} alt="" className="size-full object-cover" />
@@ -77,20 +77,20 @@ function AccountSummary() {
             )}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-slate-900">{name}</p>
+            <p className="truncate text-[17px] font-semibold text-slate-900 md:text-base">{name}</p>
             <ToneBadge tone={isAdmin ? "blue" : "slate"} icon={BadgeCheck} className="mt-1">
               {roleLabel}
             </ToneBadge>
           </div>
         </div>
         {rows.length > 0 && (
-          <dl className="space-y-3 border-t pt-4">
+          <dl className="space-y-2.5 border-t pt-3.5 md:space-y-3 md:pt-4">
             {rows.map(({ icon: RowIcon, label, value }) => (
               <div key={label} className="flex items-start gap-3">
                 <RowIcon className="mt-0.5 size-4 shrink-0 text-slate-400" />
                 <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="break-all text-sm font-medium text-slate-800">{value}</dd>
+                  <dd className="break-all text-[15px] font-medium text-slate-800 md:text-sm">{value}</dd>
                 </div>
               </div>
             ))}
@@ -106,10 +106,10 @@ function AccountSummary() {
 function SectionCard({ icon: Icon, tone = "blue", title, description, children }) {
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="border-b px-5 py-4 [.border-b]:pb-4">
+      <CardHeader className="border-b px-4 py-4 sm:px-5 [.border-b]:pb-4">
         <SectionTitle icon={Icon} tone={tone} title={title} description={description} />
       </CardHeader>
-      <CardContent className="p-5">{children}</CardContent>
+      <CardContent className="p-4 sm:p-5">{children}</CardContent>
     </Card>
   );
 }
@@ -118,7 +118,7 @@ function PasswordInput({ id, label, value, onChange, placeholder }) {
   const [show, setShow] = useState(false);
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs font-medium text-slate-600">{label}</Label>
+      <Label htmlFor={id} className="text-[13px] font-medium text-slate-600 md:text-xs">{label}</Label>
       <div className="relative">
         <Input
           id={id}
@@ -126,14 +126,14 @@ function PasswordInput({ id, label, value, onChange, placeholder }) {
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className="h-10 pr-10"
+          className="h-11 pr-11 md:h-10 md:pr-10"
           autoComplete="off"
         />
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+          className="absolute right-0.5 top-1/2 size-10 -translate-y-1/2 text-slate-400 hover:text-slate-700 sm:right-1 sm:size-8"
           onClick={() => setShow(s => !s)}
           tabIndex={-1}
           aria-label={show ? "Hide password" : "Show password"}
@@ -263,7 +263,7 @@ function ChangePasswordForm() {
         <p className="-mt-2 text-xs font-medium text-rose-600">Passwords do not match</p>
       )}
 
-      <Button type="submit" disabled={loading} className="mt-1 w-full sm:w-auto sm:self-start">
+      <Button type="submit" disabled={loading} className="mt-1 h-11 w-full text-[15px] md:h-9 md:w-auto md:self-start md:text-sm">
         {loading ? (
           <>
             <Loader2 className="animate-spin" /> Updating…
@@ -338,8 +338,8 @@ function ProfileCustomization({ allowPhoto = true }) {
     <div className="flex flex-col gap-5">
       {allowPhoto && (<>
       <div>
-        <div className="flex items-center gap-5">
-          <div className="relative size-[90px] shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-md ring-1 ring-slate-200">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <div className="relative size-20 shrink-0 sm:size-[90px] overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-md ring-1 ring-slate-200">
             {userAvatar ? (
               <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
             ) : (
@@ -348,7 +348,7 @@ function ProfileCustomization({ allowPhoto = true }) {
             <Button
               type="button"
               size="icon-sm"
-              className="absolute bottom-0 right-0 size-7 rounded-none rounded-tl-lg shadow-sm"
+              className="absolute bottom-0 right-0 size-8 rounded-none rounded-tl-lg shadow-sm sm:size-7"
               onClick={() => fileInputRef.current?.click()}
               title="Change Photo"
               aria-label="Change photo"
@@ -364,7 +364,7 @@ function ProfileCustomization({ allowPhoto = true }) {
               type="button"
               variant="outline"
               size="sm"
-              className="mt-1 self-start"
+              className="mt-1 h-9 self-start md:h-8"
               onClick={() => fileInputRef.current?.click()}
               disabled={updating}
             >
@@ -388,17 +388,17 @@ function ProfileCustomization({ allowPhoto = true }) {
 
       <form onSubmit={handleUpdateProfile} className="flex flex-col gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor="profile-name" className="text-xs font-medium text-slate-600">Display name</Label>
+          <Label htmlFor="profile-name" className="text-[13px] font-medium text-slate-600 md:text-xs">Display name</Label>
           <Input
             id="profile-name"
             type="text"
             value={profileName}
             onChange={e => setProfileName(e.target.value)}
-            className="h-10"
+            className="h-11 md:h-10"
             placeholder="Your profile display name"
           />
         </div>
-        <Button type="submit" disabled={updating} className="w-full sm:w-auto sm:self-start">
+        <Button type="submit" disabled={updating} className="h-11 w-full text-[15px] md:h-9 md:w-auto md:self-start md:text-sm">
           {updating ? <Loader2 className="animate-spin" /> : <Check />}
           {updating ? 'Saving…' : 'Save name'}
         </Button>
@@ -425,7 +425,7 @@ export default function Settings({ onLogout, onNavigate, currentPage }) {
             ? "Your display name and password."
             : "Manage your preferences and account security."}
           actions={isCommandCenterUser && onNavigate ? (
-            <Button variant="outline" onClick={() => onNavigate('commandcenter')}>
+            <Button variant="outline" className="h-11 w-full md:h-9 md:w-auto" onClick={() => onNavigate('commandcenter')}>
               <ArrowLeft />
               Back to Command Center
             </Button>
@@ -433,15 +433,16 @@ export default function Settings({ onLogout, onNavigate, currentPage }) {
         />
 
         {/* Body */}
-        <PageBody>
-          <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[320px_1fr]">
+        <PageBody className="py-4 md:py-6">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[320px_1fr]">
             {/* ── Account summary ─────────────────────── */}
             <div className="lg:sticky lg:top-0">
               <AccountSummary />
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
               {/* ── Profile ─────────────────────── */}
+              <p className="-mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500 md:hidden">Account</p>
               <SectionCard
                 icon={UserIcon}
                 tone="emerald"
@@ -452,6 +453,9 @@ export default function Settings({ onLogout, onNavigate, currentPage }) {
               </SectionCard>
 
               {/* ── Change Password (admin, ipatroller and command-center) ───────────────────── */}
+              {canChangePassword && (
+                <p className="-mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500 md:hidden">Security</p>
+              )}
               {canChangePassword && (
                 <SectionCard
                   icon={Lock}

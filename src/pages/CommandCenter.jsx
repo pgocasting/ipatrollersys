@@ -48,7 +48,8 @@ import {
   NotebookPen,
 Trophy,
 CalendarDays,
-Wrench
+Wrench,
+MoreHorizontal
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
@@ -281,6 +282,7 @@ export default function CommandCenter({ onLogout, onNavigate, currentPage }) {
   const weeklyReportDataRef = useRef({}); // Ref to always have latest state
   const [dataVersion, setDataVersion] = useState(0); // Force re-render trigger
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false); // Track if user is editing
+  const [phoneEntriesOnly, setPhoneEntriesOnly] = useState(false); // Phone list: hide days without entries (view only)
   const lastSaveTime = useRef(0); // Track when we last saved to prevent immediate reload
   const weeklyReportCache = useRef({});
   const lastLoadedWeeklyRef = useRef({ month: null, year: null, municipality: null });
@@ -4508,20 +4510,113 @@ Are you absolutely sure you want to proceed?`;
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader
           icon={Command}
+          className="max-md:[&>div>div:first-child]:flex-row max-md:[&>div>div:first-child]:items-center max-md:[&>div>div:first-child]:justify-between max-md:[&>div>div:first-child]:gap-2 max-md:[&>div>div:nth-child(2)]:mt-2.5 max-md:[&_h1]:text-lg max-md:[&_h1]:leading-tight"
           eyebrow={
-            <>
+            <span className="hidden md:contents">
               <ToneBadge tone="blue" icon={Shield}>Command Center</ToneBadge>
               <span className="text-xs text-muted-foreground">{selectedMonth} {selectedYear}</span>
+            </span>
+          }
+          title={
+            <>
+              Command Center
+              {/* Phones: month and municipality right under the title */}
+              <span className="mt-0.5 block truncate text-[13px] font-medium tracking-normal text-muted-foreground md:hidden">
+                {selectedMonth} {selectedYear}
+                {(activeMunicipalityTab || userMunicipality) && <> · <span className="text-slate-700">{activeMunicipalityTab || userMunicipality}</span></>}
+                {(() => {
+                  const rankInfo = activeMunicipalityTab ? getMunicipalityRank(municipalityRanks, activeMunicipalityTab) : null;
+                  return rankInfo ? <> · <span className="text-amber-700">Rank #{rankInfo.rank}</span></> : null;
+                })()}
+              </span>
             </>
           }
-          title="Command Center"
-          description={`${selectedMonth} ${selectedYear} • Command Center Dashboard`}
+          description={<span className="hidden sm:inline">{`${selectedMonth} ${selectedYear} • Command Center Dashboard`}</span>}
           actions={
             <>
+              {/* Phones: one "more" menu instead of a row of buttons */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="size-10 shrink-0 rounded-full md:hidden" aria-label="More options" title="More options">
+                    <MoreHorizontal className="size-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  {(activeMunicipalityTab || userMunicipality) && (
+                    <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+                      {activeMunicipalityTab || userMunicipality} · {getConcernTypesForMunicipality(activeMunicipalityTab || userMunicipality).length} concern types
+                    </DropdownMenuLabel>
+                  )}
+                  {activeTab === 'weekly-report' && (
+                    <DropdownMenuItem
+                      className="min-h-10"
+                      disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
+                      onSelect={() => handleSaveWeeklyReport(false)}
+                    >
+                      <Save />
+                      Save data now
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isReadOnly || isCommandUser) && (
+                    <DropdownMenuItem className="min-h-10" onSelect={() => setShowActionTakenModal(true)}>
+                      <CheckCircle className="text-emerald-600" />
+                      Action taken list ({getActionTakenCount().count})
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem className="min-h-10" onSelect={() => setShowCommandCenterHelp(true)}>
+                    <HelpCircle />
+                    Help &amp; guide
+                  </DropdownMenuItem>
+                  {isAdmin && activeTab === 'weekly-report' && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">Data tools</DropdownMenuLabel>
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={isImportingExcel || isImportingAllMonths}
+                        onSelect={() => document.getElementById('excel-file-input')?.click()}
+                      >
+                        <FileSpreadsheet className="text-emerald-600" />
+                        {importAllMonths ? 'Import all months (Excel)' : 'Import Excel'}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        role="menuitemcheckbox"
+                        aria-checked={importAllMonths}
+                        onSelect={(e) => { e.preventDefault(); setImportAllMonths(!importAllMonths); }}
+                      >
+                        <span className={cn("flex size-4 shrink-0 items-center justify-center rounded border", importAllMonths ? "border-primary bg-primary" : "border-slate-300 bg-white")}>
+                          {importAllMonths && <Check className="size-3 text-white" strokeWidth={3} />}
+                        </span>
+                        Import all months at once
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="min-h-10" disabled={isDuplicatingJan} onSelect={() => setShowDuplicateJanModal(true)}>
+                        <Copy />
+                        Duplicate month…
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-10"
+                        disabled={isSavingAllMonths || !Object.keys(allMonthsData || {}).length}
+                        onSelect={handleSaveAllMonths}
+                      >
+                        {isSavingAllMonths ? <Loader2 className="animate-spin" /> : <Save />}
+                        {isSavingAllMonths
+                          ? `Saving ${saveAllProgress.current}/${saveAllProgress.total}`
+                          : `Save all imported months (${Object.keys(allMonthsData || {}).length})`}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="min-h-10" variant="destructive" onSelect={() => setShowClearModal(true)}>
+                        <AlertTriangle />
+                        Clear data…
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
               {(activeMunicipalityTab || userMunicipality) && (
-                <div className="flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm shadow-xs">
-                  <Building2 className="size-4 text-primary" />
-                  <span className="font-semibold text-slate-800">{activeMunicipalityTab || userMunicipality}</span>
+                <div className="hidden h-9 min-w-0 max-w-full items-center gap-2 rounded-lg border bg-white px-3 text-sm shadow-xs md:flex">
+                  <Building2 className="size-4 shrink-0 text-primary" />
+                  <span className="truncate font-semibold text-slate-800">{activeMunicipalityTab || userMunicipality}</span>
                   <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
                     {(() => {
                       const currentMunicipality = activeMunicipalityTab || userMunicipality;
@@ -4562,27 +4657,30 @@ Are you absolutely sure you want to proceed?`;
                 setShowMenuDropdown(false);
               }}
             >
-              <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
-                <TabsTrigger value="weekly-report" className="flex-none gap-2 px-3 py-1.5">
+              <TabsList className="h-auto w-full max-w-full justify-start overflow-x-auto sm:w-auto">
+                <TabsTrigger value="weekly-report" className="flex-1 gap-2 px-2 py-1.5 max-sm:min-h-9 sm:flex-none sm:px-3 max-sm:[&>svg]:hidden">
                   <FileText />
-                  Weekly Report
+                  <span className="sm:hidden">Weekly</span>
+                  <span className="hidden sm:inline">Weekly Report</span>
                 </TabsTrigger>
                 {isAdmin && (
-                  <TabsTrigger value="barangays" className="flex-none gap-2 px-3 py-1.5">
+                  <TabsTrigger value="barangays" className="flex-1 gap-2 px-2 py-1.5 max-sm:min-h-9 sm:flex-none sm:px-3 max-sm:[&>svg]:hidden">
                     <Building2 />
-                    Barangay Management
+                    <span className="sm:hidden">Barangays</span>
+                    <span className="hidden sm:inline">Barangay Management</span>
                   </TabsTrigger>
                 )}
-                <TabsTrigger value="concern-types" className="flex-none gap-2 px-3 py-1.5">
+                <TabsTrigger value="concern-types" className="flex-1 gap-2 px-2 py-1.5 max-sm:min-h-9 sm:flex-none sm:px-3 max-sm:[&>svg]:hidden">
                   <AlertTriangle />
-                  Concern Types
+                  <span className="sm:hidden">Concerns</span>
+                  <span className="hidden sm:inline">Concern Types</span>
                 </TabsTrigger>
               </TabsList>
             </Tabs>
           )}
         </PageHeader>
 
-        <PageBody className={isCommandUser ? 'space-y-3 md:space-y-4' : 'space-y-4 md:space-y-6'}>
+        <PageBody className={cn(isCommandUser ? 'space-y-3 md:space-y-4' : 'space-y-4 md:space-y-6', activeTab === 'weekly-report' && 'max-md:pt-0')}>
           {/* Firestore Quota Warning Banner */}
           {isBlocked && blockedUntil && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 shadow-card">
@@ -4731,9 +4829,9 @@ Are you absolutely sure you want to proceed?`;
           }}>
             <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
               {/* Header */}
-              <DialogHeader className="border-b p-5 pr-14 text-left sm:p-6">
-                <div className="flex items-center gap-4">
-                  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+              <DialogHeader className="border-b p-5 pr-14 text-left sm:p-6 max-sm:px-4 max-sm:pb-4 max-sm:pt-7">
+                <div className="flex items-center gap-4 max-sm:gap-3">
+                  <div className="flex size-12 shrink-0 max-sm:size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
                     <HelpCircle className="size-6" />
                   </div>
                   <div>
@@ -4745,7 +4843,7 @@ Are you absolutely sure you want to proceed?`;
                 </div>
               </DialogHeader>
 
-              <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50/70 p-5 text-sm text-slate-700 sm:p-6">
+              <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50/70 p-5 text-sm text-slate-700 sm:p-6 max-sm:space-y-4 max-sm:p-4">
                 {/* The 3 things to remember */}
                 <section>
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">In short</h3>
@@ -4753,7 +4851,7 @@ Are you absolutely sure you want to proceed?`;
                     {[
                       { icon: NotebookPen, tone: 'bg-blue-50 text-blue-700 ring-blue-100', title: '1. Fill in', body: 'Barangay, concern, counts and the action taken.' },
                       { icon: ImagePlus, tone: 'bg-violet-50 text-violet-700 ring-violet-100', title: '2. Add photos', body: 'Before and after photos of the action (optional).' },
-                      { icon: Save, tone: 'bg-emerald-50 text-emerald-700 ring-emerald-100', title: '3. Save data', body: 'Click "Save data" — nothing is saved until you do.' },
+                      { icon: Save, tone: 'bg-emerald-50 text-emerald-700 ring-emerald-100', title: '3. Save data', body: 'Changes save by themselves after a few seconds. Click "Save data" to be sure.' },
                     ].map((item) => (
                       <div key={item.title} className="rounded-xl border bg-white p-4 shadow-sm">
                         <span className={cn('mb-2 flex size-9 items-center justify-center rounded-lg ring-1 ring-inset', item.tone)}>
@@ -4779,7 +4877,7 @@ Are you absolutely sure you want to proceed?`;
                       { title: 'Write the remarks', body: <>What the barangay did — e.g. "Cleared road obstruction", "Issued verbal warning", "Coordinated with PNP".</> },
                       { title: 'Add another entry if needed', body: <>Click <b className="text-slate-900">Add entry</b> under the date for another barangay or concern on the same day. The ✕ at the end of a row removes it.</> },
                       { title: 'Upload before & after photos', body: <>Click <b className="text-slate-900">Upload</b> on the entry. See "Photos" below.</>, tone: 'blue' },
-                      { title: 'Click "Save data"', body: <>The <b className="text-slate-900">Save data</b> button is at the top of the report. <b className="text-rose-700">If you leave without saving, your changes are lost.</b></>, tone: 'emerald' },
+                      { title: 'Click "Save data"', body: <>Changes are saved automatically a few seconds after you stop typing. Click <b className="text-slate-900">Save data</b> (top of the report, or the floating button on phones) to save right away — <b className="text-rose-700">always do this before closing the page or switching municipality.</b></>, tone: 'emerald' },
                     ].map((step, index) => (
                       <li key={step.title} className="relative">
                         <span
@@ -4871,7 +4969,7 @@ Are you absolutely sure you want to proceed?`;
                 <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
                   <SectionTitle className="mb-3" icon={Lightbulb} tone="amber" title="Good to know" />
                   <ul className="space-y-2">
-                    <li className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" /><span className="font-semibold text-rose-700">Always click "Save data" after adding entries or photos. Nothing is saved automatically.</span></li>
+                    <li className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" /><span className="font-semibold text-rose-700">Click "Save data" before you close the page. Changes also save automatically a few seconds after you stop typing.</span></li>
                     <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>To see changes made on another device, refresh the page (F5).</span></li>
                     <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>See what changed in Command Center under <b className="text-slate-900">What's new</b> in the sidebar.</span></li>
                     <li className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>Open this guide anytime with <b className="text-slate-900">Help &amp; Guide</b> in the sidebar.</span></li>
@@ -4880,7 +4978,7 @@ Are you absolutely sure you want to proceed?`;
               </div>
 
               {/* Footer */}
-              <DialogFooter className="flex-row items-center gap-3 border-t bg-white p-4 sm:justify-between">
+              <DialogFooter className="flex-row items-center gap-3 border-t bg-white p-4 sm:justify-between max-sm:flex-col max-sm:items-stretch max-sm:[&>button]:h-11">
                 <Label htmlFor="dont-show-again" className="mr-auto cursor-pointer text-xs font-normal text-muted-foreground">
                   <input
                     id="dont-show-again"
@@ -4912,16 +5010,16 @@ Are you absolutely sure you want to proceed?`;
 
             {/* Weekly Report Section */}
             {activeTab === "weekly-report" && (
-              <div className="flex h-full flex-col">
-                {/* Sticky Filter Section */}
-                <Card className="gap-0 py-0">
-                  <CardContent className="space-y-4 p-4">
+              <div className="flex h-full flex-col max-md:gap-3">
+                {/* Sticky Filter Section (phones: the card box goes away and the filters stick to the top) */}
+                <Card className="gap-0 py-0 max-md:contents">
+                  <CardContent className="p-4 max-md:contents md:space-y-4">
                     {/* Weekly Report Header */}
                     <div className="flex flex-col items-start justify-between gap-4 lg:flex-row">
                       <SectionTitle
                         icon={FileText}
                         tone="blue"
-                        className="w-full lg:w-auto"
+                        className="w-full lg:w-auto max-md:hidden"
                         title={<span className="text-base sm:text-lg">Weekly Report - {selectedMonth} {selectedYear}</span>}
                         description={activeMunicipalityTab ? (
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -5006,7 +5104,7 @@ Are you absolutely sure you want to proceed?`;
                                       size="sm"
                                       variant={isActive ? 'default' : 'outline'}
                                       onClick={() => handleMunicipalityTabChange(municipality)}
-                                      className="w-full min-w-0 gap-1.5 px-2"
+                                      className="w-full min-w-0 gap-1.5 px-2 max-md:h-9"
                                       title={rankInfo ? `${municipality} — Top performers rank #${rankInfo.rank}` : municipality}
                                     >
                                       {rankInfo && (
@@ -5038,10 +5136,10 @@ Are you absolutely sure you want to proceed?`;
                       )}
                     </div>
 
-                    <Separator />
+                    <Separator className="max-md:hidden" />
 
                     {/* Filters & actions */}
-                    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between max-md:sticky max-md:top-0 max-md:z-20 max-md:order-first max-md:-mx-4 max-md:gap-2 max-md:border-b max-md:bg-white/95 max-md:px-4 max-md:py-2 max-md:shadow-xs max-md:backdrop-blur-md sm:max-md:-mx-6 sm:max-md:px-6">
                       <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-1">
                         <div className="relative w-[calc(50%-0.25rem)] sm:w-40">
                           <Label htmlFor="month-select" className="sr-only">Month</Label>
@@ -5110,16 +5208,16 @@ Are you absolutely sure you want to proceed?`;
                             ))}
                           </select>
                         </div>
-                        <div className="relative w-full sm:w-56">
+                        <div className="relative w-[calc(50%-0.25rem)] sm:w-56">
                           <Label htmlFor="barangay-filter" className="sr-only">Barangay</Label>
-                          <MapPin className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
+                          <MapPin className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400 max-md:hidden" />
                           <select
                             id="barangay-filter"
                             name="barangay-filter"
                             value={selectedBarangayFilter}
                             onChange={(e) => setSelectedBarangayFilter(e.target.value)}
                             disabled={isFilterReadOnly}
-                            className={cn(NATIVE_SELECT, "pl-9")}
+                            className={cn(NATIVE_SELECT, "pl-9 max-md:pl-3")}
                           >
                             <option value="">All Barangays</option>
                             {importedBarangays
@@ -5136,7 +5234,7 @@ Are you absolutely sure you want to proceed?`;
                               ))}
                           </select>
                         </div>
-                        <div className="w-full sm:min-w-[200px] sm:flex-1 xl:max-w-xs">
+                        <div className="w-[calc(50%-0.25rem)] sm:w-full sm:min-w-[200px] sm:flex-1 xl:max-w-xs">
                           <Label className="sr-only">Search</Label>
                           <SearchInput
                             value={searchTerm}
@@ -5147,7 +5245,7 @@ Are you absolutely sure you want to proceed?`;
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <div className="hidden w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto md:flex">
                         {isAdmin && Object.keys(allMonthsData || {}).length > 0 && (
                           <Button
                             variant="outline"
@@ -5220,6 +5318,7 @@ Are you absolutely sure you want to proceed?`;
                           onClick={() => handleSaveWeeklyReport(false)}
                           disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
                           title="Save current data to Firestore for cross-device sync"
+                          className="flex-1 sm:flex-none"
                         >
                           {isLoadingWeeklyReports ? <Loader2 className="animate-spin" /> : <Save />}
                           Save data
@@ -5229,7 +5328,7 @@ Are you absolutely sure you want to proceed?`;
                         <div className="contents">
                           {isAdmin && (
                             <Dialog open={showDuplicateJanModal} onOpenChange={setShowDuplicateJanModal}>
-                              <DialogContent className="max-w-md">
+                              <DialogContent className="max-w-md max-sm:overflow-y-auto">
                                 <DialogHeader>
                                   <DialogTitle>Duplicate Monthly Data</DialogTitle>
                                   <DialogDescription>
@@ -5297,7 +5396,7 @@ Are you absolutely sure you want to proceed?`;
                                     <p className="text-sm text-rose-600">From and To must not be the same month and year.</p>
                                   )}
                                 </div>
-                                <DialogFooter>
+                                <DialogFooter className="max-sm:[&>button]:h-11">
                                   <Button
                                     variant="outline"
                                     onClick={() => setShowDuplicateJanModal(false)}
@@ -5322,7 +5421,7 @@ Are you absolutely sure you want to proceed?`;
                           {isAdmin && (
                             <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
 
-                              <DialogContent className="sm:max-w-md">
+                              <DialogContent className="max-sm:overflow-y-auto sm:max-w-md">
                                 <DialogHeader>
                                   <DialogTitle className="flex items-center gap-2">
                                     <AlertTriangle className="size-5 text-rose-600" />
@@ -5408,7 +5507,7 @@ Are you absolutely sure you want to proceed?`;
                                   </div>
                                 </div>
 
-                                <DialogFooter>
+                                <DialogFooter className="max-sm:[&>button]:h-11">
                                   <Button variant="outline" onClick={() => setShowClearModal(false)}>
                                     Cancel
                                   </Button>
@@ -5432,9 +5531,9 @@ Are you absolutely sure you want to proceed?`;
                 </Card>
 
                   {/* Scrollable Table Section */}
-                  <div className="flex-1 overflow-auto">
-                    <div className="pt-4">
-                      <Card className={`relative gap-0 overflow-hidden py-0 ${isCommandUser ? 'cc-compact' : ''}`}>
+                  <div className="flex-1 overflow-auto max-md:overflow-visible">
+                    <div className="md:pt-4">
+                      <Card className={`relative gap-0 overflow-hidden py-0 max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none ${isCommandUser ? 'cc-compact' : ''}`}>
                         {(() => {
                           // ── Helpers for the redesigned weekly table ──
                           const monthIndex = months.indexOf(selectedMonth);
@@ -5541,7 +5640,7 @@ Are you absolutely sure you want to proceed?`;
                             );
                           };
 
-                          const renderPhotosCell = (date, entryIndex, entry) => (
+                          const renderPhotosCell = (date, entryIndex, entry, mobile = false) => (
                             <div className="flex flex-wrap items-center gap-1.5">
                               {hasPhotos(entry) ? (
                                 <>
@@ -5549,7 +5648,7 @@ Are you absolutely sure you want to proceed?`;
                                     variant="outline"
                                     size="sm"
                                     onClick={() => handleViewPhotos(date, entryIndex)}
-                                    className="h-7 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                                    className={cn(mobile ? 'h-10 bg-white' : 'h-7', 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800')}
                                     title="View photos"
                                   >
                                     <Eye />
@@ -5561,7 +5660,7 @@ Are you absolutely sure you want to proceed?`;
                                       variant="outline"
                                       size="icon-sm"
                                       onClick={() => handleOpenPhotoUpload(date, entryIndex)}
-                                      className="size-7"
+                                      className={mobile ? 'size-10 bg-white' : 'size-7'}
                                       title={isAdmin ? 'Edit photos (admin)' : 'Edit / add photos'}
                                       aria-label="Edit photos"
                                     >
@@ -5573,7 +5672,7 @@ Are you absolutely sure you want to proceed?`;
                                       variant="outline"
                                       size="icon-sm"
                                       onClick={() => handleResetPhotos(date, entryIndex)}
-                                      className="size-7 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                      className={cn(mobile ? 'size-10 bg-white' : 'size-7', 'border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700')}
                                       title="Reset photos (admin only)"
                                       aria-label="Reset photos"
                                     >
@@ -5596,7 +5695,7 @@ Are you absolutely sure you want to proceed?`;
                                       size="sm"
                                       onClick={() => handleOpenPhotoUpload(date, entryIndex)}
                                       disabled={isEntryIncomplete(entry)}
-                                      className="h-7 text-primary hover:bg-blue-50 hover:text-blue-700"
+                                      className={cn(mobile ? 'h-10 bg-white px-4' : 'h-7', 'text-primary hover:bg-blue-50 hover:text-blue-700')}
                                     >
                                       <Upload />
                                       Upload
@@ -5624,7 +5723,8 @@ Are you absolutely sure you want to proceed?`;
                           );
 
                           return (
-                            <div className="max-h-[calc(100vh-400px)] overflow-x-auto overflow-y-auto" style={{ paddingBottom: '72px' }}>
+                            <>
+                            <div className="hidden max-h-[calc(100vh-400px)] overflow-x-auto overflow-y-auto md:block" style={{ paddingBottom: '72px' }}>
                               <table className="command-center-table w-full min-w-[1180px] table-fixed caption-bottom text-sm">
                                 <colgroup>
                                   <col className="w-[104px]" />
@@ -5794,6 +5894,309 @@ Are you absolutely sure you want to proceed?`;
                                 </TableBody>
                               </table>
                             </div>
+
+                            {/* Phone view: day sections with easy entry cards */}
+                            {(() => {
+                              const totalShown = Object.values(weekTotals).reduce((n, wk) => n + wk.entries, 0);
+                              const todayIndex = currentDates.findIndex((d) => d === todayLabel);
+                              const isFiltering = !!(searchTerm || selectedBarangayFilter);
+                              const daysShown = currentDates
+                                .map((date, index) => ({ date, index }))
+                                .filter(({ date }) => !phoneEntriesOnly || date === todayLabel || getSearchFilteredEntries(date).length > 0);
+                              const jumpToToday = () => {
+                                const el = document.getElementById(`m-day-${todayIndex}`);
+                                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              };
+
+                              return (
+                                <div className={cn('space-y-2 md:hidden', isReadOnly ? 'pb-4' : 'pb-24')}>
+                                  {/* Small toolbar: count, jump to today, hide empty days */}
+                                  <div className="flex flex-wrap items-center gap-2 pb-1">
+                                    <p className="mr-auto text-[13px] text-muted-foreground">
+                                      <span className="font-semibold tabular-nums text-slate-900">{totalShown}</span>{' '}
+                                      {totalShown === 1 ? 'entry' : 'entries'}{isFiltering ? ' found' : ''}
+                                    </p>
+                                    {todayIndex >= 0 && (
+                                      <Button variant="outline" size="sm" className="h-9 bg-white text-[13px]" onClick={jumpToToday}>
+                                        <CalendarDays />
+                                        Today
+                                      </Button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      role="switch"
+                                      aria-checked={phoneEntriesOnly}
+                                      onClick={() => setPhoneEntriesOnly((v) => !v)}
+                                      className="inline-flex h-9 items-center gap-2 rounded-md border bg-white px-2.5 text-[13px] font-medium text-slate-700 shadow-xs"
+                                    >
+                                      <span className={cn('relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors', phoneEntriesOnly ? 'bg-primary' : 'bg-slate-300')}>
+                                        <span className={cn('absolute top-0.5 size-3 rounded-full bg-white shadow transition-all', phoneEntriesOnly ? 'left-3.5' : 'left-0.5')} />
+                                      </span>
+                                      Hide empty days
+                                    </button>
+                                  </div>
+
+                                  {daysShown.length === 0 && (
+                                    <EmptyState
+                                      className="rounded-xl border bg-white py-10"
+                                      icon={FileText}
+                                      title={isFiltering ? 'No matching entries' : 'No entries yet this month'}
+                                      description={isFiltering ? 'Try another search or barangay.' : 'Turn off "Hide empty days" to add an entry on any day.'}
+                                    />
+                                  )}
+
+                                  {daysShown.map(({ date, index }, shownIndex) => {
+                                    const weekNumber = getWeekNumber(date);
+                                    const isFirstOfWeek = shownIndex === 0 || getWeekNumber(daysShown[shownIndex - 1].date) !== weekNumber;
+                                    const dateEntries = getSearchFilteredEntries(date);
+                                    const wt = weekTotals[weekNumber];
+                                    const d = new Date(date);
+                                    const valid = !isNaN(d.getTime());
+                                    const isToday = date === todayLabel;
+                                    const dayLabel = valid ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : date;
+                                    const weekdayShort = valid ? d.toLocaleDateString('en-US', { weekday: 'short' }) : '';
+                                    const weekdayLong = valid ? d.toLocaleDateString('en-US', { weekday: 'long' }) : '';
+                                    const todayBadge = isToday && (
+                                      <span className="rounded bg-blue-600 px-1.5 py-px text-[11px] font-semibold text-white">Today</span>
+                                    );
+
+                                    return (
+                                      <React.Fragment key={index}>
+                                        {isFirstOfWeek && (
+                                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1 pt-3">
+                                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                              <CalendarDays className="size-3.5 text-slate-400" />
+                                              Week {weekNumber}
+                                              <span className="font-normal normal-case tracking-normal text-muted-foreground">· {shortMonth} {WEEK_RANGES[weekNumber][0]}–{WEEK_RANGES[weekNumber][1]}</span>
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                              {wt.entries} {wt.entries === 1 ? 'entry' : 'entries'} · <span className="font-semibold tabular-nums text-slate-700">{wt.total}</span> total
+                                            </span>
+                                          </div>
+                                        )}
+
+                                        {dateEntries.length === 0 ? (
+                                          /* A day with no entries: one small row */
+                                          <div
+                                            id={`m-day-${index}`}
+                                            className={cn(
+                                              'flex min-h-11 scroll-mt-32 items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-white/70 py-1 pl-3 pr-1',
+                                              isToday && 'border-solid border-blue-300 bg-blue-50/70'
+                                            )}
+                                          >
+                                            <span className="text-sm font-semibold tabular-nums text-slate-800">{dayLabel}</span>
+                                            <span className="text-xs text-muted-foreground">{weekdayShort}</span>
+                                            {todayBadge}
+                                            <div className="ml-auto">
+                                              {isReadOnly ? (
+                                                <span className="pr-2 text-xs italic text-muted-foreground">No entries</span>
+                                              ) : (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => addDateEntry(date)}
+                                                  className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-primary transition-colors hover:bg-blue-50 active:bg-blue-100"
+                                                  title={`Add an entry for ${date}`}
+                                                >
+                                                  <Plus className="size-4" />
+                                                  Add entry
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        ) : (
+                                          /* A day with entries: a card with one block per entry */
+                                          <section
+                                            id={`m-day-${index}`}
+                                            className={cn('scroll-mt-32 overflow-hidden rounded-xl border bg-white shadow-xs', isToday && 'border-blue-300 ring-1 ring-blue-200')}
+                                          >
+                                            <div className={cn('flex items-center gap-2 border-b px-3 py-2', isToday ? 'bg-blue-50' : 'bg-slate-50')}>
+                                              <span className="text-[15px] font-semibold text-slate-900">
+                                                {weekdayLong ? `${weekdayLong}, ${dayLabel}` : dayLabel}
+                                              </span>
+                                              {todayBadge}
+                                              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                                                {dateEntries.length} {dateEntries.length === 1 ? 'entry' : 'entries'}
+                                              </span>
+                                            </div>
+
+                                            <div className="divide-y">
+                                              {dateEntries.map(({ entry, entryIndex }, filteredIndex) => {
+                                                const shouldHighlight =
+                                                  isViewingUser &&
+                                                  !!selectedBarangayFilter &&
+                                                  entry?.barangay === selectedBarangayFilter &&
+                                                  isEntryCompleteForViewingHighlight(entry);
+                                                const weekFields = [1, 2, 3, 4].filter((w) => w === weekNumber || toNum(entry[`week${w}`]) > 0);
+                                                const incomplete = !isReadOnly && isEntryIncomplete(entry);
+
+                                                return (
+                                                  <div
+                                                    key={`${date}-${entryIndex}`}
+                                                    className={cn('space-y-3 p-3', shouldHighlight && 'bg-amber-50')}
+                                                  >
+                                                    <div className="flex min-h-9 items-center gap-2">
+                                                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                        Entry {filteredIndex + 1}
+                                                      </span>
+                                                      {incomplete && (
+                                                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+                                                          Not complete
+                                                        </span>
+                                                      )}
+                                                      {!isReadOnly && (
+                                                        <Button
+                                                          variant="ghost"
+                                                          size="sm"
+                                                          onClick={() => removeDateEntry(date, entryIndex)}
+                                                          className="ml-auto h-9 px-2.5 text-[13px] text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                                                          title="Remove this entry"
+                                                          aria-label={`Remove entry for ${date}`}
+                                                        >
+                                                          <X />
+                                                          Remove
+                                                        </Button>
+                                                      )}
+                                                    </div>
+
+                                                    <label className="block" htmlFor={`m-existing-barangay-${date}-${entryIndex}`}>
+                                                      <span className="mb-1 block text-[13px] font-medium text-slate-700">Barangay</span>
+                                                      <select
+                                                        id={`m-existing-barangay-${date}-${entryIndex}`}
+                                                        name={`m-existing-barangay-${date}-${entryIndex}`}
+                                                        disabled={isReadOnly}
+                                                        className={cn(CELL_INPUT, 'h-10 rounded-lg', !entry.barangay && !isReadOnly && 'border-amber-300 bg-amber-50/40')}
+                                                        value={entry.barangay}
+                                                        onChange={(e) => updateDateData(date, entryIndex, 'barangay', e.target.value)}
+                                                        aria-label={`Barangay for ${date}`}
+                                                      >
+                                                        <option value="">Select barangay</option>
+                                                        {barangayOptions}
+                                                      </select>
+                                                    </label>
+
+                                                    <label className="block" htmlFor={`m-existing-concern-type-${date}-${entryIndex}`}>
+                                                      <span className="mb-1 block text-[13px] font-medium text-slate-700">Type of concern</span>
+                                                      <select
+                                                        id={`m-existing-concern-type-${date}-${entryIndex}`}
+                                                        name={`m-existing-concern-type-${date}-${entryIndex}`}
+                                                        disabled={isReadOnly}
+                                                        className={cn(CELL_INPUT, 'h-10 rounded-lg', !entry.concernType && !isReadOnly && 'border-amber-300 bg-amber-50/40')}
+                                                        value={entry.concernType}
+                                                        onChange={(e) => updateDateData(date, entryIndex, 'concernType', e.target.value)}
+                                                        aria-label={`Concern type for ${date}`}
+                                                      >
+                                                        <option value="">Select concern type</option>
+                                                        {concernOptions}
+                                                      </select>
+                                                    </label>
+
+                                                    <div className="flex flex-wrap gap-2">
+                                                      {weekFields.map((w) => {
+                                                        const field = `week${w}`;
+                                                        const isOwnWeek = w === weekNumber;
+                                                        return (
+                                                          <label key={w} className="w-[calc(50%-0.25rem)]" htmlFor={`m-existing-week${w}-${date}-${entryIndex}`}>
+                                                            <span className={cn('mb-1 block text-[13px] font-medium', isOwnWeek ? 'text-slate-700' : 'text-amber-700')}>
+                                                              {isOwnWeek ? 'Number of cases' : `Week ${w} (saved)`}
+                                                              <span className="block text-[11px] font-normal text-muted-foreground">
+                                                                Week {w} · {shortMonth} {WEEK_RANGES[w][0]}–{WEEK_RANGES[w][1]}
+                                                              </span>
+                                                            </span>
+                                                            <input
+                                                              id={`m-existing-week${w}-${date}-${entryIndex}`}
+                                                              name={`m-existing-week${w}-${date}-${entryIndex}`}
+                                                              type="number"
+                                                              inputMode="numeric"
+                                                              min="0"
+                                                              step="1"
+                                                              disabled={isReadOnly}
+                                                              className={cn(CELL_NUMBER, 'h-10 rounded-lg', isOwnWeek ? 'border-blue-200 bg-blue-50/50' : 'border-amber-300 bg-amber-50/60')}
+                                                              placeholder="0"
+                                                              value={entry[field]}
+                                                              onChange={(e) => updateDateData(date, entryIndex, field, e.target.value)}
+                                                              title={isOwnWeek ? `Number of cases — Week ${w}` : `Saved under Week ${w} (this date is in Week ${weekNumber})`}
+                                                              aria-label={`Week ${w} count for ${date}`}
+                                                            />
+                                                          </label>
+                                                        );
+                                                      })}
+                                                    </div>
+
+                                                    <label className="block" htmlFor={`m-existing-action-taken-${date}-${entryIndex}`}>
+                                                      <span className="mb-1 block text-[13px] font-medium text-slate-700">Remarks</span>
+                                                      <input
+                                                        id={`m-existing-action-taken-${date}-${entryIndex}`}
+                                                        name={`m-existing-action-taken-${date}-${entryIndex}`}
+                                                        type="text"
+                                                        disabled={isReadOnly}
+                                                        className={cn(CELL_INPUT, 'h-10 rounded-lg')}
+                                                        placeholder={isReadOnly ? '' : 'What was done?'}
+                                                        value={entry.actionTaken}
+                                                        onChange={(e) => updateDateData(date, entryIndex, 'actionTaken', e.target.value)}
+                                                        aria-label={`Remarks for ${date}`}
+                                                      />
+                                                    </label>
+
+                                                    {(!isReadOnly || hasPhotos(entry) || hasAfterWithRemarks(entry)) && (
+                                                      <div className="rounded-lg bg-slate-50 p-2.5">
+                                                        <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-slate-700">
+                                                          <Image className="size-4 text-slate-400" />
+                                                          Before &amp; after photos
+                                                        </span>
+                                                        {renderPhotosCell(date, entryIndex, entry, true)}
+                                                        {!hasPhotos(entry) && incomplete && (
+                                                          <p className="mt-1.5 text-xs text-muted-foreground">Fill in barangay, concern, number of cases and remarks first.</p>
+                                                        )}
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+
+                                            {!isReadOnly && (
+                                              <div className="border-t p-2.5">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => addDateEntry(date)}
+                                                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-blue-50 active:bg-blue-100"
+                                                  title={`Add another entry for ${date}`}
+                                                >
+                                                  <Plus className="size-4" />
+                                                  Add another entry
+                                                </button>
+                                              </div>
+                                            )}
+                                          </section>
+                                        )}
+                                      </React.Fragment>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })()}
+
+                            {/* Phone: floating Save data button so it is always within reach */}
+                            {!isReadOnly && (
+                              <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex items-center justify-end gap-2 px-4 md:hidden">
+                                {hasUnsavedChanges && !isLoadingWeeklyReports && (
+                                  <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1.5 text-xs font-medium text-amber-800 shadow-md">
+                                    <span className="size-2 rounded-full bg-amber-500" />
+                                    Unsaved changes
+                                  </span>
+                                )}
+                                <Button
+                                  onClick={() => handleSaveWeeklyReport(false)}
+                                  disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
+                                  className="pointer-events-auto h-12 rounded-full px-5 text-[15px] shadow-lg"
+                                  title="Save current data to Firestore for cross-device sync"
+                                >
+                                  {isLoadingWeeklyReports ? <Loader2 className="animate-spin" /> : <Save />}
+                                  Save data
+                                </Button>
+                              </div>
+                            )}
+                            </>
                           );
                         })()}
                       </Card>
@@ -5807,7 +6210,7 @@ Are you absolutely sure you want to proceed?`;
               <div className="space-y-6">
                 {/* Statistics */}
                 {importedBarangays.length > 0 && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 max-sm:grid-cols-3 max-sm:gap-2 max-sm:[&_[data-slot=card-content]]:p-3 max-sm:[&_[data-slot=card-content]>div>div:last-child]:hidden">
                     <StatCard label="Total Barangays" value={importedBarangays.length} icon={MapPinIcon} tone="blue" />
                     <StatCard label="Municipalities" value={new Set(importedBarangays.map(b => b.municipality)).size} icon={Building2} tone="emerald" />
                     <StatCard label="Districts" value={new Set(importedBarangays.map(b => b.district)).size} icon={Activity} tone="violet" />
@@ -5845,9 +6248,9 @@ Are you absolutely sure you want to proceed?`;
                               <h4 className="mb-3 text-sm font-semibold text-slate-800">
                                 <Dot tone="blue">{district}</Dot>
                               </h4>
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2">
                                 {municipalitiesByDistrict[district].map((municipality) => (
-                                  <div key={municipality} className="rounded-xl border bg-white p-4 transition-colors hover:border-slate-300">
+                                  <div key={municipality} className="rounded-xl border bg-white p-4 transition-colors hover:border-slate-300 max-sm:p-3">
                                     <div className="flex items-center justify-between">
                                       <div>
                                         <h5 className="text-sm font-semibold text-slate-900">{municipality}</h5>
@@ -5963,13 +6366,13 @@ Are you absolutely sure you want to proceed?`;
                         <div className="flex flex-col gap-3">
                           {/* Filter and Sort Controls */}
                           <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-muted-foreground">Filter:</span>
+                            <div className="flex w-full items-center gap-2 sm:w-auto">
+                              <span className="shrink-0 text-xs font-medium text-muted-foreground">Filter:</span>
                               <Select
                                 value={barangayFilterMunicipality || '__all__'}
                                 onValueChange={(v) => setBarangayFilterMunicipality(v === '__all__' ? '' : v)}
                               >
-                                <SelectTrigger size="sm" className="h-8 w-48">
+                                <SelectTrigger size="sm" className="h-9 w-full min-w-0 sm:h-8 sm:w-48">
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -5983,7 +6386,7 @@ Are you absolutely sure you want to proceed?`;
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-medium text-muted-foreground">Sort by:</span>
                               <Select value={barangaySortBy} onValueChange={(v) => handleBarangaySort(v)}>
-                                <SelectTrigger size="sm" className="h-8 w-36">
+                                <SelectTrigger size="sm" className="h-8 w-36 max-sm:h-9">
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -6009,7 +6412,7 @@ Are you absolutely sure you want to proceed?`;
                           </div>
 
                           {/* Action Buttons */}
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap gap-2 max-sm:[&>button]:h-9">
                             <Button
                               variant={selectedBarangays.length === importedBarangays.length ? 'secondary' : 'outline'}
                               size="sm"
@@ -6084,14 +6487,14 @@ Are you absolutely sure you want to proceed?`;
                           description="Use the import form to add barangays"
                         />
                       ) : (
-                        <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
+                        <div className="max-h-96 space-y-3 overflow-y-auto pr-1 max-md:max-h-none max-md:overflow-visible max-md:pr-0">
                           {/* Expand/Collapse All Controls */}
                           <div className="flex items-center justify-between border-b pb-2">
                             <div className="flex items-center gap-1.5">
-                              <Button variant="secondary" size="xs" onClick={expandAllMunicipalities}>
+                              <Button variant="secondary" size="xs" className="max-sm:h-9 max-sm:px-3" onClick={expandAllMunicipalities}>
                                 Expand All
                               </Button>
-                              <Button variant="ghost" size="xs" onClick={collapseAllMunicipalities}>
+                              <Button variant="ghost" size="xs" className="max-sm:h-9 max-sm:px-3" onClick={collapseAllMunicipalities}>
                                 Collapse All
                               </Button>
                             </div>
@@ -6140,7 +6543,7 @@ Are you absolutely sure you want to proceed?`;
                                       </div>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-2">
-                                      <Badge variant="secondary" className="font-medium">
+                                      <Badge variant="secondary" className="hidden font-medium sm:inline-flex">
                                         {barangays[0]?.district || 'Unknown District'}
                                       </Badge>
                                       {isExpanded ? (
@@ -6267,7 +6670,7 @@ Are you absolutely sure you want to proceed?`;
                           </div>
                         </div>
 
-                        <DialogFooter>
+                        <DialogFooter className="max-sm:[&>button]:h-11">
                           <Button variant="outline" onClick={handleCancelEdit}>
                             Cancel
                           </Button>
@@ -6352,7 +6755,7 @@ Are you absolutely sure you want to proceed?`;
                     </div>
                   </div>
 
-                  <DialogFooter>
+                  <DialogFooter className="max-sm:[&>button]:h-11">
                     <Button variant="outline" onClick={() => setIsEditingConcernTypes(false)}>
                       Cancel
                     </Button>
@@ -6413,7 +6816,7 @@ Are you absolutely sure you want to proceed?`;
                     <label
                       htmlFor={`concern-type-${type.id}`}
                       className={cn(
-                        'flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors',
+                        'flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors max-sm:min-h-12',
                         isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                       )}
                     >
@@ -6434,7 +6837,7 @@ Are you absolutely sure you want to proceed?`;
                       {!isMunicipalUser && !concernTypeFilterMunicipality && (
                         <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{type.municipality}</span>
                       )}
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDate(type.importedAt)}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground max-sm:hidden">{formatDate(type.importedAt)}</span>
                     </label>
                   </li>
                 );
@@ -6444,7 +6847,7 @@ Are you absolutely sure you want to proceed?`;
                 <div className="space-y-4">
                   {/* Summary */}
                   <Card className="gap-0 py-0">
-                    <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+                    <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between max-md:gap-3 max-md:p-4">
                       <div className="flex items-start gap-3">
                         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
                           <AlertTriangle className="size-5" />
@@ -6477,7 +6880,7 @@ Are you absolutely sure you want to proceed?`;
                       <div className="space-y-2 border-t px-5 py-4">
                         {Object.keys(municipalitiesByDistrict).map((district) => (
                           <div key={district} className="flex flex-wrap items-center gap-1.5">
-                            <span className="w-24 shrink-0 text-xs font-semibold text-slate-500">{district}</span>
+                            <span className="w-full shrink-0 text-xs font-semibold text-slate-500 sm:w-24">{district}</span>
                             {municipalitiesByDistrict[district].map((m) => {
                               const n = countsByMunicipality[m] || 0;
                               const active = concernTypeFilterMunicipality === m;
@@ -6487,7 +6890,7 @@ Are you absolutely sure you want to proceed?`;
                                   type="button"
                                   onClick={() => setConcernTypeFilterMunicipality(active ? '' : m)}
                                   className={cn(
-                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors max-sm:min-h-9 max-sm:text-[13px]',
                                     active
                                       ? 'border-amber-300 bg-amber-50 text-amber-800'
                                       : n
@@ -6511,12 +6914,26 @@ Are you absolutely sure you want to proceed?`;
                     {/* List */}
                     <Card className="gap-0 overflow-hidden py-0">
                       <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
-                        <SearchInput
-                          value={concernTypeSearch}
-                          onChange={setConcernTypeSearch}
-                          placeholder="Search concern types…"
-                          className="sm:max-w-xs"
-                        />
+                        <div className="flex w-full items-center gap-2 sm:contents">
+                          <SearchInput
+                            value={concernTypeSearch}
+                            onChange={setConcernTypeSearch}
+                            placeholder="Search concern types…"
+                            className="sm:max-w-xs"
+                          />
+                          {!isReadOnly && (
+                            <Button
+                              className="h-10 shrink-0 sm:hidden"
+                              onClick={() => {
+                                document.getElementById('cc-add-concern-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                setTimeout(() => document.getElementById('concern-type-data')?.focus({ preventScroll: true }), 400);
+                              }}
+                            >
+                              <Plus />
+                              Add
+                            </Button>
+                          )}
+                        </div>
                         <div className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
                           {concernTypeFilterMunicipality && isAdmin && (
                             <button
@@ -6536,7 +6953,7 @@ Are you absolutely sure you want to proceed?`;
                               setConcernTypeSortOrder(order);
                             }}
                           >
-                            <SelectTrigger size="sm" className="h-8 w-40" aria-label="Sort concern types">
+                            <SelectTrigger size="sm" className="h-8 w-40 max-sm:h-9 max-sm:min-w-0 max-sm:flex-1" aria-label="Sort concern types">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -6544,7 +6961,7 @@ Are you absolutely sure you want to proceed?`;
                             </SelectContent>
                           </Select>
                           {isAdmin && (
-                            <Button variant="outline" size="sm" onClick={handleExportConcernTypesCSV}>
+                            <Button variant="outline" size="sm" className="max-sm:h-9" onClick={handleExportConcernTypesCSV}>
                               <Download />
                               Export CSV
                             </Button>
@@ -6555,17 +6972,17 @@ Are you absolutely sure you want to proceed?`;
                       {/* Selection bar */}
                       {!isReadOnly && visible.length > 0 && (
                         <div className={cn('flex flex-wrap items-center gap-2 border-b px-4 py-2', selectedConcernTypes.length ? 'bg-blue-50/70' : 'bg-slate-50/60')}>
-                          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                          <label className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 sm:min-h-0">
                             <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} className={CHECKBOX} />
                             {selectedConcernTypes.length ? `${selectedConcernTypes.length} selected` : 'Select all'}
                           </label>
                           {selectedConcernTypes.length > 0 && (
                             <div className="ml-auto flex items-center gap-1.5">
-                              <Button variant="outline" size="sm" className="h-7 bg-white" onClick={handleEditSelectedConcernTypes}>
+                              <Button variant="outline" size="sm" className="h-9 bg-white sm:h-7" onClick={handleEditSelectedConcernTypes}>
                                 <Edit />
                                 Edit
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-7" onClick={handleClearSelectedConcernTypes}>
+                              <Button variant="ghost" size="sm" className="h-9 sm:h-7" onClick={handleClearSelectedConcernTypes}>
                                 Cancel
                               </Button>
                             </div>
@@ -6587,11 +7004,11 @@ Are you absolutely sure you want to proceed?`;
                       ) : visible.length === 0 ? (
                         <EmptyState icon={AlertTriangle} title="No matches" description={`Nothing matches "${concernTypeSearch}".`} />
                       ) : isMunicipalUser || concernTypeFilterMunicipality ? (
-                        <ul className="max-h-[560px] divide-y overflow-y-auto">
+                        <ul className="max-h-[560px] divide-y overflow-y-auto max-md:max-h-none max-md:overflow-visible">
                           {visible.map(renderTypeRow)}
                         </ul>
                       ) : (
-                        <div className="max-h-[560px] overflow-y-auto">
+                        <div className="max-h-[560px] overflow-y-auto max-md:max-h-none max-md:overflow-visible">
                           {Object.entries(grouped).map(([municipality, types]) => (
                             <section key={municipality}>
                               <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-y bg-slate-50 px-4 py-1.5">
@@ -6613,7 +7030,7 @@ Are you absolutely sure you want to proceed?`;
 
                     {/* Add form */}
                     {!isReadOnly && (
-                      <Card className="h-fit gap-0 py-0 lg:sticky lg:top-4">
+                      <Card id="cc-add-concern-form" className="h-fit scroll-mt-4 gap-0 py-0 lg:sticky lg:top-4">
                         <div className="border-b p-4">
                           <SectionTitle icon={Plus} tone="blue" title="Add concern types" description="One per line, or separated by commas" />
                         </div>
@@ -6625,7 +7042,7 @@ Are you absolutely sure you want to proceed?`;
                               {selectedDistrict && <span className="text-muted-foreground">· {selectedDistrict}</span>}
                             </div>
                           ) : (
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               <div className="space-y-1.5">
                                 <Label htmlFor="concern-district-select" className="text-xs">District</Label>
                                 <select
@@ -6679,7 +7096,7 @@ Are you absolutely sure you want to proceed?`;
                           <Button
                             onClick={handleConcernTypeImport}
                             disabled={isImporting || !selectedDistrict || !selectedMunicipality || !concernTypeData.trim()}
-                            className="w-full"
+                            className="w-full max-md:h-11 max-md:text-[15px]"
                           >
                             {isImporting ? <Loader2 className="animate-spin" /> : <Plus />}
                             {isImporting ? 'Adding…' : 'Add concern types'}
@@ -6712,9 +7129,9 @@ Are you absolutely sure you want to proceed?`;
         {/* Weekly Reports Collection Modal */}
         <Dialog open={!!showCollectionView} onOpenChange={(open) => { if (!open) setShowCollectionView(false); }}>
           <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-6xl">
-            <DialogHeader className="border-b p-6">
-              <div className="flex items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+            <DialogHeader className="border-b p-4 pr-12 sm:p-6 max-sm:pt-7">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="flex size-11 shrink-0 max-sm:hidden items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                   <Database className="size-5" />
                 </div>
                 <div className="text-left">
@@ -6724,7 +7141,7 @@ Are you absolutely sure you want to proceed?`;
               </div>
             </DialogHeader>
 
-            <div className="space-y-4 p-6">
+            <div className="space-y-4 p-4 sm:p-6">
               {/* Filters */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border bg-slate-50/60 p-4 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -7040,7 +7457,7 @@ Are you absolutely sure you want to proceed?`;
                                   <button
                                     type="button"
                                     onClick={() => removePhoto(row.id, kind, index)}
-                                    className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-600 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                                    className="absolute right-1 top-1 flex size-7 items-center sm:size-6 justify-center rounded-full bg-white/90 text-rose-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-600 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
                                     aria-label={`Remove ${p.label.toLowerCase()} photo ${index + 1}`}
                                     title="Remove photo"
                                   >
@@ -7079,9 +7496,9 @@ Are you absolutely sure you want to proceed?`;
               return (
                 <>
                   {/* Header */}
-                  <DialogHeader className="border-b p-5 pr-14 text-left">
+                  <DialogHeader className="border-b p-5 pr-14 text-left max-sm:px-4 max-sm:pb-4 max-sm:pt-7">
                     <div className="flex items-start gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl max-sm:hidden bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                         <Image className="size-5" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -7137,7 +7554,7 @@ Are you absolutely sure you want to proceed?`;
                     {photoRows.map((row, rowIndex) => (
                       <section key={row.id} className="rounded-xl border bg-white p-3 shadow-sm sm:p-4">
                         <div className="mb-3 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="flex size-6 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white tabular-nums">{rowIndex + 1}</span>
                             <h3 className="text-sm font-semibold text-slate-900">Photo set {rowIndex + 1}</h3>
                             <span className="text-xs text-muted-foreground">
@@ -7149,7 +7566,7 @@ Are you absolutely sure you want to proceed?`;
                               variant="ghost"
                               size="sm"
                               onClick={() => setPhotoRows((prev) => prev.filter((r) => r.id !== row.id))}
-                              className="h-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              className="h-9 shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:h-7"
                               title="Remove this photo set"
                             >
                               <X />
@@ -7221,7 +7638,7 @@ Are you absolutely sure you want to proceed?`;
                     <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">
                       {photoRows.length} set{photoRows.length === 1 ? '' : 's'} · {totalBefore} before · {totalAfter} after
                     </span>
-                    <div className="ml-auto flex gap-2">
+                    <div className="ml-auto flex gap-2 max-sm:w-full max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1 max-sm:[&>button:last-child]:flex-[2]">
                       <Button
                         variant="outline"
                         onClick={() => setShowPhotoUploadDialog(false)}
@@ -7287,9 +7704,9 @@ Are you absolutely sure you want to proceed?`;
               return (
                 <>
                   {/* Header */}
-                  <DialogHeader className="border-b p-5 pr-14 text-left">
+                  <DialogHeader className="border-b p-5 pr-14 text-left max-sm:px-4 max-sm:pb-4 max-sm:pt-7">
                     <div className="flex items-start gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl max-sm:hidden bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                         <Image className="size-5" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -7359,7 +7776,7 @@ Are you absolutely sure you want to proceed?`;
                   </div>
 
                   {/* Footer */}
-                  <DialogFooter className="border-t bg-white p-4">
+                  <DialogFooter className="border-t bg-white p-4 max-sm:[&>button]:h-11">
                     <Button variant="outline" onClick={() => setShowPhotoViewDialog(false)}>
                       Close
                     </Button>
@@ -7373,9 +7790,9 @@ Are you absolutely sure you want to proceed?`;
         {/* Action Taken Entries Modal */}
         <Dialog open={showActionTakenModal} onOpenChange={setShowActionTakenModal}>
           <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-[900px]">
-            <DialogHeader className="border-b p-6">
-              <div className="flex items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+            <DialogHeader className="border-b p-4 pr-12 sm:p-6 max-sm:pt-7">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="flex size-11 shrink-0 max-sm:hidden items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
                   <CheckCircle className="size-5" />
                 </div>
                 <div className="text-left">
@@ -7392,13 +7809,13 @@ Are you absolutely sure you want to proceed?`;
               </div>
             </DialogHeader>
 
-            <div className="space-y-3 p-6">
+            <div className="space-y-3 p-4 sm:p-6">
               {getActionTakenCount().entries.length === 0 ? (
                 <EmptyState icon={CheckCircle} title="Walang entries na may action taken at after photos" />
               ) : (
                 getActionTakenCount().entries.map(({ date, entry, entryIndex, afterPhotosCount }) => (
-                  <div key={`${date}-${entryIndex}`} className="rounded-xl border bg-white p-4 transition-shadow hover:shadow-card">
-                    <div className="flex items-start justify-between gap-4">
+                  <div key={`${date}-${entryIndex}`} className="rounded-xl border bg-white p-3 transition-shadow hover:shadow-card sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="min-w-0 flex-1 space-y-3">
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Clock className="size-3.5" />
@@ -7408,7 +7825,7 @@ Are you absolutely sure you want to proceed?`;
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                           <div>
                             <p className="text-xs font-medium text-muted-foreground">Barangay</p>
-                            <p className="text-sm font-semibold text-slate-900">{entry.barangay || 'N/A'}</p>
+                            <p className="break-words text-sm font-semibold text-slate-900">{entry.barangay || 'N/A'}</p>
                           </div>
                           <div>
                             <p className="text-xs font-medium text-muted-foreground">Concern Type</p>
@@ -7418,13 +7835,13 @@ Are you absolutely sure you want to proceed?`;
 
                         <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
                           <p className="mb-1 text-xs font-semibold text-emerald-700">Action Taken</p>
-                          <p className="text-sm text-slate-800">{entry.actionTaken}</p>
+                          <p className="break-words text-sm text-slate-800">{entry.actionTaken}</p>
                         </div>
 
                         {entry.remarks && (
                           <div className="rounded-lg border bg-slate-50 p-3">
                             <p className="mb-1 text-xs font-semibold text-slate-600">Remarks</p>
-                            <p className="text-sm text-slate-800">{entry.remarks}</p>
+                            <p className="break-words text-sm text-slate-800">{entry.remarks}</p>
                           </div>
                         )}
 
@@ -7437,7 +7854,7 @@ Are you absolutely sure you want to proceed?`;
                             <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                               {/* New format: rows structure */}
                               {entry.photos.rows && Array.isArray(entry.photos.rows) && entry.photos.rows.map((row, rowIndex) => (
-                                <div key={rowIndex} className="flex gap-1.5">
+                                <div key={rowIndex} className="flex flex-wrap gap-1.5">
                                   {row.before && Array.isArray(row.before) && row.before.length > 0 && (
                                     <ToneBadge tone="blue">
                                       Row {rowIndex + 1}: {row.before.length} before
@@ -7470,9 +7887,10 @@ Are you absolutely sure you want to proceed?`;
                         )}
                       </div>
 
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-row gap-2 sm:flex-col">
                         <Button
                           size="sm"
+                          className="max-sm:h-9 max-sm:flex-1"
                           onClick={() => {
                             // Handle both photo formats
                             const photoData = entry.photos || {};
@@ -7508,6 +7926,8 @@ Are you absolutely sure you want to proceed?`;
                             toast.success('Copied to clipboard!');
                           }}
                           title="Copy details"
+                          aria-label="Copy details"
+                          className="max-sm:size-9 max-sm:px-0"
                         >
                           <Copy />
                         </Button>
@@ -7518,7 +7938,7 @@ Are you absolutely sure you want to proceed?`;
               )}
             </div>
 
-            <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
+            <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between max-sm:flex-col max-sm:items-stretch max-sm:text-center max-sm:[&>button]:h-11">
               <div className="text-sm text-muted-foreground">
                 <span className="font-semibold text-slate-900">{getActionTakenCount().entryCount}</span> entries •
                 <span className="ml-1 font-semibold text-emerald-700">{getActionTakenCount().count}</span> after photos
@@ -7564,7 +7984,7 @@ Are you absolutely sure you want to proceed?`;
               </div>
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="max-sm:[&>button]:h-11">
               <Button onClick={() => setShowInstructionsModal(false)}>
                 Got it!
               </Button>

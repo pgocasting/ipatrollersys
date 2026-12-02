@@ -38,8 +38,12 @@
   [data-sonner-toaster] {
     left: 0.5rem !important;
     right: 0.5rem !important;
-    bottom: 0.5rem !important;
     width: auto !important;
+  }
+
+  /* Bottom toasts sit above the phone bottom navigation bar */
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
   }
 
   [data-sonner-toast] {

@@ -2002,10 +2002,10 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
   };
 
   const dashboardTabs = [
-    { value: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { value: 'ipatroller', label: 'I-Patroller', icon: Car, count: `${activeCount}/12` },
-    { value: 'commandcenter', label: 'Command Center', icon: Building2, count: commandCenterData.totalReports.toLocaleString() },
-    { value: 'incidents', label: 'Incidents', icon: AlertTriangle, count: getCurrentMonthIncidentsCount() },
+    { value: 'overview', label: 'Overview', short: 'Overview', icon: LayoutDashboard },
+    { value: 'ipatroller', label: 'I-Patroller', short: 'Patrol', icon: Car, count: `${activeCount}/12` },
+    { value: 'commandcenter', label: 'Command Center', short: 'Command', icon: Building2, count: commandCenterData.totalReports.toLocaleString() },
+    { value: 'incidents', label: 'Incidents', short: 'Incidents', icon: AlertTriangle, count: getCurrentMonthIncidentsCount() },
   ];
 
   return (
@@ -2016,22 +2016,22 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
         onOpenChange={(open) => { if (!open) handleCloseInstructions(); }}
       >
         {instructionContent && (
-          <DialogContent className="gap-0 p-0 sm:max-w-2xl lg:max-w-2xl">
-            <DialogHeader className="border-b p-6">
-              <div className="flex items-center gap-4">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-blue-50 ring-1 ring-inset ring-blue-100">
+          <DialogContent className="gap-0 overflow-y-auto p-0 sm:max-w-2xl lg:max-w-2xl">
+            <DialogHeader className="border-b p-4 pr-12 sm:p-6">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 ring-1 ring-inset ring-blue-100">
                   {instructionContent.icon}
                 </div>
-                <div className="text-left">
-                  <DialogTitle className="text-xl">{instructionContent.title}</DialogTitle>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-lg sm:text-xl">{instructionContent.title}</DialogTitle>
                   <DialogDescription>Quick guide to get you started</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            <div className="space-y-3 p-6">
+            <div className="space-y-3 p-4 sm:p-6">
               {instructionContent.steps.map((step, index) => (
-                <div key={index} className="flex gap-4 rounded-xl border p-4">
+                <div key={index} className="flex gap-3 rounded-xl border p-3 sm:gap-4 sm:p-4">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">
                     {index + 1}
                   </div>
@@ -2047,8 +2047,8 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
             </div>
 
             <DialogFooter className="items-center border-t bg-slate-50 p-4 sm:justify-between">
-              <p className="text-xs text-muted-foreground">You can view this guide anytime from Settings</p>
-              <Button onClick={handleCloseInstructions}>Got it, let's start</Button>
+              <p className="w-full text-center text-xs text-muted-foreground sm:w-auto sm:text-left">You can view this guide anytime from Settings</p>
+              <Button onClick={handleCloseInstructions} className="w-full sm:w-auto">Got it, let's start</Button>
             </DialogFooter>
           </DialogContent>
         )}
@@ -2057,21 +2057,37 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader
           icon={LayoutDashboard}
+          className="max-md:[&_h1+p]:hidden max-md:[&>div>div:first-child]:gap-0"
           eyebrow={
             <>
-              <ToneBadge tone="blue" icon={Shield}>1Bataan Command</ToneBadge>
-              <ToneBadge tone="emerald">
+              <ToneBadge tone="blue" icon={Shield} className="hidden md:inline-flex">1Bataan Command</ToneBadge>
+              <ToneBadge tone="emerald" className="hidden md:inline-flex">
                 <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
                 Operational
               </ToneBadge>
               <span className="hidden text-xs text-muted-foreground sm:inline">{currentMonthYearLabel}</span>
+              {/* Phone-only: month + compact icon actions (top-right of the header) */}
+              <span id="dash-phone-month" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 sm:hidden">
+                <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                {currentMonthYearLabel}
+              </span>
+              <span id="dash-phone-actions" className="absolute right-3 top-2.5 flex items-center gap-1 md:hidden">
+                {instructionContent && (
+                  <Button variant="ghost" size="icon" onClick={() => setShowInstructions(true)} aria-label="Guide" className="size-10 text-slate-500">
+                    <Info className="size-5" />
+                  </Button>
+                )}
+                <Button variant="outline" size="icon" onClick={handleRefreshAll} disabled={isRefreshing} aria-label="Refresh all" className="size-10 bg-white">
+                  <RefreshCw className={isRefreshing ? 'size-4 animate-spin' : 'size-4'} />
+                </Button>
+              </span>
             </>
           }
-          title="Unified Provincial Dashboard"
-          description="I-Patroller operations, Command Center reports and emergency incidents in one place."
+          title={<><span className="md:hidden">Dashboard</span><span className="hidden md:inline">Unified Provincial Dashboard</span></>}
+          description={<span className="hidden sm:inline">I-Patroller operations, Command Center reports and emergency incidents in one place.</span>}
           actions={
             <>
-              <div className="hidden h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground sm:flex">
+              <div className="hidden h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs text-muted-foreground md:flex">
                 <Calendar className="size-3.5 text-primary" />
                 <span>
                   Audit date:{' '}
@@ -2082,7 +2098,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
               </div>
 
               {instructionContent && (
-                <Button variant="outline" onClick={() => setShowInstructions(true)}>
+                <Button variant="outline" onClick={() => setShowInstructions(true)} aria-label="Guide" className="hidden md:inline-flex">
                   <Info />
                   <span className="hidden sm:inline">Guide</span>
                 </Button>
@@ -2091,6 +2107,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
               {(!ipatrollerPatrolData || ipatrollerPatrolData.length === 0) && (
                 <Button
                   variant="outline"
+                  className="hidden md:inline-flex"
                   onClick={() => {
                     createSampleIPatrollerData();
                     showSuccess('Sample IPatroller data populated');
@@ -2101,7 +2118,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
                 </Button>
               )}
 
-              <Button onClick={handleRefreshAll} disabled={isRefreshing}>
+              <Button onClick={handleRefreshAll} disabled={isRefreshing} size="sm" className="hidden h-9 md:inline-flex">
                 <RefreshCw className={isRefreshing ? 'animate-spin' : ''} />
                 {isRefreshing ? 'Refreshing…' : 'Refresh all'}
               </Button>
@@ -2110,13 +2127,19 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
         >
           {userAccessLevel !== 'quarry-monitoring' && (
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
-                {dashboardTabs.map(({ value, label, icon: TabIcon, count }) => (
-                  <TabsTrigger key={value} value={value} className="flex-none gap-2 px-3 py-1.5">
+              {/* Phones: 4 equal tabs (icon, short name, count) that always fit; larger screens: one row */}
+              <TabsList className="grid h-auto w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:max-w-full sm:justify-start sm:gap-0 sm:overflow-x-auto">
+                {dashboardTabs.map(({ value, label, short, icon: TabIcon, count }) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="min-w-0 flex-col gap-0.5 px-1 py-1.5 text-[11px] leading-tight sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+                  >
                     <TabIcon />
-                    {label}
+                    <span className="max-w-full truncate sm:hidden">{short}</span>
+                    <span className="hidden sm:inline">{label}</span>
                     {count !== undefined && (
-                      <span className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600">
+                      <span className="rounded bg-slate-200/70 px-1 text-[10px] font-semibold tabular-nums text-slate-600 sm:rounded-md sm:px-1.5 sm:py-0.5">
                         {count}
                       </span>
                     )}
@@ -2128,7 +2151,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
         </PageHeader>
 
         {/* Scrollable Content Body */}
-        <PageBody>
+        <PageBody className="pt-3 md:pt-6">
           <ExecutiveHub
             activeTab={activeTab}
             setActiveTab={setActiveTab}

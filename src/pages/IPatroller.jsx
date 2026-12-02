@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Progress } from "../components/ui/progress";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "../components/ui/dropdown-menu";
 import { PageHeader, PageBody, StatCard, Dot, ToneBadge, Toolbar, SectionTitle, EmptyState } from "../components/app";
 import { tone } from "../components/app/tones";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,9 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  ChevronLeft,
+  LayoutGrid,
+  List,
   Activity,
   TrendingUp,
   FileSpreadsheet,
@@ -201,6 +205,10 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   const [dailyCountsExportYear, setDailyCountsExportYear] = useState(new Date().getFullYear());
   const [isExportingDailyCounts, setIsExportingDailyCounts] = useState(false);
 
+  // Phone-only UI state: day picker for Daily counts and the optional month grid
+  const [mobileDayIndex, setMobileDayIndex] = useState(() => new Date().getDate() - 1);
+  const [showMobileMonthGrid, setShowMobileMonthGrid] = useState(false);
+
   // Calculate daily summary data for a specific day
   const getDailySummaryData = (dayIndex) => {
     const summaryData = {};
@@ -265,6 +273,20 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   };
 
   const selectedDates = generateDates(selectedMonth, selectedYear);
+
+  // Phone day picker: default to today (current month), the last day (past months) or day 1 (future months)
+  useEffect(() => {
+    const now = new Date();
+    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    if (selectedMonth === now.getMonth() && selectedYear === now.getFullYear()) {
+      setMobileDayIndex(now.getDate() - 1);
+    } else if (new Date(selectedYear, selectedMonth, 1) < now) {
+      setMobileDayIndex(daysInMonth - 1);
+    } else {
+      setMobileDayIndex(0);
+    }
+  }, [selectedMonth, selectedYear]);
+  const mobileDay = Math.min(Math.max(mobileDayIndex, 0), Math.max(selectedDates.length - 1, 0));
 
   // Municipalities by district with barangay counts
   const municipalitiesByDistrict = {
@@ -2590,6 +2612,88 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
     }
   };
 
+  // Criteria tab numbers for one municipality (shared by the desktop table and the phone cards)
+  const getCriteriaMetrics = (item) => {
+    const DAILY_MIN = 14;
+    const WEEKLY_MIN = DAILY_MIN * 7; // 98
+    const brgy = barangayCounts[item.municipality] || 0;
+    const daysToComplete = daysToCompleteCM[item.municipality] || 1;
+    const frequencyPerWeek = weeklyVisitFrequency[item.municipality] || 1;
+    const totalDays = selectedDates.length;
+
+    // Calculate weekly data for each of the 4 weeks
+    const weeklyActual = [];
+    const weeklyAttended = [];
+
+    // Get Action Taken counts from Command Center data for this municipality
+    const municipalityActionCounts = commandCenterActionData[item.municipality] || [0, 0, 0, 0];
+
+    for (let week = 0; week < 4; week++) {
+      const weekStart = week * 7;
+      const weekEnd = Math.min(weekStart + 7, totalDays);
+
+      if (weekStart < totalDays) {
+        const weekData = item.data.slice(weekStart, weekEnd);
+        const weekSum = weekData.reduce((sum, v) => sum + (v || 0), 0);
+        weeklyActual.push(weekSum);
+        // Use Action Taken count from Command Center data
+        weeklyAttended.push(municipalityActionCounts[week] || 0);
+      } else {
+        weeklyActual.push(0);
+        weeklyAttended.push(0);
+      }
+    }
+
+    // Calculate efficiency for each week: (No. of Report Attended / Minimum Number of Reports) × 100
+    const weeklyEfficiency = weeklyAttended.map(attended =>
+      Math.floor((attended / WEEKLY_MIN) * 100)
+    );
+
+    // Overall % = (Total Attended / Total Minimum) * 100, capped at 100%
+    const totalAttended = weeklyAttended.reduce((sum, attended) => sum + attended, 0);
+    const totalMinimum = WEEKLY_MIN * 4; // 4 weeks
+    const overallPercentage = Math.min(Math.floor((totalAttended / totalMinimum) * 100), 100);
+
+    return {
+      DAILY_MIN,
+      WEEKLY_MIN,
+      brgy,
+      daysToComplete,
+      frequencyPerWeek,
+      municipalityActionCounts,
+      weeklyActual,
+      weeklyAttended,
+      weeklyEfficiency,
+      totalAttended,
+      overallPercentage,
+    };
+  };
+
+  // Phone day view: same parsing as the grid cell input, same handler
+  const handleMobileCountChange = (item, dayIndex, inputValue) => {
+    let parsedValue;
+    if (inputValue === "" || inputValue === null) {
+      parsedValue = null; // Empty input = No Entry
+    } else {
+      const num = parseInt(inputValue);
+      parsedValue = isNaN(num) ? null : num; // Valid number or null
+    }
+    handleAddPatrolData(item.municipality, item.district, dayIndex, parsedValue);
+  };
+
+  // Phone day view: Enter jumps to the next municipality's input
+  const focusNextMobileInput = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const inputs = Array.from(document.querySelectorAll("[data-mobile-patrol-input]"));
+    const next = inputs[inputs.indexOf(e.currentTarget) + 1];
+    if (next) next.focus();
+    else e.currentTarget.blur();
+  };
+
+  const isLockedNoEntryMonth = [0, 1].includes(selectedMonth) && selectedYear === 2025;
+  const selectedMonthLabel = new Date(selectedYear, selectedMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
   return (
     <Layout onLogout={onLogout} onNavigate={onNavigate} currentPage={currentPage}>
       {/* CSS for hiding STATUS column during image export */}
@@ -2603,7 +2707,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
         <PageHeader
           icon={Car}
           eyebrow={
-            <>
+            <span className="hidden md:contents">
               <ToneBadge tone="blue" icon={Shield}>Patrol operations</ToneBadge>
               <span className="text-xs text-muted-foreground">{filteredData.length} municipalities</span>
               {false && (
@@ -2631,33 +2735,84 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   )}
                 </div>
               )}
+            </span>
+          }
+          title={
+            <>
+              <span className="md:hidden">I-Patroller</span>
+              <span className="hidden md:inline">I-Patroller Management</span>
             </>
           }
-          title="I-Patroller Management"
-          description={`${new Date(selectedYear, selectedMonth).toLocaleDateString(
-            "en-US",
-            { month: "long", year: "numeric" },
-          )} • Patrol activity dashboard`}
+          description={
+            <>
+              {selectedMonthLabel}
+              <span className="hidden md:inline"> • Patrol activity dashboard</span>
+            </>
+          }
           actions={
             <>
-              <Button variant="outline" onClick={() => setShowTopPerformersModal(true)}>
+              <Button variant="outline" onClick={() => setShowTopPerformersModal(true)} className="h-10 flex-1 sm:flex-none md:h-9">
                 <Target />
-                Top performers
+                <span className="sm:hidden">Ranking</span>
+                <span className="hidden sm:inline">Top performers</span>
               </Button>
-              <Button onClick={() => syncToFirestore()} disabled={loading}>
-                <Save />
+              <Button onClick={() => syncToFirestore()} disabled={loading} className="h-10 flex-1 sm:flex-none md:h-9">
+                {loading ? <Loader2 className="animate-spin md:hidden" /> : null}
+                <Save className={cn(loading && "max-md:hidden")} />
                 Save data
               </Button>
+              {/* Phone: secondary actions live in one menu */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" aria-label="More actions" className="size-10 shrink-0 md:hidden">
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel className="text-[13px]">{selectedMonthLabel}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="min-h-10 text-sm"
+                    onSelect={() => {
+                      setDailyCountsExportMonth(selectedMonth);
+                      setDailyCountsExportYear(selectedYear);
+                      setShowDailyCountsExportModal(true);
+                    }}
+                  >
+                    <FileSpreadsheet />
+                    Export daily counts (Excel)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-10 text-sm"
+                    disabled={isGeneratingPdf}
+                    onSelect={() => generateCriteriaPdf()}
+                  >
+                    {isGeneratingPdf ? <Loader2 className="animate-spin" /> : <FileText />}
+                    Criteria report (PDF)
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="min-h-10 text-sm"
+                    onSelect={() => {
+                      setActiveTab("daily");
+                      setShowMobileMonthGrid((v) => !v);
+                    }}
+                  >
+                    {showMobileMonthGrid ? <List /> : <LayoutGrid />}
+                    {showMobileMonthGrid ? "Show one day at a time" : "Show month grid"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           }
         >
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
-              <TabsTrigger value="daily" className="flex-none gap-2 px-3 py-1.5">
+            <TabsList className="h-auto w-full max-w-full justify-start overflow-x-auto sm:w-fit">
+              <TabsTrigger value="daily" className="flex-1 gap-2 px-3 py-2 sm:flex-none sm:py-1.5">
                 <Calendar />
                 Daily counts
               </TabsTrigger>
-              <TabsTrigger value="criteria" className="flex-none gap-2 px-3 py-1.5">
+              <TabsTrigger value="criteria" className="flex-1 gap-2 px-3 py-2 sm:flex-none sm:py-1.5">
                 <CheckCircle />
                 Criteria
               </TabsTrigger>
@@ -2676,21 +2831,22 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   value={selectedMonth}
                   onChange={setSelectedMonth}
                   options={MONTH_OPTIONS}
-                  className="w-full sm:w-40"
+                  className="h-10 min-w-0 flex-1 sm:w-40 sm:flex-none md:h-9"
                 />
                 <SimpleSelect
                   ariaLabel="Year"
                   value={selectedYear}
                   onChange={setSelectedYear}
                   options={buildYearOptions(YEAR_OPTIONS_START, YEAR_OPTIONS_END)}
-                  className="w-28 shrink-0"
+                  className="h-10 w-28 shrink-0 md:h-9"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-slate-50 px-3 py-2 text-[13px] text-muted-foreground md:text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
                   <BarChart3 className="size-3.5 text-primary" />
-                  Required counts per day
+                  <span className="md:hidden">Per day:</span>
+                  <span className="hidden md:inline">Required counts per day</span>
                 </span>
                 <Dot tone="emerald">14 = Active</Dot>
                 <Dot tone="amber">13 = Warning</Dot>
@@ -2698,7 +2854,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
               {activeTab === "daily" && (
                 <Button
                   onClick={() => {
@@ -2736,9 +2892,300 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
             </div>
           </Toolbar>
 
+          {/* ===== Phone only: Daily counts, one day at a time ===== */}
+          {activeTab === "daily" && (
+            <div id="ipatroller-mobile-daily" className="space-y-3 md:hidden">
+              {/* View switch: one day / month grid */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1" role="group" aria-label="Daily counts view">
+                <button
+                  type="button"
+                  aria-pressed={!showMobileMonthGrid}
+                  onClick={() => setShowMobileMonthGrid(false)}
+                  className={cn(
+                    "flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors",
+                    !showMobileMonthGrid ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+                  )}
+                >
+                  <List className="size-4" />
+                  One day
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showMobileMonthGrid}
+                  onClick={() => setShowMobileMonthGrid(true)}
+                  className={cn(
+                    "flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors",
+                    showMobileMonthGrid ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+                  )}
+                >
+                  <LayoutGrid className="size-4" />
+                  Month grid
+                </button>
+              </div>
+
+              {!showMobileMonthGrid && (
+                <>
+                  {/* Day picker (stays at the top while scrolling) */}
+                  <div className="sticky top-0 z-20 -mx-4 bg-canvas/95 px-4 py-1.5 backdrop-blur-sm">
+                    <div className="flex items-center gap-1.5 rounded-xl border bg-white p-1 shadow-sm">
+                      <Button
+                        variant="ghost"
+                        size="icon-lg"
+                        aria-label="Previous day"
+                        disabled={mobileDay <= 0}
+                        onClick={() => setMobileDayIndex(mobileDay - 1)}
+                        className="shrink-0"
+                      >
+                        <ChevronLeft className="size-5" />
+                      </Button>
+                      <SimpleSelect
+                        id="mobile-day-select"
+                        ariaLabel="Day"
+                        value={mobileDay}
+                        onChange={setMobileDayIndex}
+                        options={selectedDates.map((d, i) => ({
+                          value: i,
+                          label: `${d.fullDate}${d.isCurrentDay ? " · Today" : ""}`,
+                        }))}
+                        className="h-10 min-w-0 flex-1 justify-center gap-2 border-0 text-[15px] font-semibold shadow-none"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon-lg"
+                        aria-label="Next day"
+                        disabled={mobileDay >= selectedDates.length - 1}
+                        onClick={() => setMobileDayIndex(mobileDay + 1)}
+                        className="shrink-0"
+                      >
+                        <ChevronRight className="size-5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Day summary */}
+                  {(() => {
+                    const counts = filteredData.reduce((acc, item) => {
+                      const s = getStatusText(item.data[mobileDay], item.municipality);
+                      acc[s] = (acc[s] || 0) + 1;
+                      return acc;
+                    }, {});
+                    return (
+                      <div className="grid grid-cols-4 gap-2">
+                        {["Active", "Warning", "Inactive", "No Entry"].map((s) => (
+                          <div key={s} className="rounded-xl border bg-white px-1 py-2 text-center shadow-xs">
+                            <div className="text-lg font-bold leading-none tabular-nums text-slate-900">{counts[s] || 0}</div>
+                            <div className="mt-1.5 flex items-center justify-center gap-1 text-xs font-medium text-slate-600">
+                              <span className={cn("size-2 shrink-0 rounded-full", (PATROL_STATUS_SOLID[s] || "").split(" ").find((c) => c.startsWith("bg-")))} />
+                              {s}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+
+                  {isLockedNoEntryMonth && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800">
+                      <Info className="mt-0.5 size-4 shrink-0" />
+                      This month is locked as "No Entry" and cannot be edited.
+                    </div>
+                  )}
+
+                  {/* Municipality cards grouped by district */}
+                  {Object.keys(groupedData).map((district) => (
+                    <section key={district} className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleDistrictExpansion(district)}
+                        aria-expanded={!!expandedDistricts[district]}
+                        className="flex min-h-10 w-full items-center gap-2 px-1 text-left"
+                      >
+                        <Building2 className="size-4 text-slate-500" />
+                        <span className="text-sm font-semibold text-slate-900">{district}</span>
+                        <span className="text-[13px] text-muted-foreground">· {groupedData[district].length}</span>
+                        {expandedDistricts[district] ? (
+                          <ChevronUp className="ml-auto size-5 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="ml-auto size-5 text-slate-500" />
+                        )}
+                      </button>
+                      {expandedDistricts[district] && (
+                        <div className="divide-y overflow-hidden rounded-xl border bg-white shadow-sm">
+                          {groupedData[district].map((item) => {
+                            const value = item.data[mobileDay];
+                            const status = getStatusText(value, item.municipality);
+                            const disabled = item.isLocked || isLockedNoEntryMonth;
+                            const inputId = `patrol-data-m-${item.municipality}-${mobileDay}`;
+                            return (
+                              <div key={item.id} className="flex items-center gap-3 px-3 py-2.5">
+                                <div className="min-w-0 flex-1">
+                                  <label htmlFor={inputId} className="block truncate text-[15px] font-semibold text-slate-900">
+                                    {item.municipality}
+                                  </label>
+                                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <PatrolStatusBadge status={status} className="px-2 py-0.5 text-xs" />
+                                    <span className="text-[13px] text-muted-foreground">
+                                      {barangayCounts[item.municipality] || 0} brgys
+                                    </span>
+                                  </div>
+                                </div>
+                                <Input
+                                  id={inputId}
+                                  name={inputId}
+                                  type="number"
+                                  min="0"
+                                  inputMode="numeric"
+                                  enterKeyHint="next"
+                                  placeholder="–"
+                                  data-mobile-patrol-input=""
+                                  aria-label={`${item.municipality} patrol count`}
+                                  value={value !== null && value !== undefined ? value : ""}
+                                  onChange={(e) => handleMobileCountChange(item, mobileDay, e.target.value)}
+                                  onKeyDown={focusNextMobileInput}
+                                  onFocus={(e) => e.target.select()}
+                                  disabled={disabled}
+                                  className={cn(
+                                    "h-12 w-20 shrink-0 rounded-xl px-2 text-center text-lg font-semibold tabular-nums",
+                                    disabled && "bg-slate-100"
+                                  )}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  ))}
+
+                  <p className="px-1 text-center text-[13px] text-muted-foreground">
+                    Counts are kept on this device until you tap <span className="font-semibold text-slate-700">Save data</span>.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ===== Phone only: Criteria, one card per municipality ===== */}
+          {activeTab === "criteria" && (
+            <div id="ipatroller-mobile-criteria" className="space-y-3 md:hidden">
+              <Button
+                onClick={generateCriteriaPdf}
+                variant="outline"
+                className="h-10 w-full"
+                disabled={isGeneratingPdf}
+              >
+                {isGeneratingPdf ? <Loader2 className="animate-spin" /> : <FileText />}
+                {isGeneratingPdf ? "Generating..." : "Generate PDF"}
+              </Button>
+              {Object.keys(groupedData).map((district) => (
+                <section key={district} className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleDistrictExpansion(district)}
+                    aria-expanded={!!expandedDistricts[district]}
+                    className="flex min-h-10 w-full items-center gap-2 px-1 text-left"
+                  >
+                    <Building2 className="size-4 text-slate-500" />
+                    <span className="text-sm font-semibold text-slate-900">{district}</span>
+                    <span className="text-[13px] text-muted-foreground">· {groupedData[district].length}</span>
+                    {expandedDistricts[district] ? (
+                      <ChevronUp className="ml-auto size-5 text-slate-500" />
+                    ) : (
+                      <ChevronDown className="ml-auto size-5 text-slate-500" />
+                    )}
+                  </button>
+                  {expandedDistricts[district] &&
+                    groupedData[district].map((item, idx) => {
+                      const m = getCriteriaMetrics(item);
+                      const totalActual = m.weeklyActual.reduce((sum, v) => sum + v, 0);
+                      const rows = [
+                        { label: "Actual reports", values: m.weeklyActual, cls: "text-blue-600" },
+                        { label: "Attended", values: m.weeklyAttended, cls: "text-slate-900" },
+                        { label: "Efficiency", values: m.weeklyEfficiency.map((v) => `${v}%`), cls: "text-slate-700" },
+                      ];
+                      return (
+                        <Card key={item.id} className="gap-0 py-0">
+                          <div className="flex items-start gap-3 p-3.5 pb-2">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[13px] font-semibold tabular-nums text-slate-600">
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[15px] font-semibold text-slate-900">{item.municipality}</div>
+                              <div className="text-[13px] text-muted-foreground">{item.district}</div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <div className="text-xl font-bold leading-none tabular-nums text-emerald-600">{m.overallPercentage}%</div>
+                              <div className="mt-1 text-xs text-muted-foreground">Overall average</div>
+                            </div>
+                          </div>
+                          <div className="px-3.5">
+                            <Progress value={m.overallPercentage} className="h-1.5" indicatorClassName="bg-emerald-500" />
+                          </div>
+
+                          {/* Key numbers, 2 columns */}
+                          <dl className="grid grid-cols-2 gap-2 p-3.5 pb-0">
+                            {[
+                              { label: "Actual reports (W1–4)", value: totalActual, cls: "text-blue-600" },
+                              { label: "Reports attended", value: m.totalAttended, cls: "text-slate-900" },
+                              { label: "Barangays", value: m.brgy, cls: "text-slate-900" },
+                              { label: "Min. reports / week", value: m.WEEKLY_MIN, cls: "text-slate-900" },
+                            ].map((s) => (
+                              <div key={s.label} className="rounded-lg bg-slate-50 px-3 py-2">
+                                <dt className="text-xs text-muted-foreground">{s.label}</dt>
+                                <dd className={cn("text-base font-bold tabular-nums", s.cls)}>{s.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+
+                          {/* Weekly values */}
+                          <div className="m-3.5 overflow-hidden rounded-lg border">
+                            <div className="grid grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] bg-slate-50 text-center text-xs font-semibold text-slate-500">
+                              <div className="px-2 py-1.5 text-left">Week</div>
+                              {[1, 2, 3, 4].map((w) => (
+                                <div key={w} className="py-1.5">W{w}</div>
+                              ))}
+                            </div>
+                            {rows.map((r) => (
+                              <div key={r.label} className="grid grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] border-t text-center text-[13px]">
+                                <div className="px-2 py-2 text-left text-slate-600">{r.label}</div>
+                                {r.values.map((v, i) => (
+                                  <div key={i} className={cn("py-2 font-semibold tabular-nums", r.cls)}>{v}</div>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Other criteria constants */}
+                          <details className="group border-t">
+                            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3.5 text-[13px] font-medium text-slate-700 [&::-webkit-details-marker]:hidden">
+                              Criteria details
+                              <ChevronDown className="ml-auto size-4 text-slate-400 transition-transform group-open:rotate-180" />
+                            </summary>
+                            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 px-3.5 pb-3.5 text-[13px]">
+                              {[
+                                ["Min. reports / day", m.DAILY_MIN],
+                                ["Target barangays / day", 7],
+                                ["Days to complete a C/M", m.daysToComplete],
+                                ["Visits per barangay / week", m.frequencyPerWeek],
+                              ].map(([label, value]) => (
+                                <div key={label}>
+                                  <dt className="text-muted-foreground">{label}</dt>
+                                  <dd className="font-semibold tabular-nums text-slate-900">{value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </details>
+                        </Card>
+                      );
+                    })}
+                </section>
+              ))}
+            </div>
+          )}
+
           {/* Patrol Data Table */}
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="border-b px-5 py-4 [.border-b]:pb-4">
+          <Card className={cn("gap-0 overflow-hidden py-0", !(activeTab === "daily" && showMobileMonthGrid) && "max-md:hidden")}>
+            <CardHeader className="border-b px-4 py-4 sm:px-5 [.border-b]:pb-4">
               <CardTitle className="text-base">
                 {new Date(selectedYear, selectedMonth).toLocaleDateString(
                   "en-US",
@@ -2778,7 +3225,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   <TableRow>
                     {activeTab === "daily" ? (
                       <>
-                        <TableHead className="sticky left-0 z-10 min-w-[220px] bg-slate-50 pl-5">
+                        <TableHead className="sticky left-0 z-10 min-w-[150px] bg-slate-50 pl-3 sm:min-w-[220px] sm:pl-5">
                           Municipality
                         </TableHead>
                         <TableHead>
@@ -2787,7 +3234,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                         {selectedDates.map((date, index) => (
                           <TableHead
                             key={index}
-                            className={cn("px-2 text-center", date.isCurrentDay && "bg-blue-50 text-primary")}
+                            className={cn("px-1 text-center sm:px-2", date.isCurrentDay && "bg-blue-50 text-primary")}
                           >
                             {date.dayName} {date.dayNumber}
                           </TableHead>
@@ -2795,8 +3242,8 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                       </>
                     ) : (
                       <>
-                        <TableHead className={cn(CRITERIA_HEAD, "w-16 pl-5")}>Number</TableHead>
-                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[180px] text-left")}>Municipality / City</TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "w-16 pl-3 sm:pl-5")}>Number</TableHead>
+                        <TableHead className={cn(CRITERIA_HEAD, "min-w-[150px] text-left sm:min-w-[180px]")}>Municipality / City</TableHead>
                         <TableHead className={cn(CRITERIA_HEAD, "min-w-[100px]")}>
                           <div className="leading-tight">Number of<br />Barangay</div>
                         </TableHead>
@@ -2860,7 +3307,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                           }
                           className="p-0"
                         >
-                          <div className="sticky left-0 flex w-fit items-center gap-2.5 px-5 py-2">
+                          <div className="sticky left-0 flex w-fit items-center gap-2 px-3 py-2 sm:gap-2.5 sm:px-5">
                             <Button
                               variant="ghost"
                               size="icon-sm"
@@ -2893,14 +3340,14 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                           <TableRow key={item.id}>
                             {activeTab === "daily" ? (
                               <>
-                                <TableCell className="sticky left-0 z-10 bg-white pl-5 shadow-[1px_0_0_0_var(--color-slate-100)]">
+                                <TableCell className="sticky left-0 z-10 max-w-[160px] whitespace-normal bg-white pl-3 shadow-[1px_0_0_0_var(--color-slate-100)] sm:max-w-none sm:whitespace-nowrap sm:pl-5">
                                   <div className="flex items-center gap-3">
-                                    <MapPin className="size-4 shrink-0 text-slate-400" />
+                                    <MapPin className="hidden size-4 shrink-0 text-slate-400 sm:block" />
                                     <div className="min-w-0">
                                       <span className="font-medium text-slate-900">
                                         {item.municipality}
                                       </span>
-                                      <div className="text-xs text-muted-foreground">
+                                      <div className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
                                         {barangayCounts[item.municipality] || 0} barangays • {daysToCompleteCM[item.municipality] || 0} days C/M • {weeklyVisitFrequency[item.municipality] || 0}x/week
                                       </div>
                                     </div>
@@ -2916,7 +3363,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                             {activeTab === "daily" ? (
                               // Daily Counts Tab - Show all date columns
                               selectedDates.map((date, index) => (
-                                <TableCell key={index} className={cn("px-2 py-2 text-center", date.isCurrentDay && "bg-blue-50/50")}>
+                                <TableCell key={index} className={cn("px-1 py-1.5 text-center sm:px-2 sm:py-2", date.isCurrentDay && "bg-blue-50/50")}>
                                   <div className="flex flex-col items-center gap-1">
                                     <Input
                                       id={`patrol-data-${item.municipality}-${index}`}
@@ -2944,68 +3391,38 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                                       }}
                                       disabled={item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)}
                                       className={cn(
-                                        "h-8 w-16 px-1 text-center text-xs tabular-nums md:text-xs",
+                                        "h-9 w-14 px-1 text-center text-xs tabular-nums sm:h-8 sm:w-16 md:text-xs",
                                         (item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)) && "bg-slate-100"
                                       )}
                                     />
-                                    <PatrolStatusBadge status={getStatusText(item.data[index], item.municipality)} />
+                                    <PatrolStatusBadge status={getStatusText(item.data[index], item.municipality)} className="text-[11px] sm:text-[10px]" />
                                   </div>
                                 </TableCell>
                               ))
                             ) : (
                               // Status Tab - KPI Matrix per municipality
                               (() => {
-                                const DAILY_MIN = 14;
-                                const WEEKLY_MIN = DAILY_MIN * 7; // 98
-                                const brgy = barangayCounts[item.municipality] || 0;
-                                const daysToComplete = daysToCompleteCM[item.municipality] || 1;
-                                const frequencyPerWeek = weeklyVisitFrequency[item.municipality] || 1;
-                                const totalDays = selectedDates.length;
-
-                                // Calculate weekly data for each of the 4 weeks
-                                const weeklyActual = [];
-                                const weeklyAttended = [];
-
-                                // Get Action Taken counts from Command Center data for this municipality
-                                const municipalityActionCounts = commandCenterActionData[item.municipality] || [0, 0, 0, 0];
+                                const {
+                                  DAILY_MIN,
+                                  WEEKLY_MIN,
+                                  brgy,
+                                  daysToComplete,
+                                  frequencyPerWeek,
+                                  municipalityActionCounts,
+                                  weeklyActual,
+                                  weeklyAttended,
+                                  weeklyEfficiency,
+                                  overallPercentage,
+                                } = getCriteriaMetrics(item);
 
                                 // Debug logging for Action Taken integration
                                 if (municipalityActionCounts.some(count => count > 0)) {
                                   ipatrollerLog(`📊 ${item.municipality}: Using Action Taken counts:`, municipalityActionCounts);
                                 }
 
-                                for (let week = 0; week < 4; week++) {
-                                  const weekStart = week * 7;
-                                  const weekEnd = Math.min(weekStart + 7, totalDays);
-
-                                  if (weekStart < totalDays) {
-                                    const weekData = item.data.slice(weekStart, weekEnd);
-                                    const weekSum = weekData.reduce((sum, v) => sum + (v || 0), 0);
-                                    weeklyActual.push(weekSum);
-                                    // Use Action Taken count from Command Center data
-                                    weeklyAttended.push(municipalityActionCounts[week] || 0);
-                                  } else {
-                                    weeklyActual.push(0);
-                                    weeklyAttended.push(0);
-                                  }
-                                }
-
-                                // Calculate efficiency for each week: (No. of Report Attended / Minimum Number of Reports) × 100
-                                const weeklyEfficiency = weeklyAttended.map(attended =>
-                                  Math.floor((attended / WEEKLY_MIN) * 100)
-                                );
-
-                                // Calculate overall percentage based on the efficiency formula:
-                                // Overall % = (Total Attended / Total Minimum) * 100
-                                // Total Attended = sum of all weeks attended
-                                // Total Minimum = WEEKLY_MIN * 4 weeks
-                                // Cap at 100% maximum
-                                const totalAttended = weeklyAttended.reduce((sum, attended) => sum + attended, 0);
-                                const totalMinimum = WEEKLY_MIN * 4; // 4 weeks
-                                const overallPercentage = Math.min(Math.floor((totalAttended / totalMinimum) * 100), 100);
                                 return (
                                   <>
-                                    <TableCell className="pl-5 text-center text-slate-500 tabular-nums">{idx + 1}</TableCell>
+                                    <TableCell className="pl-3 text-center text-slate-500 tabular-nums sm:pl-5">{idx + 1}</TableCell>
                                     <TableCell>
                                       <div className="flex items-center gap-3">
                                         <MapPin className="size-4 shrink-0 text-slate-400" />
@@ -3106,12 +3523,14 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                 onClick={() => setShowDailyCountsExportModal(false)}
                 variant="outline"
                 disabled={isExportingDailyCounts}
+                className="max-sm:h-10"
               >
                 Close
               </Button>
               <Button
                 onClick={() => exportDailyCountsToExcel(dailyCountsExportMonth, dailyCountsExportYear)}
                 disabled={isExportingDailyCounts}
+                className="max-sm:h-10"
               >
                 {isExportingDailyCounts ? (
                   <>
@@ -3142,7 +3561,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
           {previewData && (
             <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl">
               {/* Modal Header */}
-              <DialogHeader className="border-b p-5 pr-14">
+              <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-5 sm:pr-14">
                 <div className="flex items-center gap-3">
                   <IconTile icon={Eye} tone="blue" />
                   <div className="text-left">
@@ -3154,7 +3573,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
 
               {/* Modal Content - Print Preview */}
               <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6">
-                <div className="space-y-6 rounded-xl border bg-white p-5 shadow-card sm:p-8">
+                <div className="space-y-6 rounded-xl border bg-white p-4 shadow-card sm:p-8">
                   {/* Report Header */}
                   <div className="text-center">
                     <h2 className="mb-2 text-xl font-bold text-slate-900 sm:text-2xl">{previewData.title}</h2>
@@ -3267,7 +3686,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
         >
           <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl">
             {/* Modal Header */}
-            <DialogHeader className="border-b p-5 pr-14">
+            <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-5 sm:pr-14">
               <div className="flex items-center gap-3">
                 <IconTile icon={FileText} tone="blue" />
                 <div className="text-left">
@@ -3281,7 +3700,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
 
             {/* Preview Content */}
             <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6">
-              <div className="mx-auto max-w-3xl space-y-6 rounded-xl border bg-white p-5 shadow-card sm:p-8">
+              <div className="mx-auto max-w-3xl space-y-6 rounded-xl border bg-white p-4 shadow-card sm:p-8">
                 {/* Report Header */}
                 <div className="border-b pb-6 text-center">
                   <h2 className="mb-2 text-xl font-bold text-slate-900 sm:text-2xl">Daily Patrol Summary Report</h2>
@@ -3448,15 +3867,17 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
         >
           <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl lg:max-w-7xl">
             {/* Header */}
-            <DialogHeader className="border-b p-5 pr-14">
+            <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-5 sm:pr-14">
               <div className="flex items-start gap-3">
                 <IconTile icon={Target} tone="blue" />
                 <div className="min-w-0 text-left">
-                  <DialogTitle className="text-xl">Top performers ranking</DialogTitle>
+                  <DialogTitle className="text-lg sm:text-xl">Top performers ranking</DialogTitle>
                   <DialogDescription className="mt-1">
-                    Top 12 performing municipalities based on patrol data for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                    <span className="hidden sm:inline">Top 12 performing municipalities based on patrol data for </span>
+                    <span className="sm:hidden">Top 12 · </span>
+                    {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
                   </DialogDescription>
-                  <Dot tone="emerald" className="mt-2 text-xs font-medium text-muted-foreground">
+                  <Dot tone="emerald" className="mt-2 text-xs font-medium text-muted-foreground max-sm:hidden">
                     Performance analytics active
                   </Dot>
                 </div>
@@ -3464,32 +3885,32 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
             </DialogHeader>
 
             {/* Filters & actions */}
-            <div className="flex flex-col gap-3 border-b bg-slate-50/60 px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-col gap-3 border-b bg-slate-50/60 px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 gap-y-3 sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                 {/* Month Selector */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                   <Label htmlFor="top-performers-month" className="w-12 shrink-0 text-muted-foreground sm:w-auto">Month</Label>
                   <SimpleSelect
                     id="top-performers-month"
                     value={selectedTopPerformersMonth}
                     onChange={setSelectedTopPerformersMonth}
                     options={MONTH_OPTIONS}
-                    className="w-full sm:w-36"
+                    className="h-10 w-full sm:h-9 sm:w-36"
                   />
                 </div>
                 {/* Year Selector */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                   <Label htmlFor="top-performers-year" className="w-12 shrink-0 text-muted-foreground sm:w-auto">Year</Label>
                   <SimpleSelect
                     id="top-performers-year"
                     value={selectedTopPerformersYear}
                     onChange={setSelectedTopPerformersYear}
                     options={TOP_PERFORMERS_YEAR_OPTIONS}
-                    className="w-full sm:w-24"
+                    className="h-10 w-full sm:h-9 sm:w-24"
                   />
                 </div>
                 {/* Signature Toggle */}
-                <label className="flex cursor-pointer items-center gap-2 sm:border-l sm:pl-3">
+                <label className="col-span-2 flex min-h-10 cursor-pointer items-center gap-2 sm:min-h-0 sm:border-l sm:pl-3">
                   <span className="relative inline-flex">
                     <input
                       type="checkbox"
@@ -3509,6 +3930,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   onClick={generateTopPerformersPDF}
                   disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
                   size="sm"
+                  className="h-10 flex-1 sm:h-8 sm:flex-none"
                 >
                   <FileText />
                   Generate PDF
@@ -3518,6 +3940,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   disabled={loadingTopPerformers || !getTopPerformers().length || isGeneratingImage}
                   variant="outline"
                   size="sm"
+                  className="h-10 flex-1 sm:h-8 sm:flex-none"
                 >
                   {isGeneratingImage ? (
                     <Loader2 className="animate-spin" />
@@ -3530,6 +3953,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   onClick={() => setShowTopPerformersModal(false)}
                   variant="ghost"
                   size="sm"
+                  className="h-9 flex-1 max-sm:hidden sm:h-8 sm:flex-none"
                 >
                   Close
                 </Button>
@@ -3537,7 +3961,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
             </div>
 
             {/* Content */}
-            <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
               {/* How the ranking works (collapsed by default) */}
               <details className="group mb-4 rounded-xl border bg-white shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
@@ -3573,7 +3997,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
               ) : getTopPerformers().length > 0 ? (
                 <div className="space-y-6">
                   {/* Summary Stats Cards */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 max-sm:[&_[data-slot=card-content]]:p-3.5 max-sm:[&_[data-slot=card-content]_.size-10]:hidden">
                     <StatCard
                       label="Active days (top rank)"
                       value={getTopPerformers()[0]?.activeDays || 0}
@@ -3624,9 +4048,71 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                     const performers = getTopPerformers();
 
                     return (
+                      <>
+                      {/* Phone only: ranked card list (the table below stays as the "Export Image" source) */}
+                      <ol id="top-performers-cards-mobile" className="space-y-2 md:hidden" aria-label={`Top performers, ${periodLabel}`}>
+                        {performers.map((performer, index) => {
+                          const activePercentage = performer.activePercentage;
+                          const level = levelFor(activePercentage);
+                          const isTop3 = index < 3;
+                          return (
+                            <li
+                              key={performer.id}
+                              className={cn(
+                                'rounded-xl border bg-white p-3 shadow-sm',
+                                index === 0 && 'border-amber-300 bg-amber-50'
+                              )}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span
+                                  className={cn(
+                                    'flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold tabular-nums',
+                                    isTop3 ? cn('ring-2', RANK_STYLES[index]) : 'bg-slate-200 text-slate-700'
+                                  )}
+                                >
+                                  {index + 1}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-[15px] font-semibold text-slate-900">{performer.municipality}</span>
+                                    {index === 0 && <Trophy className="size-4 shrink-0 text-amber-500" />}
+                                  </div>
+                                  <span className={cn('mt-1 inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white', DISTRICT_STYLES[performer.district] || 'bg-slate-600')}>
+                                    {performer.district}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                                {[
+                                  ['Active days', performer.activeDays],
+                                  ['Total patrols', performer.totalPatrols],
+                                  ['Action taken', performer.totalWeeklyAttendance || 0],
+                                ].map(([label, value]) => (
+                                  <div key={label} className="rounded-lg bg-slate-50 px-1 py-2 ring-1 ring-inset ring-slate-100">
+                                    <div className="text-base font-bold tabular-nums text-slate-900">{value}</div>
+                                    <div className="text-xs text-muted-foreground">{label}</div>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="mt-3 flex items-center gap-2">
+                                <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200">
+                                  <div className={cn('h-full rounded-full', level.bar)} style={{ width: `${Math.max(0, Math.min(100, activePercentage))}%` }} />
+                                </div>
+                                <span className="w-10 text-right text-sm font-bold tabular-nums text-slate-900">{activePercentage}%</span>
+                                <span className={cn('shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-white', level.badge)}>
+                                  {level.label}
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      <p className="-mb-3 px-1 text-[13px] font-medium text-muted-foreground md:hidden">
+                        Full table (used for Export Image)
+                      </p>
                       <div id="top-performers-table-preview" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                         {/* Title band */}
-                        <div className="flex items-center justify-between gap-3 bg-blue-700 px-5 py-4 text-white">
+                        <div className="flex items-center justify-between gap-3 bg-blue-700 px-4 py-3 text-white sm:px-5 sm:py-4">
                           <div className="flex items-center gap-3">
                             <span className="flex size-10 items-center justify-center rounded-lg bg-white/15">
                               <Trophy className="size-5 text-amber-300" />
@@ -3718,7 +4204,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                         </div>
 
                         {/* Legend */}
-                        <div className="status-column flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-slate-50 px-5 py-3 text-xs text-slate-600">
+                        <div className="status-column flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:px-5">
                           <span className="font-semibold text-slate-700">Status:</span>
                           {STATUS_LEVELS.map((l) => (
                             <span key={l.label} className="inline-flex items-center gap-1.5">
@@ -3731,6 +4217,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                           ))}
                         </div>
                       </div>
+                      </>
                     );
                   })()}
                 </div>
@@ -3828,6 +4315,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   <Button
                     onClick={() => setShowDateRangeModal(false)}
                     variant="outline"
+                    className="max-sm:h-10"
                   >
                     Cancel
                   </Button>
@@ -3852,6 +4340,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                       const toDate = new Date(pdfToYear, pdfToMonth);
                       return fromDate > toDate || isGeneratingRangePdf;
                     })()}
+                    className="max-sm:h-10"
                   >
                     {isGeneratingRangePdf ? (
                       <>
@@ -3898,7 +4387,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                       await generateTopPerformersImage('png');
                     }}
                     disabled={isGeneratingImage}
-                    className="group h-auto w-full justify-between rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
+                    className="group h-auto w-full justify-between whitespace-normal rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
@@ -3920,7 +4409,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                       await generateTopPerformersImage('jpeg');
                     }}
                     disabled={isGeneratingImage}
-                    className="group h-auto w-full justify-between rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
+                    className="group h-auto w-full justify-between whitespace-normal rounded-xl p-4 text-left hover:border-primary/40 hover:bg-blue-50/50"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex size-11 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
@@ -3940,6 +4429,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   <Button
                     onClick={() => setShowImageFormatModal(false)}
                     variant="outline"
+                    className="max-sm:h-10"
                   >
                     Cancel
                   </Button>

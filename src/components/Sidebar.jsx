@@ -68,7 +68,7 @@ const Sidebar = React.memo(({
 
   return (
     <TooltipProvider>
-      <aside className={`flex h-screen flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
+      <aside className={`flex h-dvh flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
         ${isCollapsed && !isMobile ? 'w-20' : 'w-72'}
         ${isMobile ? 'block' : 'hidden md:block'}`}>
         
@@ -138,7 +138,7 @@ const Sidebar = React.memo(({
                   size={isCollapsed && !isMobile ? "icon" : "default"}
                   className={`relative w-full h-10 font-medium transition-colors duration-150 group active:scale-100 ${
                     isActive 
-                      ? 'bg-blue-50 text-blue-700 hover:bg-blue-50 hover:text-blue-700 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-blue-600' 
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 hover:from-blue-600 hover:to-indigo-600 hover:text-white'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   } ${
                     isCollapsed && !isMobile ? 'px-2 justify-center' : 'px-3 justify-start'
@@ -147,7 +147,7 @@ const Sidebar = React.memo(({
                 >
                   {isCollapsed && !isMobile ? (
                     <div className={`p-1.5 rounded-md transition-all duration-200 ${
-                      isActive ? 'text-blue-600' : 'text-slate-500 group-hover:text-slate-900'
+                      isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-900'
                     }`}>
                       <Icon className="h-5 w-5" />
                     </div>
@@ -155,7 +155,7 @@ const Sidebar = React.memo(({
                     <div className="flex items-center gap-3 min-w-0 w-full">
                       <div className={`p-1.5 rounded-md transition-all duration-200 flex-shrink-0 ${
                         isActive 
-                          ? 'text-blue-600' 
+                          ? 'text-white' 
                           : 'text-slate-400 group-hover:text-slate-700'
                       }`}>
                         <Icon className="h-4.5 w-4.5" />

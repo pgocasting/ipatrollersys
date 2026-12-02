@@ -153,6 +153,42 @@ function LogRow({ log, source }) {
   );
 }
 
+// Phone layout: one card per log entry (the table is used from sm up)
+function LogCard({ log, source }) {
+  const user = log.userInfo || {};
+  const displayName = user.firstName && user.lastName
+    ? `${user.firstName} ${user.lastName}`
+    : user.email || "Unknown";
+
+  return (
+    <li className="space-y-2 px-4 py-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <ActionBadge action={log.action} />
+        <div className="shrink-0 text-right">
+          <div className="text-[13px] font-semibold text-slate-800">{formatTimestampRelative(log.timestamp)}</div>
+          <div className="mt-0.5 text-xs text-slate-400">{formatTimestamp(log.timestamp)}</div>
+        </div>
+      </div>
+      <div className="min-w-0">
+        <div className="truncate text-[15px] font-semibold text-slate-900">{displayName}</div>
+        {user.email && <div className="truncate text-[13px] text-slate-500">{user.email}</div>}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge variant="outline" className="border-blue-200 bg-blue-50 font-semibold capitalize text-blue-700">
+          {user.accessLevel || user.role || "—"}
+        </Badge>
+        <ToneBadge tone={source === "admin" ? "amber" : "emerald"}>
+          {source === "admin" ? "Admin" : "Activity"}
+        </ToneBadge>
+        {user.municipality && <span className="text-xs font-medium text-slate-500">{user.municipality}</span>}
+      </div>
+      {log.page && (
+        <div className="truncate font-mono text-[13px] font-medium text-indigo-600">{log.page}</div>
+      )}
+    </li>
+  );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function Logs({ onLogout, onNavigate, currentPage }) {
@@ -170,6 +206,7 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
   const [actionFilter, setActionFilter] = useState("all");
   const [municipalityFilter, setMunicipalityFilter] = useState("all");
   const [limitCount, setLimitCount] = useState(100);
+  const [showPhoneFilters, setShowPhoneFilters] = useState(false); // phone-only filter panel
 
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -285,6 +322,11 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
     { value: "activity", label: "Activity logs" },
   ];
 
+  // Phone-only helpers (UI only)
+  const LIMIT_STEPS = [50, 100, 250, 500];
+  const nextLimit = LIMIT_STEPS.find(n => n > limitCount);
+  const activePhoneFilters = (sourceFilter !== "all" ? 1 : 0) + (actionFilter !== "all" ? 1 : 0) + (municipalityFilter !== "all" ? 1 : 0);
+
   return (
     <Layout onLogout={onLogout} onNavigate={onNavigate} currentPage={currentPage}>
       <div className="flex h-full flex-col overflow-hidden">
@@ -301,23 +343,115 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
           }
           title="System Logs"
           description="Admin access and user activity across the system."
+          className="[&_h1+p]:hidden md:[&_h1+p]:block"
           actions={
             <>
-              <Button variant="outline" onClick={exportCSV} disabled={loading || filtered.length === 0}>
+              <Button variant="outline" onClick={exportCSV} disabled={loading || filtered.length === 0} className="hidden md:inline-flex">
                 <Download />
                 Export CSV
               </Button>
-              <Button onClick={fetchLogs} disabled={loading}>
+              <Button onClick={fetchLogs} disabled={loading} className="hidden md:inline-flex">
                 <RefreshCw className={loading ? "animate-spin" : ""} />
                 Refresh
               </Button>
+              {/* Phone-only compact actions */}
+              <div id="logs-phone-actions" className="grid w-full grid-cols-2 gap-2 md:hidden">
+                <Button variant="outline" onClick={exportCSV} disabled={loading || filtered.length === 0} className="h-10">
+                  <Download />
+                  Export CSV
+                </Button>
+                <Button onClick={fetchLogs} disabled={loading} className="h-10">
+                  <RefreshCw className={loading ? "animate-spin" : ""} />
+                  Refresh
+                </Button>
+              </div>
             </>
           }
         />
 
-        <PageBody className="space-y-6">
+        <PageBody className="space-y-3 pt-0 md:space-y-6 md:pt-6">
+          {/* ── Phone-only sticky search + filters ── */}
+          <div id="logs-phone-filters" className="sticky top-0 z-20 -mx-4 space-y-2 border-b bg-canvas/95 px-4 pb-2.5 pt-3 backdrop-blur md:hidden">
+            <div className="flex items-center gap-2">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search user, action, page…"
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant={showPhoneFilters || activePhoneFilters > 0 ? "default" : "outline"}
+                className="relative size-10 shrink-0 p-0"
+                onClick={() => setShowPhoneFilters(v => !v)}
+                aria-expanded={showPhoneFilters}
+                aria-label="Filters"
+              >
+                <Filter className="size-4" />
+                {activePhoneFilters > 0 && (
+                  <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">{activePhoneFilters}</span>
+                )}
+              </Button>
+            </div>
+            {showPhoneFilters && (
+              <div className="space-y-2">
+                <FilterChips options={sourceOptions} value={sourceFilter} onChange={setSourceFilter} className="w-full [&>button]:min-h-9 [&>button]:flex-1" />
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={actionFilter} onValueChange={setActionFilter}>
+                    <SelectTrigger className="col-span-2 h-10 w-full bg-white">
+                      <SelectValue placeholder="All actions" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All actions</SelectItem>
+                      {uniqueActions.filter(Boolean).map(a => (
+                        <SelectItem key={a} value={a}>{a.replace(/_/g, " ")}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={municipalityFilter} onValueChange={setMunicipalityFilter}>
+                    <SelectTrigger className="h-10 w-full min-w-0 bg-white">
+                      <SelectValue placeholder="All municipalities" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All municipalities</SelectItem>
+                      {uniqueMunicipalities.map(m => (
+                        <SelectItem key={m} value={m}>{m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={String(limitCount)} onValueChange={(v) => { setLimitCount(Number(v)); }}>
+                    <SelectTrigger className="h-10 w-full min-w-0 bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="50">Last 50</SelectItem>
+                      <SelectItem value="100">Last 100</SelectItem>
+                      <SelectItem value="250">Last 250</SelectItem>
+                      <SelectItem value="500">Last 500</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── Phone-only compact stats ── */}
+          <div id="logs-phone-stats" className="grid grid-cols-4 gap-2 md:hidden">
+            {[
+              { label: "Total", value: deduped.length, cls: "text-blue-700" },
+              { label: "24 hrs", value: todayCount, cls: "text-emerald-700" },
+              { label: "Logins", value: loginCount, cls: "text-indigo-700" },
+              { label: "Shown", value: filtered.length, cls: "text-violet-700" },
+            ].map(s => (
+              <div key={s.label} className="rounded-xl border bg-white px-1.5 py-2 text-center shadow-xs">
+                <p className={"text-base font-bold tabular-nums " + s.cls}>{s.value.toLocaleString()}</p>
+                <p className="text-[11px] font-medium text-muted-foreground">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
           {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="hidden grid-cols-2 gap-3 sm:gap-4 md:grid xl:grid-cols-4">
             <StatCard label="Total logs" value={deduped.length.toLocaleString()} icon={ScrollText} tone="blue" />
             <StatCard label="Last 24 hours" value={todayCount.toLocaleString()} icon={Activity} tone="emerald" />
             <StatCard label="Login events" value={loginCount.toLocaleString()} icon={LogIn} tone="indigo" />
@@ -325,17 +459,17 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
           </div>
 
           {/* ── Filters ── */}
-          <Toolbar>
+          <Toolbar className="hidden md:flex">
             <SearchInput
               value={search}
               onChange={setSearch}
               placeholder="Search by user, action, page…"
               className="md:max-w-sm"
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <FilterChips options={sourceOptions} value={sourceFilter} onChange={setSourceFilter} />
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <FilterChips options={sourceOptions} value={sourceFilter} onChange={setSourceFilter} className="col-span-2 w-full justify-between sm:w-auto sm:justify-start [&>button]:flex-1 sm:[&>button]:flex-none" />
               <Select value={actionFilter} onValueChange={setActionFilter}>
-                <SelectTrigger className="h-9 w-full bg-white sm:w-[170px]">
+                <SelectTrigger className="col-span-2 h-10 w-full bg-white sm:h-9 sm:w-[170px]">
                   <SelectValue placeholder="All actions" />
                 </SelectTrigger>
                 <SelectContent>
@@ -346,7 +480,7 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
                 </SelectContent>
               </Select>
               <Select value={municipalityFilter} onValueChange={setMunicipalityFilter}>
-                <SelectTrigger className="h-9 w-full bg-white sm:w-[180px]">
+                <SelectTrigger className="h-10 w-full min-w-0 bg-white sm:h-9 sm:w-[180px]">
                   <SelectValue placeholder="All municipalities" />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,7 +491,7 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
                 </SelectContent>
               </Select>
               <Select value={String(limitCount)} onValueChange={(v) => { setLimitCount(Number(v)); }}>
-                <SelectTrigger className="h-9 w-full bg-white sm:w-[120px]">
+                <SelectTrigger className="h-10 w-full min-w-0 bg-white sm:h-9 sm:w-[120px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -372,9 +506,9 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
 
           {/* ── Table ── */}
           <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="border-b px-5 py-4 [.border-b]:pb-4">
+            <CardHeader className="border-b px-4 py-3 sm:px-5 md:py-4 [.border-b]:pb-3 md:[.border-b]:pb-4">
               <CardTitle className="text-base">Log entries</CardTitle>
-              <CardDescription>Newest first, duplicate events within 2 seconds are merged.</CardDescription>
+              <CardDescription className="hidden md:block">Newest first, duplicate events within 2 seconds are merged.</CardDescription>
               <CardAction>
                 <Badge variant="secondary" className="tabular-nums">{filtered.length.toLocaleString()}</Badge>
               </CardAction>
@@ -400,6 +534,13 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
               ) : filtered.length === 0 ? (
                 <EmptyState icon={ScrollText} title="No logs match your filters." />
               ) : (
+                <>
+                <ul id="logs-phone-list" className="divide-y md:hidden">
+                  {filtered.map(log => (
+                    <LogCard key={log.id} log={log} source={log._source} />
+                  ))}
+                </ul>
+                <div className="hidden md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -417,11 +558,25 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
+                </>
               )}
             </CardContent>
-            <div className="border-t bg-slate-50/60 px-5 py-3 text-right text-xs text-muted-foreground">
+            <div className="border-t bg-slate-50/60 px-4 py-3 text-center text-[13px] text-muted-foreground sm:px-5 md:text-right md:text-xs">
               Showing <strong className="font-semibold text-slate-700">{filtered.length}</strong> of{" "}
               <strong className="font-semibold text-slate-700">{deduped.length}</strong> total log entries
+              {nextLimit && !loading && !error && (
+                <Button
+                  id="logs-phone-load-more"
+                  type="button"
+                  variant="outline"
+                  className="mt-2.5 h-11 w-full bg-white text-[15px] md:hidden"
+                  onClick={() => setLimitCount(nextLimit)}
+                >
+                  <ChevronDown />
+                  Load more (last {nextLimit})
+                </Button>
+              )}
             </div>
           </Card>
         </PageBody>

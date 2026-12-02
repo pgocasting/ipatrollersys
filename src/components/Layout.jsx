@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useSidebar } from "../hooks/useSidebar";
 import Sidebar from "./Sidebar";
 import SidebarToggle from "./SidebarToggle";
+import MobileBottomNav from "./MobileBottomNav";
 import { 
   Home, 
   Car, 
@@ -108,7 +109,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
 
   if (!mounted) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="flex h-dvh w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="relative flex flex-col items-center">
           <div className="relative w-32 h-32 flex items-center justify-center mb-4">
             {/* White Theme Mini Atomic Core */}
@@ -142,7 +143,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
   }
 
   return (
-    <div className="flex h-screen w-full bg-canvas dark:bg-slate-950">
+    <div className="flex h-dvh w-full bg-canvas dark:bg-slate-950">
       {/* Mobile Sidebar using Sheet */}
       <Sheet open={sidebarOpen} onOpenChange={closeSidebar}>
         <SheetTrigger asChild>
@@ -186,24 +187,22 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
         />
       </div>
 
-      {/* Main Content Area */}
-      <main className="flex-1 min-w-0 overflow-auto bg-canvas dark:bg-slate-900">
+      {/* Main Content Area — on phones it stops above the bottom bar */}
+      <main className="flex-1 min-w-0 overflow-auto bg-canvas pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0 dark:bg-slate-900">
         <div className="h-full">
           {children}
         </div>
       </main>
 
-      {/* Mobile Menu Button - Fixed Position */}
-      <div className="fixed top-4 left-4 z-50 md:hidden">
-        <SidebarToggle
-          type="mobile-trigger"
-          variant="outline"
-          size="icon"
-          className="bg-white/90 backdrop-blur shadow-lg shadow-slate-900/10 border-slate-200 text-slate-800 hover:bg-white rounded-xl"
-          onToggle={openSidebar}
-          showTooltip={false}
-        />
-      </div>
+      {/* Phones: app-style bottom bar (replaces the old top-left menu button) */}
+      <MobileBottomNav
+        navigationItems={navigationItems}
+        currentPage={currentPage}
+        onNavigate={handlePageNavigation}
+        onOpenMenu={openSidebar}
+        onShowHelp={onShowHelp}
+        canOpenSettings={isAdmin || userAccessLevel === 'ipatroller' || userAccessLevel === 'command-center'}
+      />
     </div>
   );
 } 

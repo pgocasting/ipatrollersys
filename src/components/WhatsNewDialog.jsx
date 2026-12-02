@@ -63,14 +63,14 @@ function ChangeGroups({ release, showPages = false, compact = false }) {
         const Icon = group.icon;
         return (
           <section key={group.type}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className={cn("flex size-6 items-center justify-center rounded-md", group.tone.icon)}>
                 <Icon className="size-3.5" />
               </span>
               <h4 className="text-sm font-semibold text-slate-900">{group.title}</h4>
               {!compact && <span className="text-xs text-muted-foreground">· {group.hint}</span>}
             </div>
-            <ul className="mt-2 space-y-1.5 pl-8">
+            <ul className="mt-2 space-y-1.5 pl-6 sm:pl-8">
               {group.items.map((item, i) => (
                 <li key={i} className="relative text-sm leading-relaxed text-slate-700">
                   <span className={cn("absolute -left-4 top-[9px] size-1.5 rounded-full", group.tone.dot)} />
@@ -136,13 +136,13 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl lg:max-w-2xl">
-        <DialogHeader className="border-b p-5 text-left sm:p-6">
+        <DialogHeader className="border-b p-4 pr-12 text-left sm:p-6">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30">
+            <div className="flex size-9 shrink-0 sm:size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30">
               <Sparkles className="size-5" />
             </div>
-            <div>
-              <DialogTitle className="text-xl">
+            <div className="min-w-0">
+              <DialogTitle className="text-lg sm:text-xl">
                 What's new{!showAll && pageLabel ? <span className="text-slate-500"> · {pageLabel}</span> : null}
               </DialogTitle>
               <DialogDescription>
@@ -153,7 +153,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
             </div>
           </div>
           {canViewAll && page && (
-            <div className="mt-3 inline-flex w-fit rounded-lg border bg-slate-50 p-0.5 text-xs font-medium" role="tablist" aria-label="Which updates to show">
+            <div className="mt-3 flex w-full rounded-lg border bg-slate-50 p-0.5 text-xs font-medium sm:inline-flex sm:w-fit" role="tablist" aria-label="Which updates to show">
               {[["page", pageLabel || "This page"], ["all", "All updates"]].map(([key, text]) => (
                 <button
                   key={key}
@@ -162,7 +162,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
                   aria-selected={scope === key}
                   onClick={() => { setScope(key); setExpanded(new Set()); }}
                   className={cn(
-                    "rounded-md px-3 py-1 transition-colors",
+                    "min-h-9 flex-1 truncate rounded-md px-3 py-1 transition-colors sm:min-h-0 sm:flex-none",
                     scope === key ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-800"
                   )}
                 >
@@ -173,7 +173,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
           )}
         </DialogHeader>
 
-        <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50/60 p-5 sm:p-6">
+        <div className="flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-3 sm:space-y-6 sm:p-6">
           {!latest && (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-white px-6 py-12 text-center">
               <Sparkles className="mb-2 size-6 text-slate-300" />
@@ -184,7 +184,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
           {/* Latest update */}
           {latest && (
             <section className="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
-              <div className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4">
+              <div className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-4 py-3 sm:px-5 sm:py-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge className="font-bold tabular-nums">v{latest.version}</Badge>
                   <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">Latest update</Badge>
@@ -193,9 +193,9 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
                     {formatReleaseDate(latest.date, { month: "long", day: "numeric", year: "numeric" })}
                   </span>
                 </div>
-                <h3 className="mt-2 text-lg font-semibold text-slate-900">{latest.title}</h3>
+                <h3 className="mt-2 text-base font-semibold text-slate-900 sm:text-lg">{latest.title}</h3>
               </div>
-              <div className="px-5 py-4">
+              <div className="px-4 py-4 sm:px-5">
                 <ChangeGroups release={latest} showPages={showAll} />
               </div>
             </section>
@@ -204,7 +204,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
           {/* Earlier updates */}
           {older.length > 0 && (
             <section>
-              <div className="mb-2 flex items-center gap-2 px-1">
+              <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1">
                 <History className="size-4 text-slate-400" />
                 <h3 className="text-sm font-semibold text-slate-700">Earlier updates</h3>
                 <span className="text-xs text-muted-foreground">· click one to see the details</span>
@@ -218,13 +218,13 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
                         type="button"
                         onClick={() => toggle(release.version)}
                         aria-expanded={isOpen}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                        className="flex w-full items-center gap-2.5 px-3 py-3 text-left transition-colors hover:bg-slate-50 sm:gap-3 sm:px-4"
                       >
-                        <Badge variant="outline" className="w-16 shrink-0 justify-center bg-slate-50 font-semibold tabular-nums text-slate-700">
+                        <Badge variant="outline" className="w-14 shrink-0 justify-center bg-slate-50 sm:w-16 font-semibold tabular-nums text-slate-700">
                           v{release.version}
                         </Badge>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-900">{release.title}</p>
+                          <p className="line-clamp-2 text-sm font-medium text-slate-900 sm:line-clamp-none sm:truncate">{release.title}</p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="text-xs text-muted-foreground">
                               {formatReleaseDate(release.date)}
@@ -235,7 +235,7 @@ export default function WhatsNewDialog({ open, onOpenChange, page, canViewAll = 
                         <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", isOpen && "rotate-180")} />
                       </button>
                       {isOpen && (
-                        <div className="border-t bg-slate-50/50 px-4 py-3 sm:pl-[92px]">
+                        <div className="border-t bg-slate-50/50 px-3 py-3 sm:px-4 sm:pl-[92px]">
                           <ChangeGroups release={release} showPages={showAll} compact />
                         </div>
                       )}

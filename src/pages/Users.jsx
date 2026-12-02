@@ -9,6 +9,7 @@ import { Badge } from "../components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { PageHeader, PageBody, StatCard, ToneBadge, SearchInput, Toolbar, EmptyState } from "../components/app";
 import { tone } from "../components/app/tones";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ import { useFirebase } from "../hooks/useFirebase";
 import { doc, getDoc, collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, User, UserPlus, Users as UsersIcon, Shield, Search, Mail, Phone, Building2, MapPin, Edit2, Trash2, Activity, Zap, WifiOff, ChevronDown, ChevronRight, Download, Image as ImageIcon, KeyRound, Filter, FileChartColumn, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, Loader2, User, UserPlus, Users as UsersIcon, Shield, Search, Mail, Phone, Building2, MapPin, Edit2, Trash2, Activity, Zap, WifiOff, ChevronDown, ChevronRight, Download, Image as ImageIcon, KeyRound, Filter, FileChartColumn, CheckCircle2, Clock, MoreHorizontal } from "lucide-react";
 import { logUserManagementAction, logAdminAccess } from '../utils/adminLogger';
 import { useAuth } from '../contexts/AuthContext';
 import * as htmlToImage from 'html-to-image';
@@ -576,18 +577,19 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
               icon={UsersIcon}
               title="User Management"
               description="Manage system users and access levels securely."
+              className="[&_h1+p]:hidden md:[&_h1+p]:block max-md:[&>div>div]:gap-0"
               actions={
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                   <DialogTrigger asChild>
-                    <Button className="w-full sm:w-auto">
+                    <Button className="hidden w-full sm:w-auto md:inline-flex">
                       <UserPlus />
                       New Identity
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-[650px]">
-                    <DialogHeader className="border-b p-6">
-                      <div className="flex items-center gap-4">
-                        <div className="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                    <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6">
+                      <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="flex size-10 shrink-0 items-center sm:size-11 justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                           <UserPlus className="size-5" />
                         </div>
                         <div className="text-left">
@@ -599,7 +601,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                       </div>
                     </DialogHeader>
 
-                    <form onSubmit={handleCreateUser} className="space-y-6 p-6">
+                    <form onSubmit={handleCreateUser} className="space-y-5 p-4 sm:space-y-6 sm:p-6">
                       {/* Personal Information Section */}
                       <FormSection icon={User} title="Personal information">
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -793,7 +795,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                             Cancel
                           </Button>
                         </DialogClose>
-                        <Button type="submit" name="create-user" disabled={createLoading}>
+                        <Button type="submit" name="create-user" disabled={createLoading} className="h-11 text-[15px] sm:h-9 sm:text-sm">
                           {createLoading ? (
                             <>
                               <Loader2 className="animate-spin" />
@@ -954,7 +956,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                     <DialogClose asChild>
                       <Button type="button" variant="outline">Cancel</Button>
                     </DialogClose>
-                    <Button type="submit" name="update-user" disabled={updateLoading}>
+                    <Button type="submit" name="update-user" disabled={updateLoading} className="h-11 text-[15px] sm:h-9 sm:text-sm">
                       {updateLoading && <Loader2 className="animate-spin" />}
                       Save Changes
                     </Button>
@@ -1014,10 +1016,51 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
             </Dialog>
 
             {/* Scrollable Content */}
-            <PageBody className="space-y-6">
+            <PageBody className="space-y-3 pt-0 md:space-y-6 md:pt-6">
+
+              {/* Phone-only sticky search + role filter */}
+              <div id="users-phone-filters" className="sticky top-0 z-20 -mx-4 flex items-center gap-2 border-b bg-canvas/95 px-4 pb-2.5 pt-3 backdrop-blur md:hidden">
+                <SearchInput
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Search users…"
+                  className="min-w-0 flex-1"
+                />
+                <Select value={filterAccessLevel} onValueChange={setFilterAccessLevel}>
+                  <SelectTrigger id="users-phone-filter-access" aria-label="Access level" className="h-10 w-[8.5rem] shrink-0 bg-white">
+                    <SelectValue placeholder="All roles" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All roles</SelectItem>
+                    <SelectItem value="command-center">Command Center</SelectItem>
+                    <SelectItem value="ipatroller">IPatroller</SelectItem>
+                    <SelectItem value="quarry-monitoring">Quarry Site Monitoring</SelectItem>
+                    <SelectItem value="incidents">Incidents</SelectItem>
+                    <SelectItem value="viewing">Viewing</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Phone-only compact stats */}
+              <div id="users-phone-stats" className="grid grid-cols-2 gap-2 md:hidden">
+                {[
+                  { label: "Total users", value: users.filter(u => u.role !== "Admin").length, cls: "text-blue-700", icon: UsersIcon },
+                  { label: "Command Center", value: users.filter(u => u.accessLevel === "command-center").length, cls: "text-indigo-700", icon: Shield },
+                  { label: "Active now", value: onlineUsers, cls: "text-emerald-700", icon: Activity },
+                  { label: "Offline now", value: offlineUsers, cls: "text-rose-700", icon: WifiOff },
+                ].map(({ label, value, cls, icon: TileIcon }) => (
+                  <div key={label} className="flex items-center gap-2.5 rounded-xl border bg-white px-3 py-2.5 shadow-xs">
+                    <TileIcon className={cn("size-4 shrink-0", cls)} />
+                    <div className="min-w-0">
+                      <p className={cn("text-lg font-bold leading-tight tabular-nums", cls)}>{value}</p>
+                      <p className="truncate text-xs text-muted-foreground">{label}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
               {/* Stats Cards */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="hidden grid-cols-2 gap-3 sm:gap-4 md:grid lg:grid-cols-3">
                 <StatCard
                   label="Total users"
                   value={users.filter(u => u.role !== "Admin").length}
@@ -1035,11 +1078,12 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                   value={users.filter(u => !['command-center', 'Admin'].includes(u.accessLevel) && u.role !== "Admin").length}
                   icon={User}
                   tone="violet"
+                  className="col-span-2 sm:col-span-1"
                 />
               </div>
 
               {/* Presence Stats Cards */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="hidden grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid">
                 <StatCard
                   label="Active now"
                   value={onlineUsers}
@@ -1059,7 +1103,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
               </div>
 
               {/* Search and Filter Section */}
-              <Toolbar>
+              <Toolbar className="hidden md:flex">
                 <SearchInput
                   value={searchQuery}
                   onChange={setSearchQuery}
@@ -1140,7 +1184,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                 }
 
                 return (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                     {Object.keys(groupedUsers)
                       .filter(accessLevel => accessLevel !== 'action-center') // Filter out action-center
                       .map((accessLevel) => {
@@ -1158,7 +1202,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                         >
                           <CardHeader
                             className={cn(
-                              "cursor-pointer select-none px-5 py-4 transition-colors hover:bg-slate-50/80",
+                              "cursor-pointer select-none px-4 py-4 transition-colors hover:bg-slate-50/80 sm:px-5",
                               isOpen && "border-b [.border-b]:pb-4"
                             )}
                             onClick={(e) => {
@@ -1187,6 +1231,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                                     <Button
                                       size="icon-sm"
                                       variant="outline"
+                                      className="size-9 sm:size-8"
                                       onClick={() => setShowCommandCenterSummary(true)}
                                       title="Generate Summary Report"
                                       aria-label="Generate summary report"
@@ -1208,6 +1253,96 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                           </CardHeader>
                           {isOpen && (
                             <CardContent className="p-0">
+                              {/* Phones: one card per user, same actions as the table */}
+                              <ul className="divide-y md:hidden">
+                                {usersInGroup.map((u) => {
+                                  const status = presenceMap[u.email]?.status || 'offline';
+                                  return (
+                                    <li key={u.id} className="flex items-start gap-3 px-4 py-3.5">
+                                      <div className="relative mt-0.5 shrink-0">
+                                        <div className="flex size-11 items-center justify-center rounded-full bg-blue-50 text-[15px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
+                                          {(u.firstName?.[0] || '') + (u.lastName?.[0] || '')}
+                                        </div>
+                                        <div className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-200">
+                                          <div
+                                            className={cn("size-full rounded-full", status === 'online' ? "bg-emerald-500" : status === 'idle' ? "bg-amber-400" : "bg-rose-500")}
+                                            title={status === 'online' ? "Online & Processing" : status === 'idle' ? "Logged In but Idle" : "Offline"}
+                                          />
+                                        </div>
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                          <p className="text-[15px] font-semibold leading-tight text-slate-900">
+                                            {`${u.firstName || ""} ${u.lastName || ""}`.trim()}
+                                          </p>
+                                          {status === 'idle' && (
+                                            <ToneBadge tone="amber" icon={Zap}>
+                                              {(() => {
+                                                const lastActive = presenceMap[u.email]?.lastActive;
+                                                if (!lastActive) return 'Idle';
+                                                const lastActiveTime = lastActive.toDate ? lastActive.toDate() : new Date(lastActive);
+                                                const diffMins = Math.floor((currentTime - lastActiveTime.getTime()) / 60000);
+                                                return diffMins > 0 ? `${diffMins}m Idle` : 'Idle';
+                                              })()}
+                                            </ToneBadge>
+                                          )}
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-muted-foreground">
+                                          <span className="inline-flex items-center gap-1">
+                                            <MapPin className="size-3.5 text-slate-400" />
+                                            {u.municipality || 'Unspecified'}
+                                          </span>
+                                          {u.username && (
+                                            <span className="inline-flex min-w-0 items-center gap-1 font-mono text-slate-600">
+                                              <User className="size-3.5 shrink-0 text-slate-400" />
+                                              <span className="truncate">{u.username}</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-slate-600">
+                                          <Mail className="size-3.5 shrink-0 text-slate-400" />
+                                          <span className="truncate">{u.email}</span>
+                                        </div>
+                                        {u.phoneNumber && (
+                                          <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-600">
+                                            <Phone className="size-3.5 shrink-0 text-slate-400" />
+                                            <span className="tabular-nums">{u.phoneNumber}</span>
+                                          </div>
+                                        )}
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                          <ToneBadge tone="blue">{u.role}</ToneBadge>
+                                          <ToneBadge tone="slate">
+                                            {u.department === 'agriculture' ? 'Agriculture' : u.department === 'pg-enro' ? 'PG-ENRO' : u.department === 'pnp' ? 'PNP' : 'N/A'}
+                                          </ToneBadge>
+                                        </div>
+                                      </div>
+                                      <DropdownMenu modal={false}>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="-mr-2 size-10 shrink-0 text-slate-500"
+                                            aria-label={`Actions for ${`${u.firstName || ""} ${u.lastName || ""}`.trim() || 'user'}`}
+                                          >
+                                            <MoreHorizontal className="size-5" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="min-w-44">
+                                          <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => handleEditUser(u)}>
+                                            <Edit2 />
+                                            Modify
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem variant="destructive" className="min-h-11 text-[15px]" onSelect={() => handleDeleteUser(u)}>
+                                            <Trash2 />
+                                            Terminate
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                              <div className="hidden md:block">
                               <Table>
                                 <TableHeader>
                                   <TableRow>
@@ -1320,6 +1455,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                                   ))}
                                 </TableBody>
                               </Table>
+                              </div>
                             </CardContent>
                           )}
                         </Card>
@@ -1328,7 +1464,19 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                   </div>
                 );
               })()}
+              {/* Room so the floating button never covers the last card */}
+              <div className="h-14 md:hidden" aria-hidden="true" />
             </PageBody>
+
+            {/* Phone-only floating "Add user" button (opens the same create dialog) */}
+            <Button
+              id="users-phone-add"
+              onClick={() => setIsDialogOpen(true)}
+              className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-12 rounded-full px-5 text-[15px] shadow-lg shadow-primary/30 md:hidden"
+            >
+              <UserPlus className="size-5" />
+              Add user
+            </Button>
           </>
         )}
       </div>
@@ -1337,16 +1485,16 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
       <Dialog open={showCommandCenterSummary} onOpenChange={setShowCommandCenterSummary}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle className="text-xl">Command Center Summary Report</DialogTitle>
+            <DialogTitle className="pr-8 text-lg sm:pr-0 sm:text-xl">Command Center Summary Report</DialogTitle>
             <DialogDescription>
               Status breakdown of all Command Center users by municipality
             </DialogDescription>
           </DialogHeader>
 
-          <div ref={commandCenterSummaryRef} className="rounded-xl border bg-white p-6 sm:p-8">
+          <div ref={commandCenterSummaryRef} className="rounded-xl border bg-white p-4 sm:p-8">
             {/* Header */}
-            <div className="mb-8 border-b-2 border-primary pb-4 text-center">
-              <h1 className="mb-1 text-2xl font-bold text-slate-900">Command Center Summary</h1>
+            <div className="mb-6 border-b-2 border-primary pb-4 text-center sm:mb-8">
+              <h1 className="mb-1 text-xl font-bold sm:text-2xl text-slate-900">Command Center Summary</h1>
               <p className="text-sm font-medium text-slate-600">
                 Generated on {new Date().toLocaleDateString('en-US', {
                   month: 'long',

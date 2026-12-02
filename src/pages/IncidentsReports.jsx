@@ -1926,6 +1926,67 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     if (t.startsWith("other")) return "slate";
     return "blue";
   };
+  // Phone: the same row actions (edit / link / delete) in one small "more" menu on each card
+  const renderPhoneRowMenu = (incident) => (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          aria-label="Report actions"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MoreHorizontal className="size-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={4} className="w-48" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuItem className="min-h-10 cursor-pointer gap-3 text-sm" onClick={() => openIncidentDetails(incident)}>
+          <Eye className="size-4 text-slate-500" />
+          View details
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-10 cursor-pointer gap-3 text-sm"
+          onClick={() => {
+            setShowAddModal(false);
+            setShowViewModal(false);
+            setShowSummaryModal(false);
+            setShowPdfEditModal(false);
+            setShowPdfPreviewModal(false);
+            setEditingIncident(validateIncidentForEdit(incident));
+            setShowEditModal(true);
+          }}
+        >
+          <Edit className="size-4 text-slate-500" />
+          Edit
+        </DropdownMenuItem>
+        {incident.link && (
+          <DropdownMenuItem className="min-h-10 cursor-pointer gap-3 text-sm" onClick={() => window.open(incident.link, '_blank')}>
+            <Link className="size-4 text-slate-500" />
+            Open link
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="min-h-10 cursor-pointer gap-3 text-sm text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+          onClick={() => {
+            setShowAddModal(false);
+            setShowViewModal(false);
+            setShowEditModal(false);
+            setShowSummaryModal(false);
+            setShowPdfEditModal(false);
+            setShowPdfPreviewModal(false);
+            setDeletingIncident(incident);
+            setShowDeleteModal(true);
+          }}
+        >
+          <Trash2 className="size-4 text-rose-600" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const renderRowActions = (incident) => (
     <>
       <Button
@@ -3857,7 +3918,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           icon={AlertTriangle}
           eyebrow={
             <>
-              <ToneBadge tone="blue" icon={Shield}>Incident management</ToneBadge>
+              <span className="hidden md:contents"><ToneBadge tone="blue" icon={Shield}>Incident management</ToneBadge></span>
               {isOnline ? (
                 <ToneBadge tone="emerald">
                   <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -3866,23 +3927,79 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               ) : (
                 <ToneBadge tone="amber" icon={AlertTriangle}>Offline</ToneBadge>
               )}
-              <span className="hidden text-xs text-muted-foreground sm:inline">{selectedMonth} {selectedYear}</span>
+              <span className="text-[13px] font-medium text-slate-600 md:hidden">{selectedMonth === "all" ? "All months" : selectedMonth} {selectedYear === "all" ? "" : selectedYear}</span>
+              <span className="hidden text-xs text-muted-foreground md:inline">{selectedMonth} {selectedYear}</span>
             </>
           }
           title="Incidents Reports"
-          description="Manage and track incident reports with comprehensive analytics"
+          description={<span className="hidden md:inline">Manage and track incident reports with comprehensive analytics</span>}
+          className="max-md:[&>div>div]:gap-0"
           actions={
             <>
+              {/* Phone: one compact "more" menu (Last added + data tools), pinned to the header's top-right */}
+              <div className="absolute right-3 top-2.5 md:hidden">
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" className="size-10 rounded-full" aria-label="More options">
+                      <MoreHorizontal className="size-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-[min(20rem,calc(100vw-1.5rem))]" align="end" sideOffset={6}>
+                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <History className="size-3.5" />
+                      Last added (any month)
+                    </DropdownMenuLabel>
+                    {recentlyAdded.length === 0 ? (
+                      <p className="px-2 py-3 text-[13px] text-muted-foreground">No reports entered yet.</p>
+                    ) : (
+                      recentlyAdded.map((incident, i) => (
+                        <DropdownMenuItem
+                          key={incident.id || i}
+                          onClick={() => openIncidentDetails(incident)}
+                          className="min-h-11 cursor-pointer flex-col items-start gap-0.5"
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="truncate text-[13px] font-semibold text-slate-900">
+                              {incident.incidentType || "No department"}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">{formatAddedAt(incident)}</span>
+                          </div>
+                          <span className="line-clamp-1 text-[13px] text-slate-600">{incident.description || "-"}</span>
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={openExportModal} className="min-h-10 cursor-pointer gap-3 text-sm">
+                      <FileSpreadsheet className="size-4 text-slate-500" />
+                      Export Excel
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleImportExcel} className="min-h-10 cursor-pointer gap-3 text-sm">
+                      <Upload className="size-4 text-slate-500" />
+                      Import Excel/CSV
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => setShowBulkDeleteModal(true)}
+                      disabled={cleanupLoading}
+                      className="min-h-10 cursor-pointer gap-3 text-sm text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                    >
+                      <Trash2 className="size-4 text-rose-600" />
+                      Delete data
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div className="hidden md:contents">
               {/* Last added: the latest reports entered, from any month */}
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="w-full sm:w-auto">
+                  <Button variant="outline" className="min-w-0 flex-1 sm:flex-none">
                     <History />
                     Last added
                     <ChevronDown className="opacity-70" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-80" align="end" sideOffset={5}>
+                <DropdownMenuContent className="w-[min(20rem,calc(100vw-1.5rem))]" align="end" sideOffset={5}>
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Last 5 reports entered (any month)</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {recentlyAdded.length === 0 ? (
@@ -3913,13 +4030,13 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               {/* View Options Dropdown */}
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
-                  <Button className="w-full sm:w-auto">
+                  <Button className="min-w-0 flex-1 sm:flex-none">
                     <Menu />
                     View options
                     <ChevronDown className="opacity-70" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-64" align="end" sideOffset={5}>
+                <DropdownMenuContent className="w-[min(16rem,calc(100vw-1.5rem))]" align="end" sideOffset={5}>
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Incident management</DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => setShowAddModal(true)}
@@ -3957,6 +4074,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              </div>
               <input
                 id="incidents-file-input"
                 name="incidents-file-input"
@@ -3971,7 +4089,88 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         />
 
         {/* Scrollable Content */}
-        <PageBody className="space-y-6">
+        <PageBody className="space-y-4 pt-0 pb-28 md:space-y-6 md:py-6">
+          {/* Phone: compact sticky filter bar (month + year, search, district) */}
+          <div className="sticky top-0 z-20 -mx-4 space-y-2 border-b bg-white/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 md:hidden">
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                <SelectTrigger id="month-filter-mobile" name="month-filter-mobile" aria-label="Month" className="h-10 w-full bg-white">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                        'January', 'February', 'March', 'April', 'May', 'June',
+                        'July', 'August', 'September', 'October', 'November', 'December'
+                      ].map((month) => (
+                    <SelectItem key={month} value={month}>
+                      {month}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger id="year-filter-mobile" name="year-filter-mobile" aria-label="Year" className="h-10 w-full bg-white">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {yearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <SearchInput
+                value={searchTerm}
+                onChange={setSearchTerm}
+                placeholder="Search reports..."
+                className="min-w-0 flex-1"
+              />
+              <Select value={filterDistrict} onValueChange={setFilterDistrict}>
+                <SelectTrigger
+                  id="district-filter-mobile"
+                  name="district-filter-mobile"
+                  aria-label="District"
+                  className={cn("h-10 w-[7.5rem] shrink-0 bg-white text-[13px]", filterDistrict !== "all" && "border-blue-300 bg-blue-50 text-blue-700")}
+                >
+                  <Building2 className="size-4 text-slate-400" />
+                  <SelectValue placeholder="District" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">All Districts</SelectItem>
+                  {availableDistricts.map((district) => (
+                    <SelectItem key={district} value={district}>
+                      {district}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {(searchTerm || filterDistrict !== "all") && (
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-[13px] text-muted-foreground">
+                  {filteredIncidents.length.toLocaleString()} {filteredIncidents.length === 1 ? "match" : "matches"}
+                  {filterDistrict !== "all" && <> · {filterDistrict}</>}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 shrink-0 text-[13px]"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setFilterDistrict("all");
+                    setFilterMunicipality("all");
+                  }}
+                >
+                  <Eraser />
+                  Clear
+                </Button>
+              </div>
+            )}
+          </div>
           {/* Connection Error Display */}
           {connectionError && (
             <div className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center">
@@ -4015,7 +4214,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
             </div>
           )}
           {/* Quick Stats */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4 [&>*]:w-[44%] [&>*]:min-w-[9.5rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto md:[&>*]:min-w-0">
             <StatCard
               label="Total incidents"
               value={stats.total.toLocaleString()}
@@ -4041,9 +4240,9 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               tone="amber"
             />
           </div>
-          {/* Report Filters */}
-          <Card className="gap-0 py-0">
-            <CardContent className="p-5">
+          {/* Report Filters (phones use the sticky bar above) */}
+          <Card className="hidden gap-0 py-0 md:flex">
+            <CardContent className="p-4 sm:p-5">
               <SectionTitle
                 icon={Filter}
                 tone="slate"
@@ -4055,6 +4254,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="h-9 sm:h-8"
+                      aria-label="Current month"
                       onClick={() => {
                         const now = new Date();
                         setSelectedMonth(now.toLocaleString('en-US', { month: 'long' }));
@@ -4068,6 +4269,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="h-9 sm:h-8"
+                      aria-label="Clear filters"
                       onClick={() => {
                         setSearchTerm("");
                         setSelectedMonth(new Date().toLocaleString('en-US', { month: 'long' }));
@@ -4083,8 +4286,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 }
               />
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="flex flex-col gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <div className="col-span-2 flex flex-col gap-2 sm:col-span-1">
                   <Label className="text-xs font-medium text-muted-foreground">Search</Label>
                   <SearchInput
                     value={searchTerm}
@@ -4128,7 +4331,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   </Select>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="col-span-2 flex flex-col gap-2 sm:col-span-1">
                   <Label htmlFor="district-filter" className="text-xs font-medium text-muted-foreground">District</Label>
                   <Select value={filterDistrict} onValueChange={setFilterDistrict}>
                     <SelectTrigger id="district-filter" name="district-filter" className="h-10 w-full">
@@ -4169,7 +4372,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           </Card>
           {/* Incidents Table */}
           <Card className="gap-0 overflow-hidden py-0">
-            <CardHeader className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-col gap-3 border-b px-4 py-3 sm:px-5 md:flex-row md:items-center md:justify-between md:py-4">
               <div className="min-w-0">
                 <CardTitle className="text-base">Incident reports</CardTitle>
                 <CardDescription>
@@ -4177,12 +4380,12 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   <span className="hidden sm:inline"> · newest entered first</span>
                 </CardDescription>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button variant="outline" size="sm" onClick={openExportModal}>
+              <div className="hidden shrink-0 items-center gap-2 md:flex">
+                <Button variant="outline" size="sm" onClick={openExportModal} className="hidden h-8 md:inline-flex">
                   <FileSpreadsheet />
                   Export Excel
                 </Button>
-                <Button size="sm" onClick={() => setShowAddModal(true)} disabled={loading}>
+                <Button size="sm" onClick={() => setShowAddModal(true)} disabled={loading} className="hidden h-8 md:inline-flex">
                   <Plus />
                   Add report
                 </Button>
@@ -4323,35 +4526,50 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     return (
                       <li
                         key={incident.id || index}
-                        className={cn("space-y-2 px-4 py-3", isLast && "bg-blue-50/50")}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open report: ${departmentLabel(incident.incidentType)}`}
+                        className={cn(
+                          "relative cursor-pointer px-4 py-3.5 transition-colors active:bg-slate-100",
+                          isLast ? "bg-blue-50/50" : "bg-white"
+                        )}
                         onClick={() => openIncidentDetails(incident)}
+                        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openIncidentDetails(incident); } }}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <ToneBadge tone={departmentTone(incident.incidentType)}>
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
+                            <ToneBadge tone={departmentTone(incident.incidentType)} className="max-w-full">
                               <span className="truncate">{departmentLabel(incident.incidentType)}</span>
                             </ToneBadge>
                             {isLast && <ToneBadge tone="blue" icon={History}>Last added</ToneBadge>}
                           </div>
-                          <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
-                            {renderRowActions(incident)}
+                          <div className="-mr-2 -mt-1 shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            {renderPhoneRowMenu(incident)}
                           </div>
                         </div>
-                        <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900">{incident.description || '-'}</p>
-                        <div className="space-y-1 text-xs text-slate-600">
+                        <p className="mt-1.5 line-clamp-3 break-words text-[15px] font-semibold leading-snug text-slate-900">{incident.description || '-'}</p>
+                        <div className="mt-2 space-y-1 text-[13px] leading-snug text-slate-600">
                           {incident.date && (
-                            <p className="flex items-start gap-1.5"><Calendar className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.date}</span></p>
+                            <p className="flex items-start gap-2"><Clock className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2 break-words">{incident.date}</span></p>
                           )}
                           {(incident.location || incident.municipality) && (
-                            <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.location || incident.municipality}</span></p>
-                          )}
-                          {incident.officer && (
-                            <p className="flex items-start gap-1.5"><Users className="mt-0.5 size-3.5 shrink-0 text-slate-400" /><span className="line-clamp-2">{incident.officer}</span></p>
+                            <p className="flex items-start gap-2">
+                              <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+                              <span className="line-clamp-2 break-words">
+                                {incident.location || incident.municipality}
+                                {incident.location && incident.municipality && <span className="text-slate-400"> · {incident.municipality}</span>}
+                              </span>
+                            </p>
                           )}
                         </div>
-                        {incident.actionType && (
-                          <ToneBadge tone="emerald" className="h-auto whitespace-normal text-left leading-tight">{incident.actionType}</ToneBadge>
-                        )}
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          {incident.actionType ? (
+                            <ToneBadge tone="emerald" icon={CheckCircle} className="h-auto min-w-0 whitespace-normal py-0.5 text-left leading-tight">{incident.actionType}</ToneBadge>
+                          ) : (
+                            <span className="text-[13px] italic text-muted-foreground">No action yet</span>
+                          )}
+                          <ChevronRight className="size-4 shrink-0 text-slate-300" />
+                        </div>
                       </li>
                     );
                   })}
@@ -4361,7 +4579,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
 
             {/* Pagination Controls */}
             {filteredIncidents.length > 0 && (
-              <div className="flex flex-col items-center justify-between gap-3 border-t bg-slate-50/60 px-5 py-3 sm:flex-row">
+              <div className="flex flex-col items-center justify-between gap-3 border-t bg-slate-50/60 px-4 py-3 sm:flex-row sm:px-5">
                 {/* Items per page selector */}
                 <div className="flex items-center gap-2">
                   <Label htmlFor="itemsPerPage" className="text-xs font-medium text-muted-foreground">
@@ -4386,7 +4604,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 </div>
 
                 {/* Pagination info */}
-                <div className="text-xs text-muted-foreground">
+                <div className="text-center text-xs text-muted-foreground">
                   Showing <span className="font-semibold text-slate-700">{startIndex + 1}</span> to <span className="font-semibold text-slate-700">{Math.min(endIndex, filteredIncidents.length)}</span> of <span className="font-semibold text-slate-700">{filteredIncidents.length}</span> entries
                 </div>
 
@@ -4395,6 +4613,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="size-9 sm:size-8"
                     onClick={prevPage}
                     disabled={paginationPage === 1}
                     title="Previous page"
@@ -4404,7 +4623,10 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   </Button>
 
                   {/* Page numbers */}
-                  <div className="flex items-center gap-1">
+                  <span className="px-2 text-xs font-medium tabular-nums text-slate-600 sm:hidden">
+                    Page {paginationPage} of {totalPages}
+                  </span>
+                  <div className="hidden items-center gap-1 sm:flex">
                     {(() => {
                       const pages = [];
                       const maxVisiblePages = 5;
@@ -4486,6 +4708,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="size-9 sm:size-8"
                     onClick={nextPage}
                     disabled={paginationPage === totalPages}
                     title="Next page"
@@ -4498,6 +4721,17 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
             )}
           </Card>
         </PageBody>
+
+        {/* Phone: floating Add report button, above the bottom navigation */}
+        <Button
+          onClick={() => setShowAddModal(true)}
+          disabled={loading}
+          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-12 gap-2 rounded-full px-5 text-[15px] font-semibold shadow-lg shadow-primary/30 md:hidden"
+          aria-label="Add report"
+        >
+          <Plus className="size-5" />
+          Add report
+        </Button>
 
       {/* Clear Incidents Data Modal */}
       <Dialog
@@ -4766,7 +5000,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       {/* Export Excel (monthly sheets) Modal */}
       <Dialog open={showExportModal} onOpenChange={(open) => { if (!open && !exporting) setShowExportModal(false); }}>
         <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
                 <FileSpreadsheet className="size-5" />
@@ -4777,7 +5011,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               </div>
             </div>
           </DialogHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             <div className="space-y-2">
               <Label htmlFor="exportYear">Year</Label>
               <Select value={exportYear} onValueChange={setExportYear}>
@@ -4796,10 +5030,10 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               <div className="flex items-center justify-between gap-2">
                 <Label>Months</Label>
                 <div className="flex items-center gap-1">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setExportMonths([...MONTH_NAMES])}>
+                  <Button type="button" variant="ghost" size="sm" className="max-sm:h-9" onClick={() => setExportMonths([...MONTH_NAMES])}>
                     All months
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setExportMonths([])}>
+                  <Button type="button" variant="ghost" size="sm" className="max-sm:h-9" onClick={() => setExportMonths([])}>
                     Clear
                   </Button>
                 </div>
@@ -4815,7 +5049,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       onClick={() => toggleExportMonth(month)}
                       aria-pressed={selected}
                       className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                        "flex min-h-10 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
                         selected
                           ? "border-emerald-300 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -4842,7 +5076,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               </p>
             </div>
           </div>
-          <DialogFooter className="border-t bg-white p-4">
+          <DialogFooter className="border-t bg-white p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
             <Button variant="outline" onClick={() => setShowExportModal(false)} disabled={exporting}>
               Cancel
             </Button>
@@ -4864,7 +5098,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           onInteractOutside={(e) => e.preventDefault()}
         >
           {/* Header */}
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                 <FileText className="size-5" />
@@ -4886,13 +5120,13 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       <ClipboardPaste className="size-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">Paste from Viber</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-[15px] font-semibold text-slate-900 sm:text-sm">Paste from Viber</p>
+                      <p className="text-[13px] text-muted-foreground sm:text-xs">
                         Paste the report — even incomplete ones fill whatever is found.
                       </p>
                     </div>
                   </div>
-                  <Button type="button" variant="outline" size="sm" onClick={handlePasteFromClipboard} className="shrink-0 border-violet-200 bg-white text-violet-700 hover:bg-violet-50 hover:text-violet-800">
+                  <Button type="button" variant="outline" size="sm" onClick={handlePasteFromClipboard} className="h-12 w-full shrink-0 border-violet-200 bg-white text-violet-700 hover:bg-violet-50 hover:text-violet-800 max-sm:border-violet-600 max-sm:bg-violet-600 max-sm:text-base max-sm:font-semibold max-sm:text-white max-sm:shadow-sm max-sm:hover:bg-violet-700 max-sm:hover:text-white sm:h-8 sm:w-auto">
                     <ClipboardPaste />
                     Paste report
                   </Button>
@@ -4918,7 +5152,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 />
 
                 {viberFilled && (viberFilled.labels.length > 0 || viberFilled.unlabeled) && (
-                  <div className="mt-3 space-y-1.5 text-xs">
+                  <div className="mt-3 space-y-1.5 text-[13px] sm:text-xs">
                     {viberFilled.labels.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
@@ -4948,10 +5182,10 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-[13px] text-muted-foreground sm:text-xs">
                     Reads WHAT, WHEN, WHERE, WHO, WHY, HOW, ACTION TAKEN, OTHER INFORMATION (also ANO, KAILAN, SAAN, SINO).
                   </span>
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:[&>button]:h-10 max-sm:[&>button]:flex-1">
                     {viberText && (
                       <Button type="button" variant="ghost" size="sm" onClick={() => { setViberText(""); setViberFilled(null); }}>
                         Clear
@@ -5185,21 +5419,22 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
             </div>
           </div>
           {/* Footer */}
-          <DialogFooter className="flex-row items-center border-t bg-white p-4 sm:justify-between">
-            <span className={cn("mr-auto hidden items-center gap-1.5 text-xs sm:inline-flex", missingAddFields.length ? "text-amber-700" : "text-emerald-700")}>
+          <DialogFooter className="flex-row flex-wrap items-center gap-y-2 border-t bg-white p-4 sm:flex-nowrap sm:justify-between">
+            <span className={cn("inline-flex w-full items-center gap-1.5 text-[13px] font-medium sm:mr-auto sm:w-auto sm:text-xs sm:font-normal", missingAddFields.length ? "text-amber-700" : "text-emerald-700")}>
               {missingAddFields.length ? <AlertTriangle className="size-3.5" /> : <CheckCircle className="size-3.5" />}
               {missingAddFields.length
                 ? `${missingAddFields.length} required field${missingAddFields.length === 1 ? "" : "s"} left`
                 : "All required fields filled"}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Button
                 variant="outline"
+                className="h-11 flex-none px-4 text-[15px] sm:h-9 sm:text-sm"
                 onClick={() => setShowAddModal(false)}
               >
                 Cancel
               </Button>
-              <Button onClick={handleAddIncident}>
+              <Button onClick={handleAddIncident} className="h-11 flex-1 text-[15px] font-semibold sm:h-9 sm:flex-none sm:text-sm sm:font-medium">
                 <Save />
                 Save report
               </Button>
@@ -5213,7 +5448,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         onOpenChange={(open) => { if (!open) setShowSummaryModal(false); }}
       >
         <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl lg:max-w-6xl">
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
@@ -5224,7 +5459,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   <DialogDescription>Comprehensive analysis of incident data</DialogDescription>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 [&>button]:flex-1 max-sm:[&>button]:h-10 sm:[&>button]:flex-none">
                 <Button
                   variant="outline"
                   size="sm"
@@ -5256,7 +5491,7 @@ Top Location: ${insights.topLocation}`);
               </div>
             </div>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto bg-canvas p-6">
+          <div className="flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
             {(() => {
               const insights = generateSummaryInsights(filteredIncidents);
               const districtCards = [
@@ -5294,7 +5529,7 @@ Top Location: ${insights.topLocation}`);
                   </div>
                   {/* Three Districts Analysis */}
                   <Card className="gap-0 py-0">
-                    <CardContent className="space-y-5 p-5">
+                    <CardContent className="space-y-5 p-4 sm:p-5">
                       <SectionTitle icon={MapPin} tone="emerald" title="Three districts analysis" />
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         {districtCards.map(({ key, tone: districtTone, searches }) => (
@@ -5350,10 +5585,10 @@ Top Location: ${insights.topLocation}`);
                   </Card>
                   {/* Three Districts Overview */}
                   <Card>
-                    <CardHeader>
+                    <CardHeader className="px-4 sm:px-6">
                       <CardTitle className="text-base">Three districts overview</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="px-4 sm:px-6">
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         {districtCards.map(({ key }) => (
                           <div key={key} className="rounded-xl border p-4 text-center">
@@ -5378,12 +5613,12 @@ Top Location: ${insights.topLocation}`);
                   </Card>
                   {/* Incident Type Analysis */}
                   <Card>
-                    <CardHeader>
+                    <CardHeader className="px-4 sm:px-6">
                       <CardTitle className="text-base">Incident type analysis</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="px-4 sm:px-6">
                       {/* Summary Total */}
-                      <div className="mb-4 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
                         <span className="text-sm font-semibold text-slate-800">Total incidents by type</span>
                         <Badge className="px-3 py-1 text-sm">
                           {Object.values(insights.incidentTypeCounts).reduce((sum, count) => sum + count, 0)} Total
@@ -5394,8 +5629,8 @@ Top Location: ${insights.topLocation}`);
                           .sort(([,a], [,b]) => b - a)
                           .map(([type, count]) => (
                             <div key={type} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                              <span className="text-sm font-medium text-slate-700">{type}</span>
-                              <div className="flex items-center gap-2">
+                              <span className="min-w-0 break-words text-sm font-medium text-slate-700">{type}</span>
+                              <div className="flex shrink-0 items-center gap-2">
                                 <span className="text-xs tabular-nums text-muted-foreground">
                                   {((count / Object.values(insights.incidentTypeCounts).reduce((sum, c) => sum + c, 0)) * 100).toFixed(1)}%
                                 </span>
@@ -5410,10 +5645,10 @@ Top Location: ${insights.topLocation}`);
                   </Card>
                   {/* Location Analysis */}
                   <Card>
-                    <CardHeader>
+                    <CardHeader className="px-4 sm:px-6">
                       <CardTitle className="text-base">Location analysis</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="px-4 sm:px-6">
                       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                         {/* Top Municipalities */}
                         <div>
@@ -5422,11 +5657,11 @@ Top Location: ${insights.topLocation}`);
                             {insights.topMunicipalities.length > 0 ? (
                               insights.topMunicipalities.map((item, index) => (
                                 <div key={item.municipality} className="flex items-center justify-between gap-3 rounded-lg border p-2.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="flex size-6 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">#{index + 1}</span>
-                                    <span className="text-sm font-medium text-slate-700">{item.municipality}</span>
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">#{index + 1}</span>
+                                    <span className="min-w-0 break-words text-sm font-medium text-slate-700">{item.municipality}</span>
                                   </div>
-                                  <ToneBadge tone="blue">
+                                  <ToneBadge tone="blue" className="shrink-0">
                                     {item.count} incidents
                                   </ToneBadge>
                                 </div>
@@ -5451,7 +5686,7 @@ Top Location: ${insights.topLocation}`);
                                       {item.location.length > 25 ? item.location.substring(0, 25) + '...' : item.location}
                                     </span>
                                   </div>
-                                  <ToneBadge tone="emerald">
+                                  <ToneBadge tone="emerald" className="shrink-0">
                                     {item.count} incidents
                                   </ToneBadge>
                                 </div>
@@ -5468,17 +5703,17 @@ Top Location: ${insights.topLocation}`);
                   </Card>
                   {/* District Analysis */}
                   <Card>
-                    <CardHeader>
+                    <CardHeader className="px-4 sm:px-6">
                       <CardTitle className="text-base">District activity</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="px-4 sm:px-6">
                       <div className="space-y-2">
                         {Object.entries(insights.districtCounts)
                           .sort(([,a], [,b]) => b - a)
                           .map(([district, count]) => (
                             <div key={district} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                              <span className="text-sm font-medium text-slate-700">{district}</span>
-                              <ToneBadge tone="emerald">
+                              <span className="min-w-0 break-words text-sm font-medium text-slate-700">{district}</span>
+                              <ToneBadge tone="emerald" className="shrink-0">
                                 {count} incidents
                               </ToneBadge>
                             </div>
@@ -5488,17 +5723,17 @@ Top Location: ${insights.topLocation}`);
                   </Card>
                   {/* Monthly Trends */}
                   <Card>
-                    <CardHeader>
+                    <CardHeader className="px-4 sm:px-6">
                       <CardTitle className="flex items-center gap-2 text-base">
                         <Calendar className="size-4 text-slate-500" />
                         Monthly trends
                       </CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="px-4 sm:px-6">
                       {Object.keys(insights.monthlyCounts).length > 0 ? (
                         <div className="space-y-3">
                           {/* Summary */}
-                          <div className="flex items-center justify-between rounded-lg border border-violet-100 bg-violet-50/60 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/60 p-3">
                             <span className="text-sm font-medium text-slate-700">Most active month</span>
                             <ToneBadge tone="violet">
                               {insights.highestMonth}
@@ -5519,7 +5754,7 @@ Top Location: ${insights.topLocation}`);
                                   <Dot tone={month === insights.highestMonth ? 'violet' : 'slate'} className="text-sm font-medium text-slate-700">
                                     {month}
                                   </Dot>
-                                  <ToneBadge tone="violet">
+                                  <ToneBadge tone="violet" className="shrink-0">
                                     {count} incidents
                                   </ToneBadge>
                                 </div>
@@ -5539,7 +5774,7 @@ Top Location: ${insights.topLocation}`);
               );
             })()}
           </div>
-          <DialogFooter className="border-t bg-slate-50 p-4">
+          <DialogFooter className="border-t bg-slate-50 p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
             <Button
               variant="outline"
               onClick={() => setShowSummaryModal(false)}
@@ -5558,7 +5793,7 @@ Top Location: ${insights.topLocation}`);
           className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl lg:max-w-4xl"
           onInteractOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                 <FileText className="size-5" />
@@ -5569,7 +5804,7 @@ Top Location: ${insights.topLocation}`);
               </div>
             </div>
           </DialogHeader>
-          <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
             {/* Memorandum Details */}
             <div className="space-y-4">
               <h3 className="text-sm font-semibold text-slate-900">Memorandum details</h3>
@@ -5680,7 +5915,7 @@ Top Location: ${insights.topLocation}`);
               />
             </div>
           </div>
-          <DialogFooter className="border-t bg-slate-50 p-4">
+          <DialogFooter className="border-t bg-slate-50 p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
             <Button
               variant="outline"
               onClick={() => setShowPdfEditModal(false)}
@@ -5724,7 +5959,7 @@ Top Location: ${insights.topLocation}`);
         onOpenChange={(open) => { if (!open) setShowPdfPreviewModal(false); }}
       >
         <DialogContent className="flex max-h-[95vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl lg:max-w-5xl">
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                 <FileText className="size-5" />
@@ -5735,27 +5970,27 @@ Top Location: ${insights.topLocation}`);
               </div>
             </div>
           </DialogHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-6">
+          <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4 sm:p-6">
             {/* Memorandum Preview */}
             <Card className="gap-0 py-0">
-              <CardContent className="p-5">
+              <CardContent className="p-4 sm:p-5">
                 <h3 className="mb-4 text-sm font-bold tracking-wide text-slate-900">MEMORANDUM</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex">
                     <span className="w-20 shrink-0 font-semibold text-slate-600">FOR:</span>
-                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.for}</span>
+                    <span className="ml-2 min-w-0 break-words text-slate-900 sm:ml-4">{pdfReportData.memorandum.for}</span>
                   </div>
                   <div className="flex">
                     <span className="w-20 shrink-0 font-semibold text-slate-600">FROM:</span>
-                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.from}</span>
+                    <span className="ml-2 min-w-0 break-words text-slate-900 sm:ml-4">{pdfReportData.memorandum.from}</span>
                   </div>
                   <div className="flex">
                     <span className="w-20 shrink-0 font-semibold text-slate-600">DATE:</span>
-                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.date}</span>
+                    <span className="ml-2 min-w-0 break-words text-slate-900 sm:ml-4">{pdfReportData.memorandum.date}</span>
                   </div>
                   <div className="flex">
                     <span className="w-20 shrink-0 font-semibold text-slate-600">SUBJECT:</span>
-                    <span className="ml-4 text-slate-900">{pdfReportData.memorandum.subject}</span>
+                    <span className="ml-2 min-w-0 break-words text-slate-900 sm:ml-4">{pdfReportData.memorandum.subject}</span>
                   </div>
                 </div>
               </CardContent>
@@ -5763,7 +5998,7 @@ Top Location: ${insights.topLocation}`);
             {/* Custom Notes Preview */}
             {pdfReportData.customNotes && (
               <Card className="gap-0 py-0">
-                <CardContent className="p-5">
+                <CardContent className="p-4 sm:p-5">
                   <h3 className="mb-3 text-sm font-semibold text-slate-900">Custom notes</h3>
                   <p className="whitespace-pre-wrap text-sm text-slate-700">{pdfReportData.customNotes}</p>
                 </CardContent>
@@ -5771,7 +6006,7 @@ Top Location: ${insights.topLocation}`);
             )}
             {/* Sections Preview */}
             <Card className="gap-0 py-0">
-              <CardContent className="p-5">
+              <CardContent className="p-4 sm:p-5">
                 <h3 className="mb-3 text-sm font-semibold text-slate-900">Report sections</h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                   {Object.entries(pdfReportData.includeSections).map(([section, included]) => (
@@ -5833,7 +6068,7 @@ Top Location: ${insights.topLocation}`);
             </div>
             {/* Detailed Content Preview */}
             <Card className="gap-0 py-0">
-              <CardContent className="space-y-3 p-5">
+              <CardContent className="space-y-3 p-4 sm:p-5">
                 <h3 className="text-sm font-semibold text-slate-900">PDF content preview</h3>
                 {/* Sample Data Cleaning Section */}
                 {pdfReportData.includeSections.dataCleaning && (
@@ -5926,7 +6161,7 @@ Top Location: ${insights.topLocation}`);
               </CardContent>
             </Card>
           </div>
-          <DialogFooter className="border-t bg-slate-50 p-4">
+          <DialogFooter className="border-t bg-slate-50 p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
             <Button
               variant="outline"
               onClick={() => setShowPdfPreviewModal(false)}
@@ -5968,7 +6203,7 @@ Top Location: ${insights.topLocation}`);
       >
         <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-3xl">
           {/* Header */}
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                 <Eye className="size-5" />
@@ -5985,9 +6220,10 @@ Top Location: ${insights.topLocation}`);
           </DialogHeader>
 
           {/* Content */}
-          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {viewingIncident && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:hidden">What & when</p>
                 <DetailField label="Incident type">
                   <span className="font-semibold">{viewingIncident.incidentType || 'Not specified'}</span>
                 </DetailField>
@@ -5996,6 +6232,7 @@ Top Location: ${insights.topLocation}`);
                   <span className="font-semibold">{viewingIncident.date || 'Not specified'}</span>
                 </DetailField>
 
+                <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:hidden">Where</p>
                 <DetailField label="Location" className="sm:col-span-2">
                   {viewingIncident.location || 'Not specified'}
                 </DetailField>
@@ -6006,6 +6243,7 @@ Top Location: ${insights.topLocation}`);
                   </span>
                 </DetailField>
 
+                <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:hidden">Who & details</p>
                 <DetailField label="Who" className="sm:col-span-2">
                   {viewingIncident.officer || 'Not specified'}
                 </DetailField>
@@ -6069,9 +6307,9 @@ Top Location: ${insights.topLocation}`);
           </div>
 
           {/* Footer */}
-          <DialogFooter className="border-t bg-slate-50 p-4">
+          <DialogFooter className="border-t bg-slate-50 p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
             <Button
-              className="w-full sm:w-auto"
+              className="h-11 w-full text-[15px] sm:h-9 sm:w-auto sm:text-sm"
               onClick={() => {
                 setShowViewModal(false);
                 setViewingIncident(null);
@@ -6099,7 +6337,7 @@ Top Location: ${insights.topLocation}`);
           onInteractOutside={(e) => e.preventDefault()}
         >
           {/* Header */}
-          <DialogHeader className="border-b p-6 pr-14">
+          <DialogHeader className="border-b p-4 pt-6 pr-12 sm:p-6 sm:pr-14">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
                 <Edit className="size-5" />
@@ -6114,7 +6352,7 @@ Top Location: ${insights.topLocation}`);
           {/* Content */}
           <div className="flex-1 overflow-y-auto">
             {editingIncident && (
-              <div className="space-y-5 p-6">
+              <div className="space-y-5 p-4 sm:p-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {/* Incident Type */}
                   <div className="space-y-2">
@@ -6361,7 +6599,7 @@ Top Location: ${insights.topLocation}`);
 
           {/* Action Buttons */}
           {editingIncident && (
-            <DialogFooter className="border-t bg-slate-50 p-4">
+            <DialogFooter className="border-t bg-slate-50 p-4 max-sm:[&>button]:h-11 max-sm:[&>button]:text-[15px]">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -6418,7 +6656,7 @@ Top Location: ${insights.topLocation}`);
               </div>
             </DialogHeader>
 
-            <div className="space-y-1 rounded-xl border bg-slate-50 p-4 text-sm">
+            <div className="space-y-1 break-words rounded-xl border bg-slate-50 p-4 text-sm">
               <p className="mb-2 font-semibold text-slate-900">Incident details</p>
               <p className="text-slate-600">
                 <span className="font-medium text-slate-800">Type:</span> {deletingIncident.incidentType}
