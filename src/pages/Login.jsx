@@ -50,6 +50,10 @@ export default function Login({ onLogin }) {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { signIn } = useFirebase();
+  // Only autofocus on larger screens — on phones it pops the keyboard over the page immediately.
+  const [autoFocusUsername] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -125,8 +129,34 @@ export default function Login({ onLogin }) {
       </header>
 
       {/* ── Centered card ───────────────────────────────────── */}
-      <main className="relative z-10 flex flex-1 items-start justify-center px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:items-center sm:px-6 sm:py-6">
-        <div className="grid w-full max-w-[1000px] overflow-hidden rounded-2xl bg-white sm:rounded-3xl text-slate-900 shadow-2xl shadow-black/40 ring-1 ring-white/10 lg:grid-cols-[1fr_1.05fr]">
+      <main className="relative z-10 flex flex-1 flex-col sm:items-center sm:justify-center sm:px-6 sm:py-6">
+        {/* Mobile hero */}
+        <div className="flex flex-col items-center px-6 pt-[max(2.75rem,calc(env(safe-area-inset-top)+1.75rem))] pb-8 text-center sm:hidden">
+          <div className="relative mb-4">
+            <div className="absolute inset-0 rounded-[1.75rem] bg-blue-500/40 blur-2xl" />
+            <div className="relative flex size-[5.5rem] items-center justify-center rounded-[1.75rem] bg-white/10 p-3 shadow-xl shadow-black/30 ring-1 ring-white/20 backdrop-blur">
+              <BrandLogo className="size-full object-contain drop-shadow-lg" />
+            </div>
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-blue-200/80">1Bataan</p>
+          <h1 className="mt-1 text-[1.75rem] font-bold leading-tight tracking-tight">I-Patroller</h1>
+          <p className="mt-1.5 max-w-[17rem] text-sm leading-snug text-blue-100/70">
+            Provincial patrol and public-safety command
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {MODULES.map(({ icon: ModuleIcon, title }) => (
+              <span
+                key={title}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-blue-50 ring-1 ring-inset ring-white/15 backdrop-blur"
+              >
+                <ModuleIcon className="size-3.5 text-sky-300" />
+                {title}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-t-[1.75rem] bg-white text-slate-900 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] sm:max-w-[1000px] sm:flex-none sm:rounded-3xl sm:shadow-2xl sm:shadow-black/40 sm:ring-1 sm:ring-white/10 lg:grid lg:grid-cols-[1fr_1.05fr]">
           {/* Brand side (desktop) */}
           <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-10 text-white lg:flex">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
@@ -156,16 +186,15 @@ export default function Login({ onLogin }) {
           </section>
 
           {/* Form side */}
-          <section className="flex flex-col justify-center px-5 pt-6 pb-5 sm:px-12 sm:py-14">
-            {/* Mobile/tablet logo */}
-            <div className="mb-3 flex flex-col items-center gap-2 sm:mb-6 lg:hidden">
-              <div className="flex size-16 items-center justify-center rounded-2xl bg-blue-50 p-2 ring-1 ring-blue-100 sm:size-20">
+          <section className="flex flex-1 flex-col px-6 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:justify-center sm:px-12 sm:py-14">
+            {/* Tablet logo */}
+            <div className="mb-6 hidden flex-col items-center gap-2 sm:flex lg:hidden">
+              <div className="flex size-20 items-center justify-center rounded-2xl bg-blue-50 p-2 ring-1 ring-blue-100">
                 <BrandLogo className="size-full object-contain" />
               </div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 sm:hidden">1Bataan · I-Patroller</p>
             </div>
 
-            <div className="mb-5 text-center sm:mb-8 lg:text-left">
+            <div className="mb-6 sm:mb-8 sm:text-center lg:text-left">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Welcome back</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">Sign in to continue to the provincial dashboard.</p>
             </div>
@@ -188,7 +217,10 @@ export default function Login({ onLogin }) {
                     className="h-12 rounded-xl bg-slate-50/60 pl-11 text-base focus-visible:bg-white"
                     placeholder="Enter your username"
                     autoComplete="username"
-                    autoFocus
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    autoFocus={autoFocusUsername}
                   />
                 </div>
               </div>
@@ -233,10 +265,10 @@ export default function Login({ onLogin }) {
                     name="keepLoggedIn"
                     checked={formData.keepLoggedIn}
                     onChange={handleChange}
-                    className="peer size-4 cursor-pointer appearance-none rounded border border-input bg-white shadow-xs transition-all checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
+                    className="peer size-5 cursor-pointer sm:size-4 appearance-none rounded border border-input bg-white shadow-xs transition-all checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
                   />
                   <Check
-                    className="pointer-events-none absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100"
+                    className="pointer-events-none absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 sm:size-3 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100"
                     strokeWidth={3.5}
                   />
                 </span>
@@ -256,7 +288,7 @@ export default function Login({ onLogin }) {
                 type="submit"
                 size="lg"
                 disabled={isLoading}
-                className="group h-12 w-full rounded-xl text-base shadow-lg shadow-blue-600/25"
+                className="group h-[52px] w-full rounded-xl text-base font-semibold shadow-lg sm:h-12 sm:font-medium shadow-blue-600/25"
               >
                 {isLoading ? (
                   <>
@@ -272,16 +304,21 @@ export default function Login({ onLogin }) {
               </Button>
             </form>
 
-            <div className="mt-5 flex items-center justify-center gap-2 border-t pt-4 text-center text-[13px] sm:text-xs text-muted-foreground sm:mt-8 sm:pt-6 lg:justify-start lg:text-left">
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs text-emerald-800 sm:mt-8 sm:rounded-none sm:border-t sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:text-muted-foreground lg:justify-start lg:text-left">
               <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
               <span>Authorized personnel only. Activity is logged.</span>
             </div>
+
+            {/* Mobile footer */}
+            <p className="mt-auto pt-6 text-center text-[11px] text-slate-400 sm:hidden">
+              © 2025 IPatroller System · Bataan Provincial Government
+            </p>
           </section>
         </div>
       </main>
 
       {/* ── Footer ──────────────────────────────────────────── */}
-      <footer className="relative z-10 flex flex-col items-center justify-between gap-1 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-400 sm:flex-row sm:gap-2 sm:px-10 sm:py-5">
+      <footer className="relative z-10 hidden flex-col items-center justify-between gap-1 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-400 sm:flex sm:flex-row sm:gap-2 sm:px-10 sm:py-5">
         <p>© 2025 IPatroller System · Bataan Provincial Government</p>
         <span className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5" />
