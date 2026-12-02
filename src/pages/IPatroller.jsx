@@ -3538,27 +3538,23 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
 
             {/* Content */}
             <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
-              {/* Top Performers Description */}
-              <Card className="mb-6 gap-0 py-0">
-                <CardContent className="p-5">
-                  <SectionTitle icon={Info} tone="blue" title="How top performers ranking works" />
-                  <div className="mt-4 grid grid-cols-1 gap-4 text-sm text-slate-600 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <p><strong className="font-semibold text-slate-900">Ranking Criteria:</strong> {selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9
-                        ? 'March-October: Ranked by total patrols first, then active days, then performance %'
-                        : 'Other months: Ranked by weighted performance % first, then active days, then total patrols'
-                      }</p>
-                      <p><strong className="font-semibold text-slate-900">Active Days:</strong> Days with 14 or more patrols (from Daily Counts tab)</p>
-                      <p><strong className="font-semibold text-slate-900">Total Patrols:</strong> Sum of Week 1-4 actual reports (from Criteria tab)</p>
-                    </div>
-                    <div className="space-y-2">
-                      <p><strong className="font-semibold text-slate-900">Performance % (Jan 2026+):</strong> Average action efficiency from Criteria tab weekly reports</p>
-                      <p><strong className="font-semibold text-slate-900">Status Levels:</strong> Outstanding (≥90%), Very Satisfactory (75–89%), Satisfactory (60–74%), Good (50–59%), Needs Improvement (&lt;50%)</p>
-                      <p><strong className="font-semibold text-slate-900">Top 12 Display:</strong> Shows the best performing municipalities for the selected month</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* How the ranking works (collapsed by default) */}
+              <details className="group mb-4 rounded-xl border bg-white shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+                  <Info className="size-4 text-blue-600" />
+                  How is the ranking computed?
+                  <ChevronDown className="ml-auto size-4 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2 border-t px-4 py-3 text-sm text-slate-600 md:grid-cols-2">
+                  <p><strong className="font-semibold text-slate-900">Ranking:</strong> {selectedTopPerformersMonth >= 2 && selectedTopPerformersMonth <= 9
+                    ? 'March–October: by total patrols first, then active days, then performance %'
+                    : 'Other months: by weighted performance % first, then active days, then total patrols'
+                  }</p>
+                  <p><strong className="font-semibold text-slate-900">Performance %:</strong> average action efficiency from the Criteria tab weekly reports</p>
+                  <p><strong className="font-semibold text-slate-900">Active days:</strong> days with 14 or more patrols (Daily Counts tab)</p>
+                  <p><strong className="font-semibold text-slate-900">Total patrols:</strong> sum of Week 1–4 actual reports (Criteria tab)</p>
+                </div>
+              </details>
 
               {loadingTopPerformers ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -3579,7 +3575,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                   {/* Summary Stats Cards */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard
-                      label="Most Active"
+                      label="Active days (top rank)"
                       value={getTopPerformers()[0]?.activeDays || 0}
                       icon={Trophy}
                       tone="emerald"
@@ -3604,136 +3600,139 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                     />
                   </div>
 
-                  {/* Top Performers Table */}
-                      <Card id="top-performers-table-preview" className="backdrop-blur-sm border-0 shadow-lg bg-white/80">
-                        <CardHeader>
-                          <CardTitle className="text-lg font-semibold transition-colors duration-300 text-gray-900 flex items-center gap-2">
-                            <Trophy className="w-5 h-5 text-yellow-500" />
-                            Top 12 Performers Ranking for {new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="top-performers-table-container overflow-x-auto">
-                            <table className="top-performers-table min-w-full">
-                              <thead>
-                                <tr className="border-b transition-all duration-300 border-gray-200 bg-gray-50">
-                                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Rank
-                                  </th>
-                                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Municipality
-                                  </th>
-                                  <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    District
-                                  </th>
-                                  <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Active Days
-                                  </th>
-                                  <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Total Patrols
-                                  </th>
-                                  <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Overall Action Taken
-                                  </th>
-                                  <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    <div className="flex flex-col items-center">
-                                      <span>Performance</span>
-                                      <span className="text-[9px] font-normal text-gray-400 normal-case mt-0.5">
-                                        (Action Efficiency Average)
-                                      </span>
-                                    </div>
-                                  </th>
-                                  <th className="status-column px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider transition-colors duration-300 text-gray-700">
-                                    Status
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-200">
-                                {getTopPerformers().map((performer, index) => {
-                                  // activePercentage = Overall % from Criteria tab, capped at 100 for display
-                                  // (rawPercentage may exceed 100 but is used for sorting only)
-                                  const activePercentage = performer.activePercentage;
+                  {/* Top Performers Table (also used for "Export Image") */}
+                  {(() => {
+                    const periodLabel = new Date(selectedTopPerformersYear, selectedTopPerformersMonth).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+                    const STATUS_LEVELS = [
+                      { min: 90, label: 'Outstanding', badge: 'bg-blue-600', bar: 'bg-blue-600' },
+                      { min: 75, label: 'Very Satisfactory', badge: 'bg-emerald-600', bar: 'bg-emerald-600' },
+                      { min: 60, label: 'Satisfactory', badge: 'bg-green-600', bar: 'bg-green-600' },
+                      { min: 50, label: 'Good', badge: 'bg-yellow-500', bar: 'bg-yellow-500' },
+                      { min: -Infinity, label: 'Needs Improvement', badge: 'bg-red-600', bar: 'bg-red-600' },
+                    ];
+                    const levelFor = (pct) => STATUS_LEVELS.find((l) => pct >= l.min);
+                    const RANK_STYLES = [
+                      'bg-amber-400 text-amber-950 ring-amber-500',   // 1st - gold
+                      'bg-slate-400 text-white ring-slate-500',       // 2nd - silver
+                      'bg-orange-600 text-white ring-orange-700',     // 3rd - bronze
+                    ];
+                    const DISTRICT_STYLES = {
+                      '1ST DISTRICT': 'bg-blue-600',
+                      '2ND DISTRICT': 'bg-emerald-600',
+                      '3RD DISTRICT': 'bg-violet-600',
+                    };
+                    const performers = getTopPerformers();
 
-                                  const getStatusStyle = () => {
-                                    if (activePercentage >= 90) return 'bg-blue-100 text-blue-800 border-blue-200';    // Outstanding (≥90)
-                                    if (activePercentage >= 75) return 'bg-emerald-100 text-emerald-800 border-emerald-200'; // Very Satisfactory (75-89)
-                                    if (activePercentage >= 60) return 'bg-green-100 text-green-800 border-green-200'; // Satisfactory (60-74)
-                                    if (activePercentage >= 50) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Good (50-59)
-                                    return 'bg-red-100 text-red-800 border-red-200'; // Needs Improvement (<50)
-                                  };
-
-                                  const getStatusText = () => {
-                                    if (activePercentage >= 90) return 'Outstanding';
-                                    if (activePercentage >= 75) return 'Very Satisfactory';
-                                    if (activePercentage >= 60) return 'Satisfactory';
-                                    if (activePercentage >= 50) return 'Good';
-                                    return 'Needs Improvement';
-                                  };
-
-                                  return (
-                                    <tr key={performer.id} className="transition-colors duration-200 hover:bg-gray-50">
-                                      <td className="px-6 py-4">
-                                        <div className="flex items-center">
-                                          {index < 3 ? (
-                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${index === 0 ? 'bg-yellow-500' :
-                                              index === 1 ? 'bg-gray-400' :
-                                                'bg-orange-500'
-                                              }`}>
-                                              {index + 1}
-                                            </div>
-                                          ) : (
-                                            <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100 text-gray-700 font-bold">
-                                              {index + 1}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
-                                          <MapPin className="w-4 h-4 text-gray-600" />
-                                          <span className="font-medium transition-colors duration-300 text-gray-900">
-                                            {performer.municipality}
-                                          </span>
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <Badge className="transition-all duration-300 bg-gray-100 text-gray-800 border-gray-200">
-                                          {performer.district}
-                                        </Badge>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <span className="text-lg font-semibold transition-colors duration-300 text-emerald-600">
-                                          {performer.activeDays}
-                                        </span>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <span className="text-lg font-semibold transition-colors duration-300 text-blue-600">
-                                          {performer.totalPatrols}
-                                        </span>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <span className="text-lg font-semibold transition-colors duration-300 text-emerald-600">
-                                          {performer.totalWeeklyAttendance || 0}
-                                        </span>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <span className="text-lg font-semibold transition-colors duration-300 text-purple-600">
-                                          {activePercentage}%
-                                        </span>
-                                      </td>
-                                      <td className="status-column px-6 py-4 text-center">
-                                        <Badge className={`transition-all duration-300 ${getStatusStyle()}`}>
-                                          {getStatusText()}
-                                        </Badge>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
+                    return (
+                      <div id="top-performers-table-preview" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        {/* Title band */}
+                        <div className="flex items-center justify-between gap-3 bg-blue-700 px-5 py-4 text-white">
+                          <div className="flex items-center gap-3">
+                            <span className="flex size-10 items-center justify-center rounded-lg bg-white/15">
+                              <Trophy className="size-5 text-amber-300" />
+                            </span>
+                            <div>
+                              <h3 className="text-base font-bold leading-tight">Top 12 Performers Ranking</h3>
+                              <p className="text-sm text-blue-100">{periodLabel}</p>
+                            </div>
                           </div>
-                        </CardContent>
-                      </Card>
+                          <span className="hidden rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold sm:inline">I-Patroller · Bataan</span>
+                        </div>
+
+                        <div className="top-performers-table-container overflow-x-auto">
+                          <table className="top-performers-table w-full min-w-[860px] border-collapse text-sm">
+                            <thead>
+                              <tr className="bg-slate-800 text-white">
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider">Rank</th>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider">Municipality</th>
+                                <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider">District</th>
+                                <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider">Active days</th>
+                                <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider">Total patrols</th>
+                                <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider">Overall action taken</th>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider">
+                                  Performance
+                                  <span className="block text-[9px] font-normal normal-case tracking-normal text-slate-300">Action efficiency average</span>
+                                </th>
+                                <th className="status-column px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {performers.map((performer, index) => {
+                                // activePercentage = Overall % from Criteria tab, capped at 100 for display
+                                // (rawPercentage may exceed 100 but is used for sorting only)
+                                const activePercentage = performer.activePercentage;
+                                const level = levelFor(activePercentage);
+                                const isTop3 = index < 3;
+
+                                return (
+                                  <tr
+                                    key={performer.id}
+                                    className={cn(
+                                      'border-b border-slate-100 last:border-b-0',
+                                      index === 0 ? 'bg-amber-50' : index % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'
+                                    )}
+                                  >
+                                    <td className="px-4 py-3">
+                                      <span
+                                        className={cn(
+                                          'flex size-9 items-center justify-center rounded-full text-sm font-bold tabular-nums',
+                                          isTop3 ? cn('ring-2', RANK_STYLES[index]) : 'bg-slate-200 text-slate-700'
+                                        )}
+                                      >
+                                        {index + 1}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      <div className="flex items-center gap-2">
+                                        <MapPin className="size-4 shrink-0 text-slate-400" />
+                                        <span className={cn('font-semibold text-slate-900', index === 0 && 'text-base')}>{performer.municipality}</span>
+                                        {index === 0 && <Trophy className="size-4 text-amber-500" />}
+                                      </div>
+                                    </td>
+                                    <td className="px-4 py-3 text-center">
+                                      <span className={cn('inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white', DISTRICT_STYLES[performer.district] || 'bg-slate-600')}>
+                                        {performer.district}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3 text-center text-base font-bold tabular-nums text-slate-900">{performer.activeDays}</td>
+                                    <td className="px-4 py-3 text-center text-base font-bold tabular-nums text-slate-900">{performer.totalPatrols}</td>
+                                    <td className="px-4 py-3 text-center text-base font-bold tabular-nums text-slate-900">{performer.totalWeeklyAttendance || 0}</td>
+                                    <td className="px-4 py-3">
+                                      <div className="flex items-center gap-2">
+                                        <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200">
+                                          <div className={cn('h-full rounded-full', level.bar)} style={{ width: `${Math.max(0, Math.min(100, activePercentage))}%` }} />
+                                        </div>
+                                        <span className="w-10 text-right text-sm font-bold tabular-nums text-slate-900">{activePercentage}%</span>
+                                      </div>
+                                    </td>
+                                    <td className="status-column px-4 py-3 text-center">
+                                      <span className={cn('inline-block whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold text-white', level.badge)}>
+                                        {level.label}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Legend */}
+                        <div className="status-column flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-slate-50 px-5 py-3 text-xs text-slate-600">
+                          <span className="font-semibold text-slate-700">Status:</span>
+                          {STATUS_LEVELS.map((l) => (
+                            <span key={l.label} className="inline-flex items-center gap-1.5">
+                              <span className={cn('size-2.5 rounded-sm', l.badge)} />
+                              {l.label}
+                              <span className="text-slate-400">
+                                {l.min === 90 ? '≥90%' : l.min === 75 ? '75–89%' : l.min === 60 ? '60–74%' : l.min === 50 ? '50–59%' : '<50%'}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <Card className="gap-0 border-dashed py-0">

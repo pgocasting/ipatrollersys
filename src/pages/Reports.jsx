@@ -5468,9 +5468,16 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                               <TableCell className="px-4 font-medium text-slate-900">{data.municipality}</TableCell>
                               <TableCell className="px-4 text-center font-semibold tabular-nums text-slate-900">{data.dailyCount}</TableCell>
                               <TableCell className="px-4 text-center">
-                                <ToneBadge tone={data.status === 'Active' ? 'emerald' : data.status === 'Warning' ? 'amber' : 'rose'}>
+                                <Badge
+                                  className={cn(
+                                    'px-2 py-0.5 text-xs font-semibold text-white',
+                                    data.status === 'Active' ? 'border-green-600 bg-green-600'
+                                      : data.status === 'Warning' ? 'border-yellow-500 bg-yellow-500'
+                                        : 'border-red-600 bg-red-600'
+                                  )}
+                                >
                                   {data.status}
-                                </ToneBadge>
+                                </Badge>
                               </TableCell>
                               <TableCell className="min-w-[180px] px-4">
                                 <div className="flex flex-col gap-1">
@@ -5478,9 +5485,9 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
                                     <Progress
                                       value={Math.min(100, Number(data.percentage) || 0)}
                                       className="flex-1"
-                                      indicatorClassName={data.status === 'Active' ? 'bg-emerald-500' :
-                                        data.status === 'Warning' ? 'bg-amber-500' :
-                                          'bg-rose-500'}
+                                      indicatorClassName={data.status === 'Active' ? 'bg-green-600' :
+                                        data.status === 'Warning' ? 'bg-yellow-500' :
+                                          'bg-red-600'}
                                     />
                                     <span className="w-10 text-right text-xs font-semibold tabular-nums text-slate-900">{data.percentage}%</span>
                                   </div>

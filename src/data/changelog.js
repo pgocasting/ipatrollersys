@@ -9,10 +9,23 @@
 
 export const CHANGELOG = [
   {
+    version: "3.4.4",
+    date: "2026-12-02",
+    title: "New look for Top Performers",
+    pages: ["ipatroller"],
+    changes: [
+      { type: "improved", text: "Top Performers ranking redesigned: blue title band, dark table header, gold / silver / bronze ranks and the #1 municipality highlighted." },
+      { type: "improved", text: "Solid colours for status (Outstanding, Very Satisfactory, Satisfactory, Good, Needs Improvement) and for each district." },
+      { type: "new", text: "Performance shows a coloured bar next to the percentage, and a colour legend explains each status." },
+      { type: "improved", text: "\"How is the ranking computed?\" is now a short section you can open when needed." },
+      { type: "improved", text: "Export Image uses the new design." },
+    ],
+  },
+  {
     version: "3.4.3",
     date: "2026-12-02",
     title: "Solid status colours",
-    pages: ["ipatroller"],
+    pages: ["ipatroller", "reports"],
     changes: [
       { type: "improved", text: "Active, Warning and Inactive labels now use solid colours (green, yellow, red with white text) so they are easier to see." },
     ],
