@@ -3858,506 +3858,323 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
 
       const insights = generateSummaryInsights(filteredIncidents);
       console.log('Insights generated:', insights);
-      const doc = new jsPDF();
-      console.log('PDF document created for summary');
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
-      // Page 1: MEMORANDUM Header with blue background
-      doc.setFillColor(70, 130, 180); // Steel blue color
-      doc.rect(14, 15, 182, 12, 'F');
-      doc.setTextColor(255, 255, 255); // White text
-      doc.setFontSize(16);
-      doc.setFont('helvetica', 'bold');
-      doc.text('MEMORANDUM', 105, 23, { align: 'center' });
+      // ---------- Page setup (formal memorandum style) ----------
+      const PAGE_W = doc.internal.pageSize.getWidth();
+      const PAGE_H = doc.internal.pageSize.getHeight();
+      const M = 18;                 // side margin
+      const CW = PAGE_W - M * 2;    // content width
+      const TOP = 22;               // content start on continuation pages
+      const BOTTOM = PAGE_H - 22;   // content end (above page number)
+      const LINE_H = 5;
+      const STEEL = [70, 130, 180];
+      const BLACK = [0, 0, 0];
+      const GREY = [110, 110, 110];
 
-      // Reset text color to black
-      doc.setTextColor(0, 0, 0);
-
-      // Memorandum table
-      const currentDate = new Date();
       const monthName = selectedMonth === "all" ? "All Months" : months[selectedMonth];
+      const periodLabel = `${monthName} ${selectedYear}`;
+      const total = filteredIncidents.length;
+      const pct = (n) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+      const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+      // "Other (Found Male Dead Body ...)" -> "Other" for summary-level statistics
+      const shortType = (t) => ((t || 'Other').split('(')[0].trim() || 'Other');
 
-      autoTable(doc, {
-        body: [
-          ['FOR', 'The Provincial Director, Bataan Police Provincial Office'],
-          ['FROM', 'PGBxPNP - Crime Analyst'],
-          ['DATE', currentDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })],
-          ['SUBJECT', `Monthly Crime Analysis Report for ${monthName} ${selectedYear}`]
-        ],
-        startY: 35,
+      let y = 0;
+      const ensureSpace = (h) => {
+        if (y + h > BOTTOM) {
+          doc.addPage();
+          y = TOP;
+        }
+      };
+      const font = (size, style = 'normal', color = BLACK) => {
+        doc.setFontSize(size);
+        doc.setFont('helvetica', style);
+        doc.setTextColor(...color);
+      };
+      // Draw one line fully justified (word spacing spread across the width)
+      const justifiedLine = (line, x, baseline, w) => {
+        const words = line.trim().split(/\s+/);
+        if (words.length < 2) { doc.text(line, x, baseline); return; }
+        const wordsWidth = words.reduce((s, wd) => s + doc.getTextWidth(wd), 0);
+        const gap = (w - wordsWidth) / (words.length - 1);
+        if (gap < doc.getTextWidth(' ')) { doc.text(line, x, baseline); return; }
+        let cx = x;
+        words.forEach(wd => { doc.text(wd, cx, baseline); cx += doc.getTextWidth(wd) + gap; });
+      };
+      // Paragraph: justified, last line left-aligned, breaks across pages
+      const paragraph = (text, x = M, w = CW) => {
+        font(10);
+        const lines = doc.splitTextToSize(text, w);
+        lines.forEach((line, i) => {
+          ensureSpace(LINE_H);
+          if (i < lines.length - 1) justifiedLine(line, x, y + 3.6, w);
+          else doc.text(line, x, y + 3.6);
+          y += LINE_H;
+        });
+        y += 3;
+      };
+      // Bullet with hanging indent so wrapped lines align under the text
+      const bullet = (text, x = M + 5, w = CW - 5, symbol = '•') => {
+        font(10);
+        const lines = doc.splitTextToSize(text, w - 5);
+        ensureSpace(LINE_H);
+        doc.text(symbol, x, y + 3.6);
+        lines.forEach((line, i) => {
+          if (i > 0) ensureSpace(LINE_H);
+          font(10);
+          doc.text(line, x + 5, y + 3.6);
+          y += LINE_H;
+        });
+        y += 0.8;
+      };
+      const sectionHeading = (title, keep = 30) => {
+        y += 5;
+        ensureSpace(keep);
+        font(13, 'bold');
+        doc.text(title, M, y + 4.5);
+        y += 9;
+      };
+      const subHeading = (title, keep = 18) => {
+        y += 1;
+        ensureSpace(keep);
+        font(11, 'bold');
+        doc.text(title, M, y + 4);
+        y += 7;
+      };
+      const tableBase = {
         theme: 'grid',
-        styles: { fontSize: 10, cellPadding: 3 },
-        columnStyles: { 0: { fontStyle: 'bold', fillColor: [240, 240, 240] } }
-      });
+        margin: { left: M, right: M, top: TOP, bottom: PAGE_H - BOTTOM },
+        styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.5, textColor: BLACK, lineColor: [190, 190, 190], lineWidth: 0.2, valign: 'top' },
+        headStyles: { fillColor: STEEL, textColor: 255, fontStyle: 'bold', fontSize: 9.5, valign: 'middle' },
+      };
 
-      // Calculate municipality counts FIRST (needed for multiple sections)
-      const municipalityCounts = {};
+      // ---------- Data ----------
       const allMunicipalities = ['Limay', 'Abucay', 'Morong', 'Pilar', 'Bagac', 'Orani', 'Samal', 'Hermosa', 'Balanga City', 'Orion', 'Dinalupihan', 'Mariveles'];
-
-      // Initialize all municipalities
-      allMunicipalities.forEach(municipality => {
-        municipalityCounts[municipality] = 0;
-      });
-
-      // Count actual incidents
-      console.log('📊 Counting incidents for municipality breakdown. Total filtered incidents:', filteredIncidents.length);
+      const municipalityCounts = {};
+      allMunicipalities.forEach(m => { municipalityCounts[m] = 0; });
       filteredIncidents.forEach(incident => {
         const municipality = incident.municipality || 'Unknown';
-        if (municipalityCounts.hasOwnProperty(municipality)) {
+        if (Object.prototype.hasOwnProperty.call(municipalityCounts, municipality)) {
           municipalityCounts[municipality]++;
         } else {
           console.warn('⚠️ Municipality not in list:', municipality, 'from incident:', incident.id);
         }
       });
-      console.log('📊 Municipality counts:', municipalityCounts);
-
-      // Get top municipality
       const sortedMunicipalities = Object.entries(municipalityCounts)
         .filter(([, count]) => count > 0)
         .sort(([, a], [, b]) => b - a);
+      const municipalitiesWithData = sortedMunicipalities.length;
+      const topMunicipality = sortedMunicipalities[0];
 
-      // Calculate incident type counts (needed for multiple sections)
-      const incidentTypeCounts = {};
+      const typeCounts = {};
       filteredIncidents.forEach(incident => {
-        const type = incident.incidentType || 'Other';
-        incidentTypeCounts[type] = (incidentTypeCounts[type] || 0) + 1;
+        const type = shortType(incident.incidentType);
+        typeCounts[type] = (typeCounts[type] || 0) + 1;
       });
+      const totalIncidentTypes = Object.keys(typeCounts).length;
+      const sortedTypes = Object.entries(typeCounts).sort(([, a], [, b]) => b - a);
 
-      // 1. Data Cleaning & Categorization
-      let yPos = doc.lastAutoTable.finalY + 12;
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('1. Data Cleaning & Categorization', 14, yPos);
+      // ---------- Page 1: MEMORANDUM header ----------
+      doc.setFillColor(...STEEL);
+      doc.rect(M, 15, CW, 12, 'F');
+      font(16, 'bold', [255, 255, 255]);
+      doc.text('MEMORANDUM', PAGE_W / 2, 23.2, { align: 'center' });
 
-      yPos += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-
-      // Use justified text for better formatting
-      const municipalitiesWithData = Object.entries(municipalityCounts).filter(([, count]) => count > 0).length;
-      const totalIncidentTypes = new Set(filteredIncidents.map(inc => inc.incidentType || 'Other')).size;
-      
-      const reportText = `This report provides a comprehensive analysis of ${filteredIncidents.length} incidents recorded in the Province of Bataan for ${monthName} ${selectedYear}. The data has been processed from ${municipalitiesWithData} out of 12 municipalities and categorized into ${totalIncidentTypes} distinct incident types. All entries have been reviewed for completeness.`;
-
-      // Split text into lines and justify
-      const maxWidth = 182; // Page width minus margins
-      const lines = doc.splitTextToSize(reportText, maxWidth);
-      lines.forEach((line, index) => {
-        doc.text(line, 14, yPos + (index * 5), { align: 'justify', maxWidth: maxWidth });
+      autoTable(doc, {
+        ...tableBase,
+        startY: 33,
+        body: [
+          ['FOR', 'The Provincial Director, Bataan Police Provincial Office'],
+          ['FROM', 'PGBxPNP - Crime Analyst'],
+          ['DATE', new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })],
+          ['SUBJECT', `Monthly Crime Analysis Report for ${periodLabel}`],
+        ],
+        styles: { ...tableBase.styles, fontSize: 10, cellPadding: 3.2, valign: 'middle' },
+        columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold', fillColor: [240, 240, 240] } },
       });
-      yPos += lines.length * 5;
+      y = doc.lastAutoTable.finalY + 4;
 
-      yPos += 8;
-      doc.setFont('helvetica', 'bold');
-      doc.text('The incidents are categorized as follows:', 14, yPos);
+      // ---------- 1. Data Cleaning & Categorization ----------
+      sectionHeading('1. Data Cleaning & Categorization');
+      paragraph(`This report provides a comprehensive analysis of ${plural(total, 'incident')} recorded in the Province of Bataan for ${periodLabel}. The data has been processed from ${municipalitiesWithData} out of 12 municipalities and categorized into ${totalIncidentTypes} distinct incident types. All entries have been reviewed for completeness.`);
 
-      // Categorize incidents
-      const incidentCategories = {
-        'Index Crimes': { 'Theft': 0, 'Murder': 0 },
-        'Non-Index Crimes & Other Incidents': { 'Drug-related': 0, 'Illegal Firearms': 0 },
-        'Other Incidents': { 'Illegal Gambling': 0, 'Warrant Arrest': 0, 'Other': 0, 'Property Damage': 0 }
-      };
-
-      filteredIncidents.forEach(incident => {
-        const type = incident.incidentType || 'Other';
-        if (incidentCategories['Index Crimes'][type] !== undefined) {
-          incidentCategories['Index Crimes'][type]++;
-        } else if (incidentCategories['Non-Index Crimes & Other Incidents'][type] !== undefined) {
-          incidentCategories['Non-Index Crimes & Other Incidents'][type]++;
-        } else {
-          incidentCategories['Other Incidents']['Other']++;
-        }
-      });
-
-      yPos += 6;
-      Object.entries(incidentCategories).forEach(([category, types]) => {
-        doc.setFont('helvetica', 'bold');
-        doc.text(`• ${category}:`, 20, yPos);
-        yPos += 4;
-        Object.entries(types).forEach(([type, count]) => {
-          if (count > 0) {
-            doc.setFont('helvetica', 'normal');
-            doc.text(`  - ${type}: ${count} incident${count > 1 ? 's' : ''}`, 25, yPos);
-            yPos += 4;
-          }
+      const INDEX_CRIMES = ['Murder', 'Homicide', 'Physical Injury', 'Rape', 'Robbery', 'Theft', 'Carnapping'];
+      const NON_INDEX = ['Drug-related', 'Drug Offenses', 'Illegal Firearms'];
+      const grouped = { 'Index Crimes': [], 'Non-Index Crimes': [], 'Other Incidents': [] };
+      Object.entries(typeCounts)
+        .sort(([ta, a], [tb, b]) => (ta === 'Other') - (tb === 'Other') || b - a)
+        .forEach(([type, count]) => {
+          const cat = INDEX_CRIMES.includes(type) ? 'Index Crimes' : NON_INDEX.includes(type) ? 'Non-Index Crimes' : 'Other Incidents';
+          grouped[cat].push([type, count]);
         });
-        yPos += 2;
+
+      ensureSpace(12);
+      font(10, 'bold');
+      doc.text('The incidents are categorized as follows:', M, y + 3.6);
+      y += LINE_H + 1.5;
+      Object.entries(grouped).forEach(([cat, items]) => {
+        if (!items.length) return;
+        const subtotal = items.reduce((s, [, n]) => s + n, 0);
+        ensureSpace(LINE_H * 2);
+        font(10, 'bold');
+        doc.text('•', M + 5, y + 3.6);
+        doc.text(`${cat} (${plural(subtotal, 'incident')}):`, M + 10, y + 3.6);
+        y += LINE_H;
+        items.forEach(([type, count]) => bullet(`${type}: ${plural(count, 'incident')}`, M + 12, CW - 12, '-'));
+        y += 1.5;
       });
 
-      // 2. Summary Generation - Continue on same page
-      yPos += 10;
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('2. Summary Generation', 14, yPos);
-
-      yPos += 8;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('A. Crime Distribution by Municipality/City:', 14, yPos);
-
-      yPos += 6;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-
-      // Create justified text for municipality analysis
-      let municipalityText = `A total of ${filteredIncidents.length} incidents were recorded across ${municipalitiesWithData} municipalities. `;
+      // ---------- 2. Summary Generation ----------
+      sectionHeading('2. Summary Generation');
+      subHeading('A. Crime Distribution by Municipality/City:');
+      let distributionText = `A total of ${plural(total, 'incident')} were recorded across ${municipalitiesWithData} municipalities. `;
+      if (topMunicipality) {
+        distributionText += `${topMunicipality[0]} recorded the highest number of incidents (${topMunicipality[1]}), representing ${pct(topMunicipality[1])}% of the total. `;
+      }
+      distributionText += 'The data shows varying incident patterns across different municipalities, with some areas requiring increased attention.';
+      paragraph(distributionText);
 
       if (sortedMunicipalities.length > 0) {
-        const topMunicipality = sortedMunicipalities[0];
-        const percentage = ((topMunicipality[1] / filteredIncidents.length) * 100).toFixed(1);
-        municipalityText += `${topMunicipality[0]} recorded the highest number of incidents (${topMunicipality[1]}), representing ${percentage}% of the total. `;
+        subHeading('Incident Concentration: Incidents are concentrated in the following municipalities:');
+        sortedMunicipalities.slice(0, 3).forEach(([municipality, count]) => {
+          bullet(`${municipality}: ${plural(count, 'incident')} (${pct(count)}%)`);
+        });
       }
 
-      municipalityText += 'The data shows varying incident patterns across different municipalities, with some areas requiring increased attention.';
-
-      // Split and justify municipality text
-      const municipalityLines = doc.splitTextToSize(municipalityText, maxWidth);
-      municipalityLines.forEach((line, index) => {
-        doc.text(line, 14, yPos + (index * 5), { align: 'justify', maxWidth: maxWidth });
-      });
-      yPos += municipalityLines.length * 5;
-
-      // Barangay Hotspots section
-      yPos += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Barangay Hotspots: Incidents are concentrated in the following municipalities:', 14, yPos);
-
-      yPos += 7;
-      sortedMunicipalities.slice(0, 3).forEach(([municipality, count]) => {
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`• ${municipality}: ${count} incidents`, 20, yPos);
-        yPos += 5;
-      });
-
-      // Add page number
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Page 1 of 3', 190, 280, { align: 'right' });
-
-      // Page 2: Municipality Table and Analysis
-      doc.addPage();
-
-      // Municipality Table - start on page 2
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Municipality Breakdown Table', 14, 25);
-
-      // Create detailed municipality table with breakdown
-      const municipalityTableData = allMunicipalities.map(municipality => {
+      // Municipality Breakdown Table
+      sectionHeading('Municipality Breakdown Table', 40);
+      const breakdownBody = allMunicipalities.map(municipality => {
         const count = municipalityCounts[municipality] || 0;
-        let breakdown = 'No incidents recorded';
-
-        if (count > 0) {
-          // Get incident types for this municipality
-          const municipalityIncidents = filteredIncidents.filter(inc => inc.municipality === municipality);
-          const typeBreakdown = {};
-          municipalityIncidents.forEach(inc => {
+        if (count === 0) return [municipality, '0', 'No incidents recorded'];
+        const typeBreakdown = {};
+        filteredIncidents
+          .filter(inc => inc.municipality === municipality)
+          .forEach(inc => {
             const type = inc.incidentType || 'Other';
             typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
           });
-
-          breakdown = Object.entries(typeBreakdown)
-            .map(([type, count]) => `${count} ${type}`)
-            .join(', ');
-        }
-
-        return [municipality, count.toString(), breakdown];
+        const breakdown = Object.entries(typeBreakdown)
+          .map(([type, n]) => `${n} ${type}`)
+          .join('\n');
+        return [municipality, String(count), breakdown];
       });
-
       autoTable(doc, {
+        ...tableBase,
+        startY: y,
         head: [['Municipality/City', 'Total Incidents', 'Breakdown']],
-        body: municipalityTableData,
-        startY: 35,
-        theme: 'grid',
-        styles: { fontSize: 8, cellPadding: 3 },
-        headStyles: { fillColor: [70, 130, 180], textColor: 255, fontStyle: 'bold', fontSize: 9 },
-        columnStyles: { 2: { cellWidth: 70 } }
+        body: breakdownBody,
+        rowPageBreak: 'avoid',
+        columnStyles: {
+          0: { cellWidth: 38 },
+          1: { cellWidth: 32, halign: 'center' },
+        },
+        didParseCell: (data) => {
+          if (data.section === 'head' && data.column.index === 1) data.cell.styles.halign = 'center';
+          if (data.section === 'body' && data.row.raw[1] === '0') data.cell.styles.textColor = GREY;
+        },
       });
+      y = doc.lastAutoTable.finalY + 4;
 
-      // B. Crime Hotspots and High-Risk Areas
-      let yPos3 = doc.lastAutoTable.finalY + 15;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('B. Crime Hotspots and High-Risk Areas:', 14, yPos3);
-
-      yPos3 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      if (sortedMunicipalities.length > 0) {
-        const topMunicipality = sortedMunicipalities[0];
-        const percentage = ((topMunicipality[1] / filteredIncidents.length) * 100).toFixed(1);
-
-        // Create justified text for hotspots analysis
-        let hotspotsText = `Municipal Hotspot: ${topMunicipality[0]} recorded the highest number of incidents (${topMunicipality[1]}), representing approximately ${percentage}% of the total for the province.`;
-        
-        // Add second municipality if exists
+      subHeading('B. Crime Hotspots and High-Risk Areas:', 22);
+      if (topMunicipality) {
+        let hotspotsText = `Municipal Hotspot: ${topMunicipality[0]} recorded the highest number of incidents (${topMunicipality[1]}), representing approximately ${pct(topMunicipality[1])}% of the total for the province.`;
         if (sortedMunicipalities.length > 1) {
-          const secondMunicipality = sortedMunicipalities[1];
-          const secondPercentage = ((secondMunicipality[1] / filteredIncidents.length) * 100).toFixed(1);
-          hotspotsText += ` ${secondMunicipality[0]} follows with ${secondMunicipality[1]} incidents (${secondPercentage}%).`;
+          const second = sortedMunicipalities[1];
+          hotspotsText += ` ${second[0]} follows with ${plural(second[1], 'incident')} (${pct(second[1])}%).`;
         }
-
-        // Split and justify hotspots text
-        const hotspotsLines = doc.splitTextToSize(hotspotsText, maxWidth);
-        hotspotsLines.forEach((line, index) => {
-          doc.text(line, 14, yPos3 + (index * 5), { align: 'justify', maxWidth: maxWidth });
-        });
-        yPos3 += hotspotsLines.length * 5;
-      }
-
-      // Start Trend Analysis on same page if there's space
-      yPos3 += 20;
-      if (yPos3 < 220) { // If there's enough space on current page
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.text('3. Trend & Pattern Analysis', 14, yPos3);
-
-        // Dominant Crime Type
-        yPos3 += 10;
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text('• Dominant Crime Type:', 14, yPos3);
-
-        yPos3 += 8;
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-
-        // Get top incident types dynamically (already calculated above)
-        const sortedTypes = Object.entries(incidentTypeCounts)
-          .sort(([, a], [, b]) => b - a)
-          .slice(0, 2); // Get top 2 types
-
-        let dominantCrimeText = '';
-        if (sortedTypes.length >= 2) {
-          const [type1, count1] = sortedTypes[0];
-          const [type2, count2] = sortedTypes[1];
-          const totalPercentage = (((count1 + count2) / filteredIncidents.length) * 100).toFixed(1);
-          dominantCrimeText = `${type1} and ${type2} are the most prevalent issues, with ${count1} and ${count2} incidents respectively. Together, they account for ${totalPercentage}% of all recorded events.`;
-        } else if (sortedTypes.length === 1) {
-          const [type1, count1] = sortedTypes[0];
-          const percentage = ((count1 / filteredIncidents.length) * 100).toFixed(1);
-          dominantCrimeText = `${type1} is the most prevalent issue, with ${count1} incidents, accounting for ${percentage}% of all recorded events.`;
-        } else {
-          dominantCrimeText = 'No significant incident patterns identified in the current dataset.';
-        }
-
-        const dominantCrimeLines = doc.splitTextToSize(dominantCrimeText, maxWidth - 6);
-        dominantCrimeLines.forEach((line, index) => {
-          doc.text(line, 20, yPos3 + (index * 5), { align: 'justify', maxWidth: maxWidth - 6 });
-        });
-        yPos3 += dominantCrimeLines.length * 5;
-
-        // Modus Operandi
-        yPos3 += 10;
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text('• Modus Operandi:', 14, yPos3);
-        yPos3 += 8;
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-
-        // Create dynamic modus operandi text based on actual incident types
-        let modusText = 'Analysis of incident patterns reveals the following operational methods: ';
-        const modusDetails = [];
-        
-        if (incidentTypeCounts['Theft'] > 0) {
-          modusDetails.push(`Theft (${incidentTypeCounts['Theft']} incidents recorded, indicating a need for vigilance in commercial spaces)`);
-        }
-        if (incidentTypeCounts['Drug-related'] > 0) {
-          modusDetails.push(`Drug Operations (${incidentTypeCounts['Drug-related']} drug-related incidents, primarily proactive buy-bust operations)`);
-        }
-        if (incidentTypeCounts['Illegal Gambling'] > 0) {
-          modusDetails.push(`Illegal Gambling (${incidentTypeCounts['Illegal Gambling']} incidents, requiring enhanced monitoring of gambling hotspots)`);
-        }
-        if (incidentTypeCounts['Warrant Arrest'] > 0) {
-          modusDetails.push(`Warrant Arrests (${incidentTypeCounts['Warrant Arrest']} arrests executed, demonstrating active law enforcement)`);
-        }
-        
-        if (modusDetails.length > 0) {
-          modusText += modusDetails.join(' and ') + '.';
-        } else {
-          modusText += 'No specific operational patterns identified in the current dataset.';
-        }
-
-        const modusLines = doc.splitTextToSize(modusText, maxWidth - 6);
-        modusLines.forEach((line, index) => {
-          doc.text(line, 20, yPos3 + (index * 5), { align: 'justify', maxWidth: maxWidth - 6 });
-        });
-        yPos3 += modusLines.length * 5;
-      }
-
-      // Add page number
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Page 2 of 3', 190, 280, { align: 'right' });
-
-      // Page 3: Root Cause Analysis and Recommendations
-      doc.addPage();
-      let yPos4 = 22;
-
-      // Root Cause & Contributing Factors
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('4. Root Cause & Contributing Factors', 14, yPos4);
-
-      yPos4 += 12;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('• Socioeconomic Factors:', 14, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-
-      // Create dynamic socioeconomic factors text
-      const economicCrimes = ['Theft', 'Robbery', 'Drug-related', 'Drug Offenses'].filter(type => incidentTypeCounts[type] > 0);
-      const economicCrimeCount = economicCrimes.reduce((sum, type) => sum + (incidentTypeCounts[type] || 0), 0);
-      
-      let socioText = '';
-      if (economicCrimeCount > 0) {
-        socioText = `Analysis of ${economicCrimeCount} incidents (${economicCrimes.join(', ')}) suggests potential links between economic factors and criminal activities.`;
+        paragraph(hotspotsText);
       } else {
-        socioText = 'No significant economic-related incidents were recorded during this period.';
+        paragraph('No incidents were recorded for this period.');
       }
 
-      const socioLines = doc.splitTextToSize(socioText, maxWidth - 6);
-      socioLines.forEach((line, index) => {
-        doc.text(line, 20, yPos4 + (index * 5), { align: 'justify', maxWidth: maxWidth - 6 });
-      });
-      yPos4 += socioLines.length * 5;
-
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('• Firearms Control:', 14, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-
-      // Create dynamic firearms control text
-      const firearmsCount = incidentTypeCounts['Illegal Firearms'] || 0;
-      let firearmsText = '';
-      if (firearmsCount > 0) {
-        firearmsText = `${firearmsCount} incident${firearmsCount > 1 ? 's' : ''} involving illegal firearms ${firearmsCount > 1 ? 'were' : 'was'} recorded, primarily linked to drug trade operations.`;
+      // ---------- 3. Trend & Pattern Analysis ----------
+      sectionHeading('3. Trend & Pattern Analysis');
+      subHeading('• Dominant Crime Type:');
+      let dominantCrimeText;
+      if (sortedTypes.length >= 2) {
+        const [type1, count1] = sortedTypes[0];
+        const [type2, count2] = sortedTypes[1];
+        dominantCrimeText = `${type1} and ${type2} are the most prevalent issues, with ${count1} and ${count2} incidents respectively. Together, they account for ${pct(count1 + count2)}% of all recorded events.`;
+      } else if (sortedTypes.length === 1) {
+        const [type1, count1] = sortedTypes[0];
+        dominantCrimeText = `${type1} is the most prevalent issue, with ${plural(count1, 'incident')}, accounting for ${pct(count1)}% of all recorded events.`;
       } else {
-        firearmsText = 'No incidents involving illegal firearms were recorded during this period.';
+        dominantCrimeText = 'No significant incident patterns identified in the current dataset.';
       }
+      paragraph(dominantCrimeText, M + 5, CW - 5);
 
-      const firearmsLines = doc.splitTextToSize(firearmsText, maxWidth - 6);
-      firearmsLines.forEach((line, index) => {
-        doc.text(line, 20, yPos4 + (index * 5), { align: 'justify', maxWidth: maxWidth - 6 });
-      });
-      yPos4 += firearmsLines.length * 5;
+      subHeading('• Modus Operandi:');
+      const modusDetails = [];
+      if (typeCounts['Theft'] > 0) modusDetails.push(`Theft (${plural(typeCounts['Theft'], 'incident')} recorded, indicating a need for vigilance in commercial spaces)`);
+      if (typeCounts['Drug-related'] > 0) modusDetails.push(`Drug Operations (${plural(typeCounts['Drug-related'], 'drug-related incident')}, primarily proactive buy-bust operations)`);
+      if (typeCounts['Illegal Gambling'] > 0) modusDetails.push(`Illegal Gambling (${plural(typeCounts['Illegal Gambling'], 'incident')}, requiring enhanced monitoring of gambling hotspots)`);
+      if (typeCounts['Warrant Arrest'] > 0) modusDetails.push(`Warrant Arrests (${plural(typeCounts['Warrant Arrest'], 'arrest')} executed, demonstrating active law enforcement)`);
+      paragraph(
+        modusDetails.length > 0
+          ? `Analysis of incident patterns reveals the following operational methods: ${modusDetails.join('; ')}.`
+          : 'No specific operational patterns identified in the current dataset.',
+        M + 5, CW - 5
+      );
 
-      // Actionable Recommendations
-      yPos4 += 15;
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('5. Actionable Recommendations', 14, yPos4);
+      // ---------- 4. Root Cause & Contributing Factors ----------
+      sectionHeading('4. Root Cause & Contributing Factors');
+      subHeading('• Socioeconomic Factors:');
+      const economicCrimes = ['Theft', 'Robbery', 'Drug-related', 'Drug Offenses'].filter(type => typeCounts[type] > 0);
+      const economicCrimeCount = economicCrimes.reduce((sum, type) => sum + (typeCounts[type] || 0), 0);
+      paragraph(economicCrimeCount > 0
+        ? `Analysis of ${plural(economicCrimeCount, 'incident')} (${economicCrimes.join(', ')}) suggests potential links between economic factors and criminal activities.`
+        : 'No significant economic-related incidents were recorded during this period.', M + 5, CW - 5);
 
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Enhanced Police Visibility and Patrols:', 14, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      
-      // Get top 3 municipalities dynamically
-      const topMunicipalities = sortedMunicipalities.slice(0, 3).map(([name]) => name);
-      if (topMunicipalities.length > 0) {
-        doc.text(`• ${topMunicipalities.join(', ')}: Allocate additional patrol resources to these municipalities.`, 20, yPos4);
-      } else {
-        doc.text('• Maintain current patrol levels across all municipalities.', 20, yPos4);
-      }
-      yPos4 += 5;
-      doc.text('• Focus on key hotspots identified in the analysis.', 20, yPos4);
-      yPos4 += 5;
-      doc.text('• Increase patrol visibility during peak incident hours.', 20, yPos4);
+      subHeading('• Firearms Control:');
+      const firearmsCount = typeCounts['Illegal Firearms'] || 0;
+      paragraph(firearmsCount > 0
+        ? `${plural(firearmsCount, 'incident')} involving illegal firearms ${firearmsCount > 1 ? 'were' : 'was'} recorded, primarily linked to drug trade operations.`
+        : 'No incidents involving illegal firearms were recorded during this period.', M + 5, CW - 5);
 
-      // Targeted Law Enforcement Operations
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Targeted Law Enforcement Operations:', 14, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      
-      // Dynamic recommendations based on incident types
-      const drugCount = (incidentTypeCounts['Drug-related'] || 0) + (incidentTypeCounts['Drug Offenses'] || 0);
-      const theftCount = incidentTypeCounts['Theft'] || 0;
-      
-      if (drugCount > 0) {
-        doc.text(`• Continue proactive anti-drug operations in areas with ${drugCount} drug-related incidents.`, 20, yPos4);
-        yPos4 += 5;
-      }
-      if (theftCount > 0) {
-        doc.text(`• Strengthen anti-theft measures with ${theftCount} theft incidents reported.`, 20, yPos4);
-        yPos4 += 5;
-      }
-      if (drugCount === 0 && theftCount === 0) {
-        doc.text('• Maintain current law enforcement operations and monitoring.', 20, yPos4);
-        yPos4 += 5;
-      }
+      // ---------- 5. Actionable Recommendations ----------
+      sectionHeading('5. Actionable Recommendations');
+      subHeading('Enhanced Police Visibility and Patrols:');
+      const topMunicipalityNames = sortedMunicipalities.slice(0, 3).map(([name]) => name);
+      bullet(topMunicipalityNames.length > 0
+        ? `${topMunicipalityNames.join(', ')}: Allocate additional patrol resources to these municipalities.`
+        : 'Maintain current patrol levels across all municipalities.');
+      bullet('Focus on key hotspots identified in the analysis.');
+      bullet('Increase patrol visibility during peak incident hours.');
+      y += 2;
 
-      // Technology and Infrastructure
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Technology and Infrastructure:', 14, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('• Deploy surveillance cameras in commercial areas and public markets.', 20, yPos4);
+      subHeading('Targeted Law Enforcement Operations:');
+      const drugCount = (typeCounts['Drug-related'] || 0) + (typeCounts['Drug Offenses'] || 0);
+      const theftCount = typeCounts['Theft'] || 0;
+      if (drugCount > 0) bullet(`Continue proactive anti-drug operations in areas with ${plural(drugCount, 'drug-related incident')}.`);
+      if (theftCount > 0) bullet(`Strengthen anti-theft measures, with ${plural(theftCount, 'theft incident')} reported.`);
+      if (drugCount === 0 && theftCount === 0) bullet('Maintain current law enforcement operations and monitoring.');
+      y += 2;
 
-      // Risk Forecasting
-      yPos4 += 15;
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('6. Risk Forecasting', 14, yPos4);
+      subHeading('Technology and Infrastructure:');
+      bullet('Deploy surveillance cameras in commercial areas and public markets.');
 
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('• High-Risk Municipalities (Next 30 Days):', 20, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      
-      // Get top 3 municipalities with their counts
+      // ---------- 6. Risk Forecasting ----------
+      sectionHeading('6. Risk Forecasting');
+      subHeading('• High-Risk Municipalities (Next 30 Days):');
       const top3Municipalities = sortedMunicipalities.slice(0, 3);
-      if (top3Municipalities.length > 0) {
-        const riskText = top3Municipalities.map(([name, count]) => `${name} (${count})`).join(', ');
-        doc.text(`Based on recent incident density: ${riskText}.`, 25, yPos4);
-      } else {
-        doc.text('No significant risk patterns identified based on current data.', 25, yPos4);
-      }
+      paragraph(top3Municipalities.length > 0
+        ? `Based on recent incident density: ${top3Municipalities.map(([name, count]) => `${name} (${count})`).join(', ')}.`
+        : 'No significant risk patterns identified based on current data.', M + 5, CW - 5);
 
-      yPos4 += 10;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('• Likely Incident Types:', 20, yPos4);
-      yPos4 += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      
-      // Get top 3 incident types
-      const top3Types = Object.entries(incidentTypeCounts)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 3);
-      
-      if (top3Types.length > 0) {
-        const typesText = top3Types.map(([type, count]) => `${type} (${count})`).join(', ');
-        doc.text(`Elevated patterns: ${typesText}.`, 25, yPos4);
-      } else {
-        doc.text('No significant incident type patterns identified.', 25, yPos4);
-      }
+      subHeading('• Likely Incident Types:');
+      const top3Types = sortedTypes.slice(0, 3);
+      paragraph(top3Types.length > 0
+        ? `Elevated patterns: ${top3Types.map(([type, count]) => `${type} (${count})`).join(', ')}.`
+        : 'No significant incident type patterns identified.', M + 5, CW - 5);
 
-      // Add page number
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Page 3 of 3', 190, 280, { align: 'right' });
+      // ---------- Page numbers ----------
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        font(10);
+        doc.text(`Page ${i} of ${pageCount}`, PAGE_W - M, PAGE_H - 12, { align: 'right' });
+      }
 
       console.log('Multi-page summary PDF created');
 
