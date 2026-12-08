@@ -1259,6 +1259,11 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       return;
     }
 
+    // Department / action type not in the choices → fall back to "Other"
+    // ("Other" department is saved as "Other (WHAT)" below)
+    if (!fields.incidentType) fields.incidentType = "Other";
+    if (!fields.actionType) fields.actionType = "Other";
+
     // The pasted report replaces the whole form, so details from an earlier paste or
     // half-typed values never get mixed into this report. Fields the message doesn't
     // have are left empty (and highlighted) instead of keeping old values.
