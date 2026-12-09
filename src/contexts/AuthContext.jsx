@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import { useFirebase } from '../hooks/useFirebase';
 import { logAdminLogin } from '../utils/adminLogger';
 import { logUserLogin } from '../utils/universalLogger';
+import { normalizeExtraPages } from '../utils/pageAccess';
 
 const AuthContext = createContext();
 
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
   const [userMunicipality, setUserMunicipality] = useState("");
   const [userAccessLevel, setUserAccessLevel] = useState("");
   const [userViewingPage, setUserViewingPage] = useState("");
+  const [userExtraPages, setUserExtraPages] = useState([]);
   const [userDepartment, setUserDepartment] = useState("");
   const [userUsername, setUserUsername] = useState("");
   const [userProfileName, setUserProfileName] = useState("");
@@ -66,6 +68,7 @@ export function AuthProvider({ children }) {
               ""
           )
         );
+        setUserExtraPages(isAdminUser ? [] : normalizeExtraPages(currentUser?.extraPages));
         setUserDepartment(currentUser?.department || "");
         setUserUsername(currentUser?.username || "");
         setUserProfileName(currentUser?.profileName || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || user.displayName || "Administrator");
@@ -98,11 +101,18 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, [user]);
 
+  // Pages opened through "Extra page access" (and every page of a Viewing user) are view-only:
+  // only admins and the page's own access level encode, edit or delete there
+  const isViewOnlyPage = (pageId) =>
+    !isAdmin && (userAccessLevel === "viewing" || userExtraPages.includes(pageId));
+
   const value = {
     isAdmin,
     userMunicipality,
     userAccessLevel,
     userViewingPage,
+    userExtraPages,
+    isViewOnlyPage,
     userDepartment,
     userUsername,
     userProfileName,

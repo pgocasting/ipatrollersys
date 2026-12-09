@@ -146,6 +146,7 @@ import {
   FileSpreadsheet,
   WandSparkles
 } from "lucide-react";
+import { useAuth } from '../contexts/AuthContext';
 import { parseViberReport, detectIncidentType, suggestIncidentType, looksLikeReport } from '../utils/viberReportParser';
 import { exportIncidentsByMonth, incidentsForMonth, MONTH_NAMES } from '../utils/incidentExcelExport';
 import { Combobox } from '../components/ui/combobox';
@@ -217,6 +218,14 @@ function DetailField({ label, className, children }) {
 }
 
 export default function IncidentsReports({ onLogout, onNavigate, currentPage }) {
+  // Opened through "Extra page access" (or a Viewing account): look only — no add, edit, delete or import
+  const { isViewOnlyPage } = useAuth();
+  const isViewOnly = isViewOnlyPage("incidents");
+  const blockViewOnly = () => {
+    if (!isViewOnly) return false;
+    toast.error("View only: only admins can add, edit or delete incident reports.");
+    return true;
+  };
   const fileInputRef = useRef(null);
   const parseIncidentDate = (rawDate) => {
     if (!rawDate) return null;
@@ -623,7 +632,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         }
       });
       // Automatically clean up duplicates if any were found
-      if (documentsToDelete.length > 0) {
+      if (documentsToDelete.length > 0 && !isViewOnly) {
         try {
           const batch = writeBatch(db);
           documentsToDelete.forEach(docRef => {
@@ -657,6 +666,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const saveIncident = async (incidentData) => {
+    if (blockViewOnly()) return;
     try {
       setLoading(true);
       setFirestoreStatus('saving');
@@ -677,6 +687,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const updateIncident = async (incidentId, incidentData) => {
+    if (blockViewOnly()) return;
     try {
       setLoading(true);
       setFirestoreStatus('saving');
@@ -709,6 +720,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const deleteIncident = async (incidentId) => {
+    if (blockViewOnly()) return;
     try {
       setLoading(true);
       setFirestoreStatus('saving');
@@ -731,6 +743,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const clearAllIncidents = async () => {
+    if (blockViewOnly()) return;
     try {
       setLoading(true);
       setFirestoreStatus('saving');
@@ -771,6 +784,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const cleanupDuplicateIncidents = async () => {
+    if (blockViewOnly()) return;
     try {
       setLoading(true);
       setFirestoreStatus('saving');
@@ -806,6 +820,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   };
   const clearCurrentMonthIncidents = async () => {
+    if (blockViewOnly()) return;
     try {
       setCleanupLoading(true);
       setFirestoreStatus('saving');
@@ -861,6 +876,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
 
   const clearIncidentsForMonthYear = async (monthIndex, yearNumber) => {
+    if (blockViewOnly()) return;
     try {
       setCleanupLoading(true);
       setFirestoreStatus('saving');
@@ -915,6 +931,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
 
   const clearIncidentsForYear = async (yearNumber) => {
+    if (blockViewOnly()) return;
     try {
       setCleanupLoading(true);
       setFirestoreStatus('saving');
@@ -1004,6 +1021,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
   // Function to manually clean up duplicates
   const manualCleanupDuplicates = async () => {
+    if (blockViewOnly()) return;
     try {
       setCleanupLoading(true);
       setFirestoreStatus('saving');
@@ -1023,7 +1041,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           incidentMap.set(incidentData.id, incidentData);
         }
       });
-      if (documentsToDelete.length > 0) {
+      if (documentsToDelete.length > 0 && !isViewOnly) {
         const batch = writeBatch(db);
         documentsToDelete.forEach(docRef => {
           batch.delete(docRef);
@@ -1119,6 +1137,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     }
   }, [incidents.length]); // Only run when incidents array length changes
   const handleAddIncident = async () => {
+    if (blockViewOnly()) return;
     // Required fields must be filled so every saved report is complete
     const missing = REQUIRED_ADD_FIELDS.filter(([key]) => !String(newIncident[key] ?? "").trim()).map(([, label]) => label);
     if (missing.length) {
@@ -1365,6 +1384,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     });
   };
   const handleEditIncident = async () => {
+    if (blockViewOnly()) return;
     try {
       // Format "Other" type with description from "What" field
       let finalIncidentType = editingIncident.incidentType;
@@ -1421,6 +1441,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     });
   };
   const handleDeleteIncident = async (id) => {
+    if (blockViewOnly()) return;
     if (window.confirm('Are you sure you want to delete this incident? This action cannot be undone.')) {
       try {
         await deleteIncident(String(id));
@@ -1433,6 +1454,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
   };
   // Import Excel functionality
   const handleImportExcel = () => {
+    if (blockViewOnly()) return;
     fileInputRef.current?.click();
   };
   const normalizeIncidentField = (value) => {
@@ -1451,6 +1473,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     return [date, location, description].join('|');
   };
   const saveImportedIncidents = async (rawIncidents) => {
+    if (blockViewOnly()) return;
     console.log('🔍 Starting import process with', rawIncidents.length, 'incidents from file');
     
     // DISABLED: No duplicate checking - import ALL incidents
@@ -1950,6 +1973,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           <Eye className="size-4 text-slate-500" />
           View details
         </DropdownMenuItem>
+        {!isViewOnly && (
         <DropdownMenuItem
           className="min-h-10 cursor-pointer gap-3 text-sm"
           onClick={() => {
@@ -1965,12 +1989,15 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           <Edit className="size-4 text-slate-500" />
           Edit
         </DropdownMenuItem>
+        )}
         {incident.link && (
           <DropdownMenuItem className="min-h-10 cursor-pointer gap-3 text-sm" onClick={() => window.open(incident.link, '_blank')}>
             <Link className="size-4 text-slate-500" />
             Open link
           </DropdownMenuItem>
         )}
+        {!isViewOnly && (
+        <>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="min-h-10 cursor-pointer gap-3 text-sm text-rose-600 focus:bg-rose-50 focus:text-rose-700"
@@ -1988,6 +2015,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           <Trash2 className="size-4 text-rose-600" />
           Delete
         </DropdownMenuItem>
+        </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -2004,6 +2033,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       >
         <Eye />
       </Button>
+      {!isViewOnly && (
       <Button
         variant="ghost"
         size="icon-sm"
@@ -2022,6 +2052,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       >
         <Edit />
       </Button>
+      )}
       {incident.link && (
         <Button
           variant="ghost"
@@ -2034,6 +2065,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           <Link />
         </Button>
       )}
+      {!isViewOnly && (
       <Button
         variant="ghost"
         size="icon-sm"
@@ -2053,6 +2085,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
       >
         <Trash2 />
       </Button>
+      )}
     </>
   );
   const openIncidentDetails = (incident) => {
@@ -3932,6 +3965,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
               ) : (
                 <ToneBadge tone="amber" icon={AlertTriangle}>Offline</ToneBadge>
               )}
+              {isViewOnly && <ToneBadge tone="slate" icon={Eye}>View only</ToneBadge>}
               <span className="text-[13px] font-medium text-slate-600 md:hidden">{selectedMonth === "all" ? "All months" : selectedMonth} {selectedYear === "all" ? "" : selectedYear}</span>
               <span className="hidden text-xs text-muted-foreground md:inline">{selectedMonth} {selectedYear}</span>
             </>
@@ -3978,6 +4012,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       <FileSpreadsheet className="size-4 text-slate-500" />
                       Export Excel
                     </DropdownMenuItem>
+                    {!isViewOnly && (
+                    <>
                     <DropdownMenuItem onClick={handleImportExcel} className="min-h-10 cursor-pointer gap-3 text-sm">
                       <Upload className="size-4 text-slate-500" />
                       Import Excel/CSV
@@ -3991,6 +4027,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                       <Trash2 className="size-4 text-rose-600" />
                       Delete data
                     </DropdownMenuItem>
+                    </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -4042,6 +4080,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-[min(16rem,calc(100vw-1.5rem))]" align="end" sideOffset={5}>
+                  {!isViewOnly && (
+                  <>
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Incident management</DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => setShowAddModal(true)}
@@ -4052,7 +4092,10 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     <span>Add new incident</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  </>
+                  )}
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Data management</DropdownMenuLabel>
+                  {!isViewOnly && (
                   <DropdownMenuItem
                     onClick={handleImportExcel}
                     className="cursor-pointer gap-3"
@@ -4060,6 +4103,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     <Upload className="size-4 text-slate-500" />
                     <span>Import Excel/CSV</span>
                   </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onClick={openExportModal}
                     className="cursor-pointer gap-3"
@@ -4067,6 +4111,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     <FileSpreadsheet className="size-4 text-slate-500" />
                     <span>Export Excel (monthly sheets)</span>
                   </DropdownMenuItem>
+                  {!isViewOnly && (
+                  <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Data cleanup</DropdownMenuLabel>
                   <DropdownMenuItem
@@ -4077,6 +4123,8 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                     <Trash2 className="size-4 text-rose-600" />
                     <span>Delete</span>
                   </DropdownMenuItem>
+                  </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               </div>
@@ -4390,10 +4438,12 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
                   <FileSpreadsheet />
                   Export Excel
                 </Button>
+                {!isViewOnly && (
                 <Button size="sm" onClick={() => setShowAddModal(true)} disabled={loading} className="hidden h-8 md:inline-flex">
                   <Plus />
                   Add report
                 </Button>
+                )}
               </div>
             </CardHeader>
 
@@ -4728,6 +4778,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
         </PageBody>
 
         {/* Phone: floating Add report button, above the bottom navigation */}
+        {!isViewOnly && (
         <Button
           onClick={() => setShowAddModal(true)}
           disabled={loading}
@@ -4737,6 +4788,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           <Plus className="size-5" />
           Add report
         </Button>
+        )}
 
       {/* Clear Incidents Data Modal */}
       <Dialog

@@ -39,7 +39,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
     handleNavigation
   } = useSidebar();
   const { user } = useFirebase();
-  const { isAdmin, userAccessLevel, userViewingPage, userFirstName, userLastName, userUsername } = useAuth();
+  const { isAdmin, userAccessLevel, userViewingPage, userExtraPages = [], userFirstName, userLastName, userUsername } = useAuth();
   
   // Enhanced navigation handler with auto-close functionality
   const enhancedNavigate = handleNavigation(onNavigate);
@@ -87,6 +87,9 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
         return Boolean(userViewingPage) && item.id === userViewingPage;
       }
       
+      // Extra pages given to this user in Users → Edit user
+      if (userExtraPages.includes(item.id)) return true;
+
       // Show for all users
       if (item.showFor === 'all') return true;
       
@@ -96,7 +99,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
       } else {
         return item.showFor === userAccessLevel;
       }
-    }), [allNavigationItems, isAdmin, userAccessLevel, userViewingPage]
+    }), [allNavigationItems, isAdmin, userAccessLevel, userViewingPage, userExtraPages]
   );
 
   const handlePageNavigation = (pageId) => {

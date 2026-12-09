@@ -21,6 +21,7 @@ import { AlertTriangle, Loader2, User, UserPlus, Users as UsersIcon, Shield, Sea
 import { logUserManagementAction, logAdminAccess } from '../utils/adminLogger';
 import { useAuth } from '../contexts/AuthContext';
 import * as htmlToImage from 'html-to-image';
+import { getExtraPageOptions, extraPagesForLevel, normalizeExtraPages } from '../utils/pageAccess';
 
 // ─── Presentation helpers (UI only) ───────────────────────────────────────────
 const ACCESS_LEVEL_TONES = {
@@ -42,6 +43,48 @@ function FormSection({ icon: Icon, title, children }) {
       </div>
       {children}
     </div>
+  );
+}
+
+// "Extra page access": pages a user can open on top of their access level
+function ExtraPagesField({ id, accessLevel, value = [], onChange }) {
+  const options = getExtraPageOptions(accessLevel);
+  if (!options.length) return null;
+  const toggle = (page) =>
+    onChange(value.includes(page) ? value.filter((p) => p !== page) : [...value, page]);
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+        Extra page access (view only) <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
+      </legend>
+      <div className="flex flex-wrap gap-2 pt-1.5">
+        {options.map((opt) => {
+          const checked = value.includes(opt.value);
+          return (
+            <label
+              key={opt.value}
+              htmlFor={`${id}-${opt.value}`}
+              className={cn(
+                "inline-flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/20",
+                checked
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              )}
+            >
+              <input
+                id={`${id}-${opt.value}`}
+                type="checkbox"
+                className="size-4 accent-[var(--primary)]"
+                checked={checked}
+                onChange={() => toggle(opt.value)}
+              />
+              {opt.label}
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">View only: these pages appear in the user's menu, but only admins can add, edit or delete there.</p>
+    </fieldset>
   );
 }
 
@@ -224,6 +267,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
     lastName: "",
     municipality: "",
     viewingPage: "",
+    extraPages: [],
     phoneNumber: "",
     role: "User",
     accessLevel: "command-center",
@@ -236,6 +280,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
     username: "",
     municipality: "",
     viewingPage: "",
+    extraPages: [],
     phoneNumber: "",
     accessLevel: "command-center",
     department: "",
@@ -308,6 +353,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
         lastName: newUser.lastName,
         municipality: newUser.accessLevel === "viewing" ? "" : newUser.municipality,
         viewingPage: newUser.accessLevel === "viewing" ? newUser.viewingPage : "",
+        extraPages: extraPagesForLevel(newUser.extraPages, newUser.accessLevel),
         phoneNumber: newUser.phoneNumber,
         role: "User",
         accessLevel: newUser.accessLevel,
@@ -354,6 +400,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
         lastName: "",
         municipality: "",
         viewingPage: "",
+        extraPages: [],
         phoneNumber: "",
         role: "User",
         accessLevel: "command-center",
@@ -380,6 +427,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
       username: user.username || "",
       municipality: user.municipality || "",
       viewingPage: user.viewingPage || "",
+      extraPages: normalizeExtraPages(user.extraPages),
       phoneNumber: user.phoneNumber || "",
       accessLevel: user.accessLevel || "command-center",
       department: user.department || "",
@@ -425,6 +473,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
         username: editUser.username,
         municipality: editUser.accessLevel === "viewing" ? "" : editUser.municipality,
         viewingPage: editUser.accessLevel === "viewing" ? editUser.viewingPage : "",
+        extraPages: extraPagesForLevel(editUser.extraPages, editUser.accessLevel),
         phoneNumber: editUser.phoneNumber,
         accessLevel: editUser.accessLevel,
         department: editUser.department,
@@ -468,6 +517,7 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
         username: "",
         municipality: "",
         viewingPage: "",
+        extraPages: [],
         phoneNumber: "",
         accessLevel: "command-center",
         department: "",
@@ -739,6 +789,12 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                             </div>
                           )}
                         </div>
+                        <ExtraPagesField
+                          id="extraPages"
+                          accessLevel={newUser.accessLevel}
+                          value={newUser.extraPages}
+                          onChange={(pages) => setNewUser((prev) => ({ ...prev, extraPages: pages }))}
+                        />
                       </FormSection>
 
                       {/* Account Credentials Section */}
@@ -924,6 +980,12 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
                       </div>
                     )}
                   </div>
+                  <ExtraPagesField
+                    id="editExtraPages"
+                    accessLevel={editUser.accessLevel}
+                    value={editUser.extraPages}
+                    onChange={(pages) => setEditUser((prev) => ({ ...prev, extraPages: pages }))}
+                  />
                   <div className="space-y-1.5">
                     <Label htmlFor="editPhoneNumber">Contact Number <span className="text-xs font-normal text-muted-foreground">(Optional)</span></Label>
                     <Input

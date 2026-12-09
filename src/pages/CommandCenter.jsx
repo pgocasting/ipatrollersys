@@ -63,7 +63,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from "../components/ui/dialog";
-import { Badge } from "../components/ui/badge";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader } from "../components/ui/card";
 import { Input } from "../components/ui/input";
@@ -89,11 +89,12 @@ const CHECKBOX = "size-4 shrink-0 cursor-pointer rounded border-slate-300 accent
 
 export default function CommandCenter({ onLogout, onNavigate, currentPage }) {
   const { user } = useFirebase();
-  const { isAdmin, userMunicipality, userAccessLevel } = useAuth();
+  const { isAdmin, userMunicipality, userAccessLevel, isViewOnlyPage } = useAuth();
   const { notifications, showSuccess, showError, showInfo, showWarning, removeNotification } = useNotification();
   const { isBlocked, blockedUntil, timeLeft, executeWithQuotaCheck, resetQuotaBlock } = useFirestoreQuota();
   const isCommandUser = userAccessLevel === 'command-center' && !isAdmin;
-  const isReadOnly = (userAccessLevel === 'ipatroller' || userAccessLevel === 'viewing') && !isAdmin;
+  // Also view-only when opened through "Extra page access"
+  const isReadOnly = ((userAccessLevel === 'ipatroller' || userAccessLevel === 'viewing') && !isAdmin) || isViewOnlyPage('commandcenter');
   const isViewingUser = userAccessLevel === 'viewing' && !isAdmin;
   const isFilterReadOnly = userAccessLevel === 'ipatroller' && !isAdmin;
 

@@ -15,6 +15,7 @@ import { PageHeader, PageBody, StatCard, Dot, ToneBadge, Toolbar, SectionTitle, 
 import { tone } from "../components/app/tones";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useAuth } from "../contexts/AuthContext";
 import { useNotification, NotificationContainer } from '../components/ui/notification';
 import '../styles/ipatroller-mobile.css';
 import {
@@ -146,6 +147,9 @@ function SimpleSelect({ id, value, onChange, options, disabled, className, ariaL
   );
 }
 export default function IPatroller({ onLogout, onNavigate, currentPage }) {
+  // Opened through "Extra page access" (or a Viewing account): look only — no encoding or saving
+  const { isViewOnlyPage } = useAuth();
+  const isViewOnly = isViewOnlyPage("ipatroller");
   const [patrolData, setPatrolData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [firestoreStatus, setFirestoreStatus] = useState('connecting');
@@ -668,6 +672,10 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   };
 
   const syncToFirestore = async () => {
+    if (isViewOnly) {
+      toast.error('View only: only admins can save patrol data.');
+      return;
+    }
     if (firestoreStatus !== 'connected') {
       return;
     }
@@ -736,6 +744,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
   };
 
   const handleAddPatrolData = (municipality, district, dayIndex, value) => {
+    if (isViewOnly) return;
     // Check if this is a locked "No Entry" month (January/February 2025)
     const lockedNoEntryMonths = [0, 1]; // January, February 2025
     const isLockedNoEntry = lockedNoEntryMonths.includes(selectedMonth) && selectedYear === 2025;
@@ -2756,11 +2765,13 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                 <span className="sm:hidden">Ranking</span>
                 <span className="hidden sm:inline">Top performers</span>
               </Button>
+              {!isViewOnly && (
               <Button onClick={() => syncToFirestore()} disabled={loading} className="h-10 flex-1 sm:flex-none md:h-9">
                 {loading ? <Loader2 className="animate-spin md:hidden" /> : null}
                 <Save className={cn(loading && "max-md:hidden")} />
                 Save data
               </Button>
+              )}
               {/* Phone: secondary actions live in one menu */}
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
@@ -3014,7 +3025,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                           {groupedData[district].map((item) => {
                             const value = item.data[mobileDay];
                             const status = getStatusText(value, item.municipality);
-                            const disabled = item.isLocked || isLockedNoEntryMonth;
+                            const disabled = isViewOnly || item.isLocked || isLockedNoEntryMonth;
                             const inputId = `patrol-data-m-${item.municipality}-${mobileDay}`;
                             return (
                               <div key={item.id} className="flex items-center gap-3 px-3 py-2.5">
@@ -3389,10 +3400,10 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                                           parsedValue
                                         );
                                       }}
-                                      disabled={item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)}
+                                      disabled={isViewOnly || item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)}
                                       className={cn(
                                         "h-9 w-14 px-1 text-center text-xs tabular-nums sm:h-8 sm:w-16 md:text-xs",
-                                        (item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)) && "bg-slate-100"
+                                        (isViewOnly || item.isLocked || ([0, 1].includes(selectedMonth) && selectedYear === 2025)) && "bg-slate-100"
                                       )}
                                     />
                                     <PatrolStatusBadge status={getStatusText(item.data[index], item.municipality)} className="text-[11px] sm:text-[10px]" />
