@@ -275,7 +275,10 @@ select[data-slot="input"]:-webkit-autofill:focus {
     top: auto !important;
     bottom: 0 !important;
     left: 0 !important;
-    transform: none !important;
+    right: 0 !important;
+    margin: 0 !important;
+    /* Cancel the dialog's centering offset (Tailwind v4 puts it in "translate") */
+    translate: none !important;
     width: 100% !important;
     max-width: 100% !important;
     max-height: calc(100dvh - 2.5rem) !important;
@@ -327,10 +330,10 @@ select[data-slot="input"]:-webkit-autofill:focus {
   }
 }
 
-/* Uses the separate "translate" property: "transform" is locked to none on sheets */
+/* Uses "transform": the separate "translate" property is locked to none on sheets */
 @keyframes ipatroller-sheet-up {
-  from { translate: 0 100%; }
-  to { translate: 0 0; }
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
 /* The page itself never scrolls sideways */
