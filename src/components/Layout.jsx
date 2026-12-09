@@ -28,7 +28,8 @@ import {
 
 const SIDEBAR_WIDTH = 224; // 56 * 4 (w-56)
 
-export default function Layout({ children, onNavigate, currentPage, onLogout, onShowHelp }) {
+// mobileAction: optional { label, icon, onClick } shown as the round centre button of the phone bar
+export default function Layout({ children, onNavigate, currentPage, onLogout, onShowHelp, mobileAction }) {
   const {
     sidebarOpen,
     isCollapsed,
@@ -205,6 +206,7 @@ export default function Layout({ children, onNavigate, currentPage, onLogout, on
         onOpenMenu={openSidebar}
         onShowHelp={onShowHelp}
         canOpenSettings={isAdmin || userAccessLevel === 'ipatroller' || userAccessLevel === 'command-center'}
+        primaryAction={mobileAction}
       />
     </div>
   );

@@ -3949,7 +3949,12 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
     };
   };
   return (
-    <Layout onLogout={onLogout} onNavigate={onNavigate} currentPage={currentPage}>
+    <Layout
+      onLogout={onLogout}
+      onNavigate={onNavigate}
+      currentPage={currentPage}
+      mobileAction={isViewOnly ? undefined : { label: "Add report", icon: Plus, onClick: () => setShowAddModal(true) }}
+    >
       <div className="flex h-full flex-col overflow-hidden">
         {/* Header/Navbar */}
         <PageHeader
@@ -4777,18 +4782,7 @@ export default function IncidentsReports({ onLogout, onNavigate, currentPage }) 
           </Card>
         </PageBody>
 
-        {/* Phone: floating Add report button, above the bottom navigation */}
-        {!isViewOnly && (
-        <Button
-          onClick={() => setShowAddModal(true)}
-          disabled={loading}
-          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-12 gap-2 rounded-full px-5 text-[15px] font-semibold shadow-lg shadow-primary/30 md:hidden"
-          aria-label="Add report"
-        >
-          <Plus className="size-5" />
-          Add report
-        </Button>
-        )}
+        {/* Phone: "Add report" is the round + button in the middle of the bottom bar */}
 
       {/* Clear Incidents Data Modal */}
       <Dialog

@@ -1,81 +1,98 @@
 import React from 'react';
 
+/**
+ * Full-screen loader shown while sign-in and the first page are being prepared.
+ * Same look as the app: soft blue background, glass surfaces, blue (#2459ED) glow.
+ */
 export default function LoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 overflow-hidden">
-      {/* Ethereal Light Background Glows */}
-      <div className="absolute inset-0">
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-blue-100 dark:bg-blue-900/20 rounded-full blur-[100px] opacity-60 animate-pulse"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-purple-100 dark:bg-purple-900/20 rounded-full blur-[100px] opacity-60 animate-pulse" style={{ animationDelay: '1.5s' }}></div>
+    <div
+      role="status"
+      aria-live="polite"
+      className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#F5F7FC] px-6 dark:bg-slate-950"
+    >
+      {/* Background: blue light from above and below + fading dot grid */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-40 left-1/2 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full bg-[#3B82F6]/20 blur-[110px] dark:bg-blue-600/20" />
+        <div className="absolute -bottom-48 left-1/2 h-[26rem] w-[34rem] -translate-x-1/2 rounded-full bg-indigo-300/25 blur-[120px] dark:bg-indigo-700/20" />
+        <div className="ipl-dots absolute inset-0 opacity-60 dark:opacity-25" />
       </div>
 
       <div className="relative z-10 flex flex-col items-center">
-        {/* WHITE THEME ATOMIC SPINNER */}
-        <div className="relative w-64 h-64 flex items-center justify-center mb-12">
-          
-          {/* Nucleus (Bataan Logo) - Glassmorphism */}
-          <div className="relative z-20 w-32 h-32 p-4 bg-white/40 dark:bg-slate-900/60 backdrop-blur-xl rounded-full border border-white dark:border-slate-700/50 shadow-[0_8px_32px_rgba(37,99,235,0.1)] animate-pulse flex items-center justify-center">
-            <img 
+        {/* Logo in a glass disc with a spinning blue ring */}
+        <div className="relative size-40 sm:size-44">
+          <div className="ipl-glow absolute inset-2 rounded-full bg-[#3B82F6]/30 blur-2xl" />
+          <div className="absolute inset-0 rounded-full border-[3px] border-[#DBEAFE] dark:border-slate-800" />
+          <div className="ipl-ring absolute inset-0 rounded-full" />
+          <div className="ipl-float absolute inset-[14px] flex items-center justify-center rounded-full bg-white/85 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_18px_40px_-14px_rgba(36,89,237,0.45),0_2px_6px_-2px_rgba(15,23,42,0.08)] ring-1 ring-white backdrop-blur-xl dark:bg-slate-900/80 dark:ring-slate-700/60">
+            <img
               src="/images/Ipatroller_Logo.png"
-              alt="Bataan Logo"
-              className="w-full h-full object-contain drop-shadow-md"
+              alt="I-Patroller"
+              className="size-[86%] object-contain drop-shadow-[0_4px_8px_rgba(36,89,237,0.25)]"
             />
           </div>
-
-          {/* Orbit 1 - Blue */}
-          <div className="absolute w-full h-[80px] border-[2px] border-blue-500/20 rounded-[100%] rotate-x-60 animate-orbit-1">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-blue-500 rounded-full shadow-[0_0_12px_#3B82F6]"></div>
-          </div>
-
-          {/* Orbit 2 - Purple */}
-          <div className="absolute w-full h-[80px] border-[2px] border-purple-500/20 rounded-[100%] rotate-[60deg] rotate-x-60 animate-orbit-2">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-purple-500 rounded-full shadow-[0_0_12px_#A855F7]"></div>
-          </div>
-
-          {/* Orbit 3 - Emerald/Teal */}
-          <div className="absolute w-full h-[80px] border-[2px] border-emerald-500/20 rounded-[100%] rotate-[-60deg] rotate-x-60 animate-orbit-3">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-emerald-500 rounded-full shadow-[0_0_12px_#10B981]"></div>
-          </div>
         </div>
 
-        <div className="text-center">
-          <h2 className="text-3xl font-black tracking-tight text-slate-800 dark:text-slate-100 mb-3 uppercase drop-shadow-sm">
-            Initializing <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-blue-400">System</span>
-          </h2>
-          <div className="flex items-center justify-center w-56 mx-auto px-6 py-3 rounded-full bg-white dark:bg-slate-900 shadow-sm border border-slate-200/60 dark:border-slate-800 transition-transform hover:scale-105 duration-300">
-            <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden relative">
-              <div className="absolute inset-y-0 bg-blue-500 rounded-full animate-loading-bar"></div>
-            </div>
-          </div>
+        {/* Name and status */}
+        <p className="mt-10 text-[11px] font-bold uppercase tracking-[0.3em] text-[#2459ED] dark:text-blue-400">I-Patroller</p>
+        <h1 className="mt-2 text-center text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem] dark:text-slate-50">
+          Getting things ready
+        </h1>
+        <p className="mt-1.5 flex items-baseline text-sm font-medium text-slate-500 dark:text-slate-400">
+          Loading your workspace
+          <span aria-hidden="true" className="ml-0.5 inline-flex w-4">
+            <span className="ipl-dot">.</span>
+            <span className="ipl-dot [animation-delay:0.2s]">.</span>
+            <span className="ipl-dot [animation-delay:0.4s]">.</span>
+          </span>
+        </p>
+
+        {/* Progress */}
+        <div className="mt-7 h-1.5 w-52 overflow-hidden rounded-full bg-[#DBEAFE] dark:bg-slate-800">
+          <div className="ipl-bar h-full w-2/5 rounded-full bg-gradient-to-r from-[#3B82F6] via-[#2459ED] to-indigo-500 shadow-[0_0_10px_rgba(36,89,237,0.55)]" />
         </div>
-        
-        <p className="mt-16 text-[9px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.4em] italic opacity-80">Provincial Government of Bataan</p>
       </div>
-      
-      <style dangerouslySetInnerHTML={{ __html: `
-        .rotate-x-60 { transform: rotateX(60deg); }
-        @keyframes orbit-1 {
-          from { transform: rotateX(65deg) rotate(0deg); }
-          to { transform: rotateX(65deg) rotate(360deg); }
+
+      {/* Footer */}
+      <div className="absolute inset-x-0 bottom-[calc(1.75rem+env(safe-area-inset-bottom))] z-10 flex flex-col items-center gap-1 text-center">
+        <span className="h-px w-10 bg-gradient-to-r from-transparent via-slate-300 to-transparent dark:via-slate-700" />
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-slate-400 dark:text-slate-500">
+          Provincial Government of Bataan
+        </p>
+      </div>
+
+      <span className="sr-only">Loading I-Patroller, please wait.</span>
+
+      <style>{`
+        .ipl-dots {
+          background-image: radial-gradient(rgba(36, 89, 237, 0.14) 1px, transparent 1.2px);
+          background-size: 22px 22px;
+          -webkit-mask-image: radial-gradient(ellipse 60% 50% at 50% 45%, #000 20%, transparent 75%);
+          mask-image: radial-gradient(ellipse 60% 50% at 50% 45%, #000 20%, transparent 75%);
         }
-        @keyframes orbit-2 {
-          from { transform: rotateX(65deg) rotate(60deg) rotate(0deg); }
-          to { transform: rotateX(65deg) rotate(60deg) rotate(360deg); }
+        /* Blue arc, cut to a 3px ring */
+        .ipl-ring {
+          background: conic-gradient(from 0deg, transparent 0deg, transparent 200deg, rgba(59, 130, 246, 0.35) 260deg, #2459ED 340deg, #60A5FA 360deg);
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+          filter: drop-shadow(0 0 6px rgba(36, 89, 237, 0.55));
         }
-        @keyframes orbit-3 {
-          from { transform: rotateX(65deg) rotate(-60deg) rotate(0deg); }
-          to { transform: rotateX(65deg) rotate(-60deg) rotate(360deg); }
+        @keyframes ipl-spin { to { transform: rotate(360deg); } }
+        @keyframes ipl-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        @keyframes ipl-glow { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.06); } }
+        @keyframes ipl-bar { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+        @keyframes ipl-dot { 0%, 20% { opacity: 0.2; } 50% { opacity: 1; } 100% { opacity: 0.2; } }
+        @media (prefers-reduced-motion: no-preference) {
+          .ipl-ring { animation: ipl-spin 1.1s linear infinite; }
+          .ipl-float { animation: ipl-float 3.2s ease-in-out infinite; }
+          .ipl-glow { animation: ipl-glow 2.6s ease-in-out infinite; }
+          .ipl-bar { animation: ipl-bar 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+          .ipl-dot { animation: ipl-dot 1.4s ease-in-out infinite; }
         }
-        .animate-orbit-1 { animation: orbit-1 3.5s infinite linear; }
-        .animate-orbit-2 { animation: orbit-2 4.5s infinite linear; }
-        .animate-orbit-3 { animation: orbit-3 5.5s infinite linear; }
-        @keyframes loading-bar {
-          0% { left: -30%; width: 30%; }
-          50% { width: 40%; }
-          100% { left: 100%; width: 30%; }
+        @media (prefers-reduced-motion: reduce) {
+          .ipl-bar { width: 100%; opacity: 0.6; }
         }
-        .animate-loading-bar { animation: loading-bar 1.5s infinite ease-in-out; }
-      `}} />
+      `}</style>
     </div>
   );
 }
