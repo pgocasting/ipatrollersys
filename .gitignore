@@ -27,3 +27,8 @@ dist-ssr
 serviceAccountKey.json
 .vercel
 .env*
+!.env.example
+
+# Firebase CLI cache and local backups (never commit data exports)
+.firebase/
+backups/

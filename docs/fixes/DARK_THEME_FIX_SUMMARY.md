@@ -98,7 +98,7 @@ Clear text color scale for better readability:
    - Testing checklist
    - Future improvement suggestions
 
-2. **docs/DARK_THEME_USAGE_GUIDE.md**
+2. **docs/guides/DARK_THEME_USAGE_GUIDE.md**
    - User-facing documentation
    - How to use dark theme
    - Accessibility features

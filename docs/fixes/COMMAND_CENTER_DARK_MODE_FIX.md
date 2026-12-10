@@ -290,7 +290,7 @@ None! All text should be perfectly readable now.
 
 - `DARK_THEME_FIX_SUMMARY.md` - General dark theme improvements
 - `DARK_THEME_VISUAL_CHECKLIST.md` - Complete testing checklist
-- `docs/DARK_THEME_USAGE_GUIDE.md` - User guide
+- `docs/guides/DARK_THEME_USAGE_GUIDE.md` - User guide
 - `docs/implementation/DARK_THEME_IMPROVEMENTS.md` - Technical details
 
 ---
