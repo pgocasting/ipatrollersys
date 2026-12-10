@@ -2168,11 +2168,11 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
                     className={cn(
                       'flex min-w-0 flex-col items-start gap-1.5 rounded-xl border p-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97]',
                       active
-                        ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
                         : 'border-[#ECECEC] bg-white text-neutral-700'
                     )}
                   >
-                    <span className={cn('flex size-5 items-center justify-start', active ? 'text-white' : 'text-[#0F766E]')}>
+                    <span className={cn('flex size-5 items-center justify-start', active ? 'text-white' : 'text-[#2563EB]')}>
                       <TabIcon className="size-4" />
                     </span>
                     <span className={cn('max-w-full truncate text-base font-extrabold leading-none tabular-nums', active ? 'text-white' : 'text-neutral-900')}>

@@ -36,8 +36,8 @@ function NavTab({ label, icon: Icon, active, onClick }) {
         }}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex h-full w-full flex-col items-center justify-center gap-1 px-0.5 outline-none transition-colors duration-150 focus-visible:text-[#0F766E] active:opacity-60",
-          active ? "text-[#0F766E]" : "text-[#A3A3A3]"
+          "flex h-full w-full flex-col items-center justify-center gap-1 px-0.5 outline-none transition-colors duration-150 focus-visible:text-[#2563EB] active:opacity-60",
+          active ? "text-[#2563EB]" : "text-[#A3A3A3]"
         )}
       >
         <Icon strokeWidth={active ? 2.2 : 1.8} className="size-[1.35rem] shrink-0" />
@@ -51,7 +51,8 @@ function NavTab({ label, icon: Icon, active, onClick }) {
 
 /**
  * Phone-only bottom bar (hidden from md up, where the sidebar is used).
- * Minimalist: a plain white bar with a hairline on top and a flat square button in the middle:
+ * Minimalist: a plain white bar with a hairline on top and a flat black square button in the
+ * middle (blue when it is the current page); the active tab is blue:
  *  - users who have the Dashboard: the middle button is the Dashboard (icon only),
  *    "Menu" is the last tab, and a page's main action (`primaryAction`, e.g.
  *    "Add report" on Incidents) is a draggable round button above the bar;
@@ -128,8 +129,8 @@ export default function MobileBottomNav({ navigationItems = [], currentPage, onN
               aria-current={center.active ? "page" : undefined}
               title={center.label}
               className={cn(
-                "flex size-11 items-center justify-center rounded-xl outline-none transition-[transform,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:ring-offset-2 active:scale-95",
-                center.active ? "bg-[#0F766E] text-white" : "bg-[#171717] text-white"
+                "flex size-11 items-center justify-center rounded-xl outline-none transition-[transform,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 focus-visible:ring-offset-2 active:scale-95",
+                center.active ? "bg-[#2563EB] text-white" : "bg-[#111111] text-white"
               )}
             >
               <CenterIcon strokeWidth={2} className="size-5" />

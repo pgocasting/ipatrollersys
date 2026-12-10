@@ -146,8 +146,8 @@ export default function DraggableFab({ id, icon: Icon, label, onClick, disabled 
       style={{ ...style, width: SIZE, height: SIZE, touchAction: "none" }}
       className={cn(
         "fixed z-40 flex select-none items-center justify-center rounded-full text-white outline-none md:hidden",
-        "bg-[#0F766E] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.3)]",
-        "focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:ring-offset-2",
+        "bg-[#111111] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.35)]",
+        "focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 focus-visible:ring-offset-2",
         drag
           ? "scale-105 cursor-grabbing opacity-100 transition-[transform] duration-100"
           : "cursor-grab transition-[top,left,opacity,transform] duration-300 ease-out active:scale-95",
