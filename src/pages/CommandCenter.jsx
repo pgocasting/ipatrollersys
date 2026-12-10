@@ -74,7 +74,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
-import { PageHeader, PageBody, StatCard, Dot, ToneBadge, SearchInput, SectionTitle, EmptyState } from "../components/app";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, SearchInput, SectionTitle, EmptyState, DraggableFab } from "../components/app";
 import { cloudinaryUtils } from '../utils/cloudinary';
 import { loadMunicipalityRanks, getMunicipalityRank, RANKING_MONTH_NAMES } from '../utils/topPerformersRanking';
 import { cn } from '@/lib/utils';
@@ -4511,6 +4511,7 @@ Are you absolutely sure you want to proceed?`;
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader
           icon={Command}
+          mobileTabsBelow
           className="max-md:[&>div>div:first-child]:flex-row max-md:[&>div>div:first-child]:items-center max-md:[&>div>div:first-child]:justify-between max-md:[&>div>div:first-child]:gap-2 max-md:[&>div>div:nth-child(2)]:mt-2.5 max-md:[&_h1]:text-lg max-md:[&_h1]:leading-tight"
           eyebrow={
             <span className="hidden md:contents">
@@ -6177,25 +6178,18 @@ Are you absolutely sure you want to proceed?`;
                               );
                             })()}
 
-                            {/* Phone: floating Save data button so it is always within reach */}
+                            {/* Phone: draggable round Save data button; amber dot = unsaved changes */}
                             {!isReadOnly && (
-                              <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex items-center justify-end gap-2 px-4 md:hidden">
-                                {hasUnsavedChanges && !isLoadingWeeklyReports && (
-                                  <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1.5 text-xs font-medium text-amber-800 shadow-md">
-                                    <span className="size-2 rounded-full bg-amber-500" />
-                                    Unsaved changes
-                                  </span>
-                                )}
-                                <Button
-                                  onClick={() => handleSaveWeeklyReport(false)}
-                                  disabled={isLoadingWeeklyReports || !selectedMonth || !selectedYear || !activeMunicipalityTab}
-                                  className="pointer-events-auto h-12 rounded-full px-5 text-[15px] shadow-lg"
-                                  title="Save current data to Firestore for cross-device sync"
-                                >
-                                  {isLoadingWeeklyReports ? <Loader2 className="animate-spin" /> : <Save />}
-                                  Save data
-                                </Button>
-                              </div>
+                              <DraggableFab
+                                icon={Save}
+                                label="Save data"
+                                loading={isLoadingWeeklyReports}
+                                disabled={!selectedMonth || !selectedYear || !activeMunicipalityTab}
+                                dot={hasUnsavedChanges && !isLoadingWeeklyReports}
+                                dotLabel="unsaved changes"
+                                onClick={() => handleSaveWeeklyReport(false)}
+                                storageKey="commandcenter-save"
+                              />
                             )}
                             </>
                           );

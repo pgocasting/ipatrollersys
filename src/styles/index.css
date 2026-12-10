@@ -49,6 +49,14 @@
   --sidebar-ring: #3b82f6;
 
   --canvas: #f8fafc;              /* app background behind cards */
+
+  /* Brand colors used by hand-drawn parts (loading screen). Phones
+     get their own values in mobile-theme.css. */
+  --brand: #3b82f6;
+  --brand-strong: #2459ed;
+  --brand-light: #60a5fa;
+  --brand-soft: #dbeafe;
+  --brand-canvas: #f5f7fc;
 }
 
 .dark {

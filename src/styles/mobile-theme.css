@@ -1,0 +1,283 @@
+/* ═══════════════════════════════════════════════════════════
+ *  PHONE THEME — minimalist.
+ *  White surfaces, hairline borders, no gradients, glows or
+ *  heavy shadows. One accent color (teal) for active and primary
+ *  things only.
+ *
+ *  Everything here is inside a max-width: 767.98px media query
+ *  (the same breakpoint where the sidebar turns into the bottom
+ *  bar), so the desktop website is not touched at all.
+ *
+ *  Loaded after index.css (see main.jsx) so these rules win.
+ *  To change the phone colors, edit the variables in the first block.
+ * ═══════════════════════════════════════════════════════════ */
+
+@media (max-width: 767.98px) {
+  :root:not(.dark) {
+    /* ── Theme tokens (shadcn) ── */
+    --primary: #0f766e;               /* the one accent: teal-700 */
+    --primary-foreground: #ffffff;
+    --ring: #0f766e;
+    --accent: #f5f5f5;
+    --accent-foreground: #111111;
+    --secondary: #f5f5f5;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --border: #ececec;
+    --input: #e5e5e5;
+    --canvas: #fafafa;                /* app background */
+
+    --sidebar: #ffffff;
+    --sidebar-primary: #0f766e;
+    --sidebar-ring: #0f766e;
+
+    --chart-1: #0f766e;
+    --chart-2: #a3a3a3;
+    --chart-3: #f59e0b;
+    --chart-4: #ef4444;
+    --chart-5: #525252;
+
+    /* Loading screen colors */
+    --brand: #14b8a6;
+    --brand-strong: #0f766e;
+    --brand-light: #5eead4;
+    --brand-soft: #e5e5e5;
+    --brand-canvas: #ffffff;
+
+    /* ── Tailwind palette remap ──
+       Pages use classes like bg-blue-600 or text-indigo-500 directly.
+       On phones those colors point to the teal accent instead (one step
+       darker for better contrast), so every page follows the phone theme. */
+    --color-blue-50: oklch(98.4% 0.014 180.72);
+    --color-blue-100: oklch(95.3% 0.051 180.801);
+    --color-blue-200: oklch(91% 0.096 180.426);
+    --color-blue-300: oklch(85.5% 0.138 181.071);
+    --color-blue-400: oklch(70.4% 0.14 182.503);
+    --color-blue-500: oklch(60% 0.118 184.704);
+    --color-blue-600: oklch(51.1% 0.096 186.391);
+    --color-blue-700: oklch(43.7% 0.078 188.216);
+    --color-blue-800: oklch(38.6% 0.063 188.416);
+    --color-blue-900: oklch(27.7% 0.046 192.524);
+    --color-blue-950: oklch(22% 0.04 195);
+
+    --color-indigo-50: oklch(98.4% 0.014 180.72);
+    --color-indigo-100: oklch(95.3% 0.051 180.801);
+    --color-indigo-200: oklch(91% 0.096 180.426);
+    --color-indigo-300: oklch(85.5% 0.138 181.071);
+    --color-indigo-400: oklch(60% 0.118 184.704);
+    --color-indigo-500: oklch(51.1% 0.096 186.391);
+    --color-indigo-600: oklch(43.7% 0.078 188.216);
+    --color-indigo-700: oklch(38.6% 0.063 188.416);
+    --color-indigo-800: oklch(27.7% 0.046 192.524);
+    --color-indigo-900: oklch(24% 0.042 196);
+    --color-indigo-950: oklch(20% 0.035 198);
+
+    --color-sky-50: oklch(98.4% 0.019 200.873);
+    --color-sky-100: oklch(95.6% 0.045 203.388);
+    --color-sky-200: oklch(91.7% 0.08 205.041);
+    --color-sky-300: oklch(86.5% 0.127 207.078);
+    --color-sky-400: oklch(78.9% 0.154 211.53);
+    --color-sky-500: oklch(71.5% 0.143 215.221);
+    --color-sky-600: oklch(60.9% 0.126 221.723);
+    --color-sky-700: oklch(52% 0.105 223.128);
+    --color-sky-800: oklch(45% 0.085 224.283);
+    --color-sky-900: oklch(39.8% 0.07 227.392);
+    --color-sky-950: oklch(30.2% 0.056 229.695);
+  }
+
+  ::selection {
+    background-color: #ccfbf1;
+  }
+
+  /* ── Page header: plain white bar with a hairline under it ──
+     (index.css gives every header a colored hero; these rules undo it on phones) */
+  [data-slot="page-header"] {
+    background: rgb(255 255 255 / 0.92) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(12px) !important;
+    backdrop-filter: saturate(180%) blur(12px) !important;
+    border-bottom: 1px solid #ececec !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #111111;
+  }
+  /* :is()/:not() only raise priority above the index.css header-text rule */
+  [data-slot="page-header"] h1:is(h1, .text-slate-900):not([data-slot="button"]):not([data-slot="badge"]) {
+    color: #111111 !important;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  [data-slot="page-header"] :is(p, .text-muted-foreground, .text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-slate-900, .text-primary):not([data-slot="button"], [data-slot="button"] *, [data-slot="select-trigger"], [data-slot="select-trigger"] *, select, select *, [data-slot="tabs-trigger"], [data-slot="tabs-trigger"] *, [data-slot="badge"], [data-slot="badge"] *) {
+    color: #737373 !important;
+  }
+  [data-slot="page-header"] [data-slot="badge"] {
+    background: #f5f5f5 !important;
+    color: #404040 !important;
+    border-color: #ececec !important;
+  }
+  [data-slot="page-header"] :is(.bg-white, .bg-slate-50):not([data-slot="button"]):not(select):not([data-slot="select-trigger"]):not([data-slot="tabs-trigger"]) {
+    background: #ffffff !important;
+    border-color: #ececec !important;
+  }
+  [data-slot="page-header"] [data-slot="button"]:not(.bg-primary) {
+    background: #ffffff !important;
+    color: #171717 !important;
+    border: 1px solid #e5e5e5 !important;
+    box-shadow: none !important;
+  }
+  [data-slot="page-header"] [data-slot="button"].bg-primary {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-list"] {
+    background: #f5f5f5 !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"] {
+    color: #737373 !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"][data-state="active"] {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  [data-slot="page-header"] [data-slot="tabs-trigger"]:not([data-state="active"]) [class*="bg-slate-200"] {
+    background: #e5e5e5 !important;
+    color: #525252 !important;
+  }
+
+  /* ── Cards: white, hairline border, no shadow ── */
+  [data-slot="card"] {
+    border-radius: 0.875rem !important;
+    border: 1px solid #ececec !important;
+    box-shadow: none !important;
+  }
+
+  /* ── Buttons: small radius, flat, no gradients ── */
+  [data-slot="button"] {
+    border-radius: 0.625rem !important;
+    box-shadow: none !important;
+  }
+  [data-slot="button"].bg-primary {
+    background-image: none !important;
+  }
+  [data-slot="button"]:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* ── Fields: white with a thin border ── */
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select):not([class*="border-amber"]):not([class*="border-red"]):not([class*="border-rose"]) {
+    background-color: #ffffff !important;
+    border: 1px solid #e5e5e5 !important;
+    box-shadow: none !important;
+  }
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select) {
+    border-radius: 0.625rem !important;
+  }
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select):not([class*="border-amber"]):not([class*="border-red"]):not([class*="border-rose"]):focus-visible {
+    border-color: #0f766e !important;
+    box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12) !important;
+  }
+
+  /* ── Badges: small radius ── */
+  [data-slot="badge"] {
+    border-radius: 0.375rem;
+  }
+
+  /* ── Tabs (outside the header): light grey segmented control ── */
+  [data-slot="tabs-list"] {
+    border-radius: 0.625rem;
+    background-color: #f0f0f0;
+  }
+  [data-slot="tabs-trigger"] {
+    border-radius: 0.5rem;
+  }
+  [data-slot="tabs-trigger"][data-state="active"] {
+    color: #111111;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+
+  /* ── Menus & pickers ── */
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"] {
+    border-radius: 0.75rem !important;
+    border: 1px solid #ececec !important;
+    box-shadow: 0 12px 32px -16px rgb(0 0 0 / 0.25) !important;
+  }
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"] {
+    border-radius: 0.5rem;
+  }
+
+  /* ── Popups: plain dim backdrop, no blur ── */
+  [data-slot="dialog-overlay"],
+  [data-slot="sheet-overlay"] {
+    background-color: rgb(0 0 0 / 0.4) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  [data-slot="dialog-content"]:not([data-fullscreen]) {
+    border-radius: 1rem 1rem 0 0 !important;
+    box-shadow: none !important;
+  }
+  [data-slot="dialog-content"]:not([data-fullscreen])::before {
+    background: #d4d4d4;
+  }
+  [data-slot="sheet-content"] {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  /* ── Tables: plain header row ── */
+  [data-slot="table-header"] [data-slot="table-row"] {
+    background-color: #fafafa;
+  }
+
+  /* ── Tabs moved under the header (PageHeader mobileTabsBelow): underline tabs ── */
+  [data-slot="page-subnav"] {
+    background: #ffffff;
+    border-bottom: 1px solid #ececec;
+    padding-top: 0 !important;
+  }
+  [data-slot="page-subnav"] [data-slot="tabs-list"] {
+    background: transparent !important;
+    border-radius: 0;
+    padding: 0;
+    gap: 0;
+  }
+  [data-slot="page-subnav"] [data-slot="tabs-trigger"] {
+    border-radius: 0 !important;
+    min-height: 2.75rem;
+    color: #737373;
+    font-weight: 600;
+    background: transparent !important;
+    box-shadow: inset 0 -2px 0 transparent !important;
+  }
+  [data-slot="page-subnav"] [data-slot="tabs-trigger"][data-state="active"] {
+    color: #111111 !important;
+    box-shadow: inset 0 -2px 0 #0f766e !important;
+  }
+
+  /* ── Side menu: white, active item in light grey with a teal icon ── */
+  aside[data-menu="phone"] {
+    border-color: transparent !important;
+  }
+  aside[data-menu="phone"] .bg-blue-50.ring-1 {
+    background: #ffffff !important;
+    --tw-ring-color: #ececec;
+  }
+  aside[data-menu="phone"] [data-slot="button"].from-blue-600 {
+    background: #f3f4f6 !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+  aside[data-menu="phone"] [data-slot="button"].from-blue-600 * {
+    color: inherit !important;
+  }
+  aside[data-menu="phone"] [data-slot="button"].from-blue-600 svg {
+    color: #0f766e !important;
+  }
+  aside[data-menu="phone"] .bg-slate-50\/60 {
+    background: #ffffff !important;
+    border-color: #ececec !important;
+  }
+}

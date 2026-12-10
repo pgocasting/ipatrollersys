@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction }
 import { Badge } from "../components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
-import { PageHeader, PageBody, StatCard, ToneBadge, SearchInput, FilterChips, Toolbar, EmptyState } from "../components/app";
+import { PageHeader, PageBody, StatCard, ToneBadge, SearchInput, FilterChips, Toolbar, EmptyState, DraggableFab } from "../components/app";
 import {
   ScrollText,
   RefreshCw,
@@ -355,19 +355,18 @@ export default function Logs({ onLogout, onNavigate, currentPage }) {
                 Refresh
               </Button>
               {/* Phone-only compact actions */}
-              <div id="logs-phone-actions" className="grid w-full grid-cols-2 gap-2 md:hidden">
+              <div id="logs-phone-actions" className="grid w-full grid-cols-1 gap-2 md:hidden">
                 <Button variant="outline" onClick={exportCSV} disabled={loading || filtered.length === 0} className="h-10">
                   <Download />
                   Export CSV
-                </Button>
-                <Button onClick={fetchLogs} disabled={loading} className="h-10">
-                  <RefreshCw className={loading ? "animate-spin" : ""} />
-                  Refresh
                 </Button>
               </div>
             </>
           }
         />
+
+        {/* Phone: Refresh is a draggable round button */}
+        <DraggableFab icon={RefreshCw} label="Refresh" loading={loading} onClick={fetchLogs} storageKey="logs-refresh" />
 
         <PageBody className="space-y-3 pt-0 md:space-y-6 md:pt-6">
           {/* ── Phone-only sticky search + filters ── */}

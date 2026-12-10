@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
-import { PageHeader, PageBody, StatCard, ToneBadge, SearchInput, Toolbar, EmptyState } from "../components/app";
+import { PageHeader, PageBody, StatCard, ToneBadge, SearchInput, Toolbar, EmptyState, DraggableFab } from "../components/app";
 import { tone } from "../components/app/tones";
 import { cn } from "@/lib/utils";
 import { useFirebase } from "../hooks/useFirebase";
@@ -1530,15 +1530,8 @@ export default function Users({ onLogout, onNavigate, currentPage }) {
               <div className="h-14 md:hidden" aria-hidden="true" />
             </PageBody>
 
-            {/* Phone-only floating "Add user" button (opens the same create dialog) */}
-            <Button
-              id="users-phone-add"
-              onClick={() => setIsDialogOpen(true)}
-              className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-12 rounded-full px-5 text-[15px] shadow-lg shadow-primary/30 md:hidden"
-            >
-              <UserPlus className="size-5" />
-              Add user
-            </Button>
+            {/* Phone-only draggable "Add user" button (opens the same create dialog) */}
+            <DraggableFab id="users-phone-add" icon={UserPlus} label="Add user" onClick={() => setIsDialogOpen(true)} storageKey="users-add" />
           </>
         )}
       </div>

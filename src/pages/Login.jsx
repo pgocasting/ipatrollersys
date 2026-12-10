@@ -95,13 +95,13 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-slate-950 text-white">
+    <div className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-slate-950 text-white max-sm:bg-white max-sm:text-neutral-900">
       {/* ── Full-screen brand background ───────────────────── */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950" />
-      <div className="pointer-events-none absolute -left-40 -top-40 size-[36rem] rounded-full bg-blue-600/25 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-indigo-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 max-sm:hidden" />
+      <div className="pointer-events-none absolute -left-40 -top-40 size-[36rem] rounded-full bg-blue-600/25 blur-3xl max-sm:hidden" />
+      <div className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-indigo-500/20 blur-3xl max-sm:hidden" />
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.06]"
+        className="pointer-events-none absolute inset-0 opacity-[0.06] max-sm:hidden"
         style={{
           backgroundImage:
             "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
@@ -130,33 +130,17 @@ export default function Login({ onLogin }) {
 
       {/* ── Centered card ───────────────────────────────────── */}
       <main className="relative z-10 flex flex-1 flex-col sm:items-center sm:justify-center sm:px-6 sm:py-6">
-        {/* Mobile hero */}
-        <div className="flex flex-col items-center px-6 pt-[max(2.75rem,calc(env(safe-area-inset-top)+1.75rem))] pb-8 text-center sm:hidden">
-          <div className="relative mb-4">
-            <div className="absolute inset-0 rounded-[1.75rem] bg-blue-500/40 blur-2xl" />
-            <div className="relative flex size-[5.5rem] items-center justify-center rounded-[1.75rem] bg-white/10 p-3 shadow-xl shadow-black/30 ring-1 ring-white/20 backdrop-blur">
-              <BrandLogo className="size-full object-contain drop-shadow-lg" />
-            </div>
+        {/* Mobile hero: minimalist logo + name */}
+        <div className="flex flex-col items-start px-6 pt-[max(3.5rem,calc(env(safe-area-inset-top)+2.5rem))] pb-2 text-left text-neutral-900 sm:hidden">
+          <div className="mb-6 flex size-14 items-center justify-center rounded-2xl bg-white p-2 ring-1 ring-[#ECECEC]">
+            <BrandLogo className="size-full object-contain" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-blue-200/80">1Bataan</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-400">1Bataan</p>
           <h1 className="mt-1 text-[1.75rem] font-bold leading-tight tracking-tight">I-Patroller</h1>
-          <p className="mt-1.5 max-w-[17rem] text-sm leading-snug text-blue-100/70">
-            Provincial patrol and public-safety command
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {MODULES.map(({ icon: ModuleIcon, title }) => (
-              <span
-                key={title}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-blue-50 ring-1 ring-inset ring-white/15 backdrop-blur"
-              >
-                <ModuleIcon className="size-3.5 text-sky-300" />
-                {title}
-              </span>
-            ))}
-          </div>
+          <p className="mt-1 text-sm text-neutral-500">Provincial patrol and public-safety command</p>
         </div>
 
-        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-t-[1.75rem] bg-white text-slate-900 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] sm:max-w-[1000px] sm:flex-none sm:rounded-3xl sm:shadow-2xl sm:shadow-black/40 sm:ring-1 sm:ring-white/10 lg:grid lg:grid-cols-[1fr_1.05fr]">
+        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-t-[1.75rem] bg-white text-slate-900 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] max-sm:rounded-none max-sm:shadow-none sm:max-w-[1000px] sm:flex-none sm:rounded-3xl sm:shadow-2xl sm:shadow-black/40 sm:ring-1 sm:ring-white/10 lg:grid lg:grid-cols-[1fr_1.05fr]">
           {/* Brand side (desktop) */}
           <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-10 text-white lg:flex">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
@@ -195,7 +179,7 @@ export default function Login({ onLogin }) {
             </div>
 
             <div className="mb-6 sm:mb-8 sm:text-center lg:text-left">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Welcome back</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900 max-sm:text-lg max-sm:font-semibold sm:text-3xl">Welcome back</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">Sign in to continue to the provincial dashboard.</p>
             </div>
 
@@ -304,8 +288,8 @@ export default function Login({ onLogin }) {
               </Button>
             </form>
 
-            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs text-emerald-800 sm:mt-8 sm:rounded-none sm:border-t sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:text-muted-foreground lg:justify-start lg:text-left">
-              <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs text-emerald-800 max-sm:justify-start max-sm:bg-transparent max-sm:px-0 max-sm:text-left max-sm:text-neutral-500 sm:mt-8 sm:rounded-none sm:border-t sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:text-muted-foreground lg:justify-start lg:text-left">
+              <ShieldCheck className="size-4 shrink-0 text-emerald-600 max-sm:text-neutral-400" />
               <span>Authorized personnel only. Activity is logged.</span>
             </div>
 

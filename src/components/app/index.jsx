@@ -9,9 +9,14 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { tone } from "./tones";
 
-/* ── Page header: title, description, actions, optional bottom slot (tabs) ── */
-export function PageHeader({ icon: Icon, eyebrow, title, description, actions, children, className }) {
+export { default as DraggableFab } from "./DraggableFab";
+
+/* ── Page header: title, description, actions, optional bottom slot (tabs) ──
+   mobileTabsBelow: on phones the bottom slot is shown under the header instead
+   of inside it. The slot is rendered twice, so only use it for controlled tabs. */
+export function PageHeader({ icon: Icon, eyebrow, title, description, actions, children, className, mobileTabsBelow = false }) {
   return (
+    <>
     <header data-slot="page-header" className={cn("sticky top-0 z-30 border-b bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/70", className)}>
       <div className="px-4 sm:px-6 lg:px-8 pt-3 pb-3 sm:pt-5 sm:pb-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -29,9 +34,13 @@ export function PageHeader({ icon: Icon, eyebrow, title, description, actions, c
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-        {children && <div className="mt-3 sm:mt-4">{children}</div>}
+        {children && <div className={cn("mt-3 sm:mt-4", mobileTabsBelow && "max-md:hidden")}>{children}</div>}
       </div>
     </header>
+    {children && mobileTabsBelow && (
+      <div data-slot="page-subnav" className="shrink-0 px-4 pt-3 md:hidden">{children}</div>
+    )}
+    </>
   );
 }
 

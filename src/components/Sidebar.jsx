@@ -68,7 +68,7 @@ const Sidebar = React.memo(({
 
   return (
     <TooltipProvider>
-      <aside className={`flex h-dvh flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
+      <aside data-menu={isMobile ? "phone" : undefined} className={`flex h-dvh flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out flex-shrink-0
         ${isCollapsed && !isMobile ? 'w-20' : 'w-72'}
         ${isMobile ? 'block' : 'hidden md:block'}`}>
         

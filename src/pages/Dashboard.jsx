@@ -9,6 +9,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { PageHeader, PageBody, ToneBadge } from '../components/app';
+import { cn } from '@/lib/utils';
 import { Bar } from 'react-chartjs-2';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -2057,7 +2058,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader
           icon={LayoutDashboard}
-          className="max-md:[&_h1+p]:hidden max-md:[&>div>div:first-child]:gap-0"
+          className="max-md:[&_h1+p]:hidden max-md:[&>div>div:first-child]:gap-0 max-md:[&>div>div:nth-child(2)]:hidden"
           eyebrow={
             <>
               <ToneBadge tone="blue" icon={Shield} className="hidden md:inline-flex">1Bataan Command</ToneBadge>
@@ -2127,7 +2128,7 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
         >
           {userAccessLevel !== 'quarry-monitoring' && (
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              {/* Phones: 4 equal tabs (icon, short name, count) that always fit; larger screens: one row */}
+              {/* Header tabs (tablet/desktop). Phones use the tiles at the top of the page body instead. */}
               <TabsList className="grid h-auto w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:max-w-full sm:justify-start sm:gap-0 sm:overflow-x-auto">
                 {dashboardTabs.map(({ value, label, short, icon: TabIcon, count }) => (
                   <TabsTrigger
@@ -2152,6 +2153,39 @@ export default function Dashboard({ onLogout, onNavigate, currentPage }) {
 
         {/* Scrollable Content Body */}
         <PageBody className="pt-3 md:pt-6">
+          {/* Phones: section tiles moved out of the header (icon, count, short name) */}
+          {userAccessLevel !== 'quarry-monitoring' && (
+            <div role="tablist" aria-label="Dashboard sections" className="mb-4 grid grid-cols-4 gap-2 md:hidden">
+              {dashboardTabs.map(({ value, short, icon: TabIcon, count }) => {
+                const active = activeTab === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(value)}
+                    className={cn(
+                      'flex min-w-0 flex-col items-start gap-1.5 rounded-xl border p-2.5 text-left transition-[transform,background-color] duration-150 active:scale-[0.97]',
+                      active
+                        ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                        : 'border-[#ECECEC] bg-white text-neutral-700'
+                    )}
+                  >
+                    <span className={cn('flex size-5 items-center justify-start', active ? 'text-white' : 'text-[#0F766E]')}>
+                      <TabIcon className="size-4" />
+                    </span>
+                    <span className={cn('max-w-full truncate text-base font-extrabold leading-none tabular-nums', active ? 'text-white' : 'text-neutral-900')}>
+                      {count ?? 'All'}
+                    </span>
+                    <span className={cn('max-w-full truncate text-[11px] font-semibold leading-none', active ? 'text-white/80' : 'text-neutral-500')}>
+                      {short}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <ExecutiveHub
             activeTab={activeTab}
             setActiveTab={setActiveTab}

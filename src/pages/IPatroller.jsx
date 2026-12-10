@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Progress } from "../components/ui/progress";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "../components/ui/dropdown-menu";
-import { PageHeader, PageBody, StatCard, Dot, ToneBadge, Toolbar, SectionTitle, EmptyState } from "../components/app";
+import { PageHeader, PageBody, StatCard, Dot, ToneBadge, Toolbar, SectionTitle, EmptyState, DraggableFab } from "../components/app";
 import { tone } from "../components/app/tones";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -2715,6 +2715,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
         {/* Header */}
         <PageHeader
           icon={Car}
+          mobileTabsBelow
           eyebrow={
             <span className="hidden md:contents">
               <ToneBadge tone="blue" icon={Shield}>Patrol operations</ToneBadge>
@@ -2766,7 +2767,7 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
                 <span className="hidden sm:inline">Top performers</span>
               </Button>
               {!isViewOnly && (
-              <Button onClick={() => syncToFirestore()} disabled={loading} className="h-10 flex-1 sm:flex-none md:h-9">
+              <Button onClick={() => syncToFirestore()} disabled={loading} className="h-10 flex-1 max-md:hidden sm:flex-none md:h-9">
                 {loading ? <Loader2 className="animate-spin md:hidden" /> : null}
                 <Save className={cn(loading && "max-md:hidden")} />
                 Save data
@@ -2830,6 +2831,11 @@ export default function IPatroller({ onLogout, onNavigate, currentPage }) {
             </TabsList>
           </Tabs>
         </PageHeader>
+
+        {/* Phone: "Save data" is a draggable round button instead of a header button */}
+        {!isViewOnly && (
+          <DraggableFab icon={Save} label="Save data" loading={loading} onClick={() => syncToFirestore()} storageKey="ipatroller-save" />
+        )}
 
         <PageBody className="space-y-4">
           {/* Filters, legend and export */}
