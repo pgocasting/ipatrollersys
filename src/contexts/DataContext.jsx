@@ -4,7 +4,6 @@ import {
   collection,
   query,
   onSnapshot,
-  orderBy,
   getDocs
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -133,7 +132,9 @@ export const DataProvider = ({ children }) => {
     setLoading(true);
 
     try {
-      const incidentsQuery = query(collection(db, 'incidents'), orderBy('date', 'desc'));
+      // No orderBy('date'): Firestore leaves out documents without that field, and
+      // reports must include every incident; sorted newest-first on the client instead.
+      const incidentsQuery = query(collection(db, 'incidents'));
       const unsubscribe = onSnapshot(incidentsQuery, (snapshot) => {
         const incidents = [];
         snapshot.forEach((doc) => {
@@ -145,7 +146,7 @@ export const DataProvider = ({ children }) => {
 
         setDashboardData(prev => ({
           ...prev,
-          incidents,
+          incidents: incidents.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
           summaryStats: {
             ...prev.summaryStats,
             totalIncidents: incidents.length
@@ -246,7 +247,9 @@ export const DataProvider = ({ children }) => {
       });
 
       // Load incidents data for reports page
-      const incidentsQuery = query(collection(db, 'incidents'), orderBy('date', 'desc'));
+      // No orderBy('date'): Firestore leaves out documents without that field, and
+      // reports must include every incident; sorted newest-first on the client instead.
+      const incidentsQuery = query(collection(db, 'incidents'));
       const unsubscribeIncidents = onSnapshot(incidentsQuery, (snapshot) => {
         const incidents = [];
         snapshot.forEach((doc) => {
@@ -258,7 +261,7 @@ export const DataProvider = ({ children }) => {
 
         setDashboardData(prev => ({
           ...prev,
-          incidents,
+          incidents: incidents.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
           summaryStats: {
             ...prev.summaryStats,
             totalIncidents: incidents.length

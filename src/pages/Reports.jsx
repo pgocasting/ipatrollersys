@@ -20,6 +20,7 @@ import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { fetchMunicipalWeeklyReport } from '../utils/weeklyReportLoader';
 import { logReportAccess } from '../utils/adminLogger';
+import { getIncidentMonthIndex, getIncidentYear, getIncidentMunicipality, hasValidDescription, BATAAN_MUNICIPALITIES } from '../utils/incidentPeriod';
 import { useAuth } from '../contexts/AuthContext';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -3803,6 +3804,26 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
     };
   };
 
+  // Incidents for the summary report and its preview: the same month/year rules as the
+  // Incidents page (saved month/year fields, entries with a real description), so the
+  // report lists every incident the page shows for that period.
+  const filterIncidentsForSummary = () => (incidents || []).filter(incident => {
+    if (!hasValidDescription(incident)) return false;
+    if (filterStatus !== "all" && incident.status !== filterStatus) return false;
+    if (selectedMonth !== "all" && getIncidentMonthIndex(incident) !== selectedMonth) return false;
+    if (selectedYear !== "all" && getIncidentYear(incident) !== Number(selectedYear)) return false;
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      return (
+        incident.description?.toLowerCase().includes(searchLower) ||
+        incident.location?.toLowerCase().includes(searchLower) ||
+        incident.incidentType?.toLowerCase().includes(searchLower) ||
+        incident.municipality?.toLowerCase().includes(searchLower)
+      );
+    }
+    return true;
+  });
+
   // Export Summary Insights to PDF with detailed format
   const exportSummaryToPDF = async () => {
     try {
@@ -3831,30 +3852,7 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
 
         await logReportAccess('SUMMARY_PDF_EXPORT', userInfo, reportFilters);
       }
-      const filteredIncidents = incidents.filter(incident => {
-        // Filter by status if not "all"
-        if (filterStatus !== "all" && incident.status !== filterStatus) {
-          return false;
-        }
-        // Filter by month if not "all"
-        if (selectedMonth !== "all") {
-          const incidentMonth = new Date(incident.date).getMonth();
-          if (incidentMonth !== selectedMonth) {
-            return false;
-          }
-        }
-        // Filter by search term
-        if (searchTerm) {
-          const searchLower = searchTerm.toLowerCase();
-          return (
-            incident.description?.toLowerCase().includes(searchLower) ||
-            incident.location?.toLowerCase().includes(searchLower) ||
-            incident.incidentType?.toLowerCase().includes(searchLower) ||
-            incident.municipality?.toLowerCase().includes(searchLower)
-          );
-        }
-        return true;
-      });
+      const filteredIncidents = filterIncidentsForSummary();
 
       const insights = generateSummaryInsights(filteredIncidents);
       console.log('Insights generated:', insights);
@@ -3950,19 +3948,19 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
       };
 
       // ---------- Data ----------
-      const allMunicipalities = ['Limay', 'Abucay', 'Morong', 'Pilar', 'Bagac', 'Orani', 'Samal', 'Hermosa', 'Balanga City', 'Orion', 'Dinalupihan', 'Mariveles'];
+      // Every incident gets a row: spelling variants map to the canonical name, and any
+      // incident whose municipality cannot be found is listed under "Unspecified".
+      const UNSPECIFIED = 'Unspecified';
+      const muniOf = (incident) => getIncidentMunicipality(incident) || UNSPECIFIED;
+      const hasUnspecified = filteredIncidents.some(inc => muniOf(inc) === UNSPECIFIED);
+      const allMunicipalities = hasUnspecified ? [...BATAAN_MUNICIPALITIES, UNSPECIFIED] : BATAAN_MUNICIPALITIES;
       const municipalityCounts = {};
       allMunicipalities.forEach(m => { municipalityCounts[m] = 0; });
       filteredIncidents.forEach(incident => {
-        const municipality = incident.municipality || 'Unknown';
-        if (Object.prototype.hasOwnProperty.call(municipalityCounts, municipality)) {
-          municipalityCounts[municipality]++;
-        } else {
-          console.warn('⚠️ Municipality not in list:', municipality, 'from incident:', incident.id);
-        }
+        municipalityCounts[muniOf(incident)]++;
       });
       const sortedMunicipalities = Object.entries(municipalityCounts)
-        .filter(([, count]) => count > 0)
+        .filter(([name, count]) => count > 0 && name !== UNSPECIFIED)
         .sort(([, a], [, b]) => b - a);
       const municipalitiesWithData = sortedMunicipalities.length;
       const topMunicipality = sortedMunicipalities[0];
@@ -4049,7 +4047,7 @@ export default function Reports({ onLogout, onNavigate, currentPage }) {
         if (count === 0) return [municipality, '0', 'No incidents recorded'];
         const typeBreakdown = {};
         filteredIncidents
-          .filter(inc => inc.municipality === municipality)
+          .filter(inc => muniOf(inc) === municipality)
           .forEach(inc => {
             const type = inc.incidentType || 'Other';
             typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
@@ -4929,30 +4927,7 @@ Top Location: ${insights.topLocations[0]?.location || 'N/A'}`);
               />
               <div className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
                 {(() => {
-                  const filteredIncidents = incidents.filter(incident => {
-                    // Filter by status if not "all"
-                    if (filterStatus !== "all" && incident.status !== filterStatus) {
-                      return false;
-                    }
-                    // Filter by month if not "all"
-                    if (selectedMonth !== "all") {
-                      const incidentMonth = new Date(incident.date).getMonth();
-                      if (incidentMonth !== selectedMonth) {
-                        return false;
-                      }
-                    }
-                    // Filter by search term
-                    if (searchTerm) {
-                      const searchLower = searchTerm.toLowerCase();
-                      return (
-                        incident.description?.toLowerCase().includes(searchLower) ||
-                        incident.location?.toLowerCase().includes(searchLower) ||
-                        incident.incidentType?.toLowerCase().includes(searchLower) ||
-                        incident.municipality?.toLowerCase().includes(searchLower)
-                      );
-                    }
-                    return true;
-                  });
+                  const filteredIncidents = filterIncidentsForSummary();
 
                   const insights = generateSummaryInsights(filteredIncidents);
                   return (
